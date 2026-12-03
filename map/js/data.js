@@ -498,6 +498,14 @@ const cities = [
     size: 180,
     year: 2026
   },
+  {
+    name: 'New York',
+    dates: 'Dec 1st - Dec 5th',
+    duration: '5 days',
+    islandImg: './images/NY.png',
+    size: 200,
+    year: 2026
+  },
 ];
 
 const quotes = [
