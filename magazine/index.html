@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Citizen Earth No. 1 — the 2026 annual</title>
+<meta name="description" content="Citizen Earth No. 1: a year of 2026 in seventeen stops, three continents and one suitcase. Read the whole issue.">
+<link rel="canonical" href="https://cit.earth/magazine/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Citizen Earth No. 1">
+<meta property="og:description" content="Seventeen stops, three continents, one suitcase. The 2026 annual, cover to cover.">
+<meta property="og:url" content="https://cit.earth/magazine/">
+<meta property="og:image" content="https://cit.earth/magazine/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Citizen Earth No. 1">
+<meta name="twitter:description" content="Seventeen stops, three continents, one suitcase. The 2026 annual, cover to cover.">
+<meta name="twitter:image" content="https://cit.earth/magazine/cover.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="../shorts/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../shorts/assets/apple-touch-icon.png">
+<link rel="preload" as="image" href="pages/page-01.jpg">
+<style>
+  /* A reading room, not a page: the surround stays dark in both colour schemes so the paper is the
+     brightest thing on the screen. Same family as the rest of cit.earth, just always the night half. */
+  :root {
+    --room: #15171c;
+    --room-2: #0e1014;
+    --ink: #d8d4cb;
+    --muted: #7d7a72;
+    --accent: #c9a44a;
+    --paper: #f3efe7;
+    --turn: 820ms;
+    --ease: cubic-bezier(.33, .02, .22, 1);
+    --page-w: 8.25;
+    --page-h: 10.75;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: radial-gradient(120% 90% at 50% 0%, var(--room) 0%, var(--room-2) 100%);
+    color: var(--ink);
+    font: 400 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    flex: 0 0 auto;
+    display: flex; align-items: baseline; gap: .7rem;
+    padding: max(.9rem, env(safe-area-inset-top)) 1.1rem .5rem;
+  }
+  .wordmark { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; }
+  .issue { font-size: 12px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+  header a { color: inherit; text-decoration: none; }
+  header a:hover .wordmark { color: var(--accent); }
+
+  /* ---- the book ------------------------------------------------------------------------------ */
+  .stage {
+    flex: 1 1 auto; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    padding: .4rem 1rem;
+    perspective: 2600px;          /* on the stage, not the book: the book itself is transformed */
+    perspective-origin: 50% 50%;
+    min-height: 0;
+  }
+  .book {
+    position: relative;
+    /* Width is pinned by whichever runs out first, the viewport's width or its height. aspect-ratio
+       then fixes the other side, so the spread never overflows and never has to be measured in JS. */
+    --ratio: 1.53488;                 /* two 8.25 x 10.75 pages side by side */
+    width: min(100%, calc(var(--stage-h, 70vh) * var(--ratio)));
+    max-width: 100%;
+    aspect-ratio: 16.5 / 10.75;
+    transform-style: preserve-3d;
+    transition: transform var(--turn) var(--ease);
+    will-change: transform;
+  }
+  body.single .book {
+    --ratio: 0.76744;
+    aspect-ratio: 8.25 / 10.75;
+  }
+  /* The cover and the back page have no partner. Slide the book half a page sideways so the lone
+     sheet sits in the middle of the screen instead of hanging off one side; because this is a
+     transition on the same element, the shift rides along with the turn and reads as the book
+     opening and closing. */
+  .book.lone-right { transform: translateX(-25%); }
+  .book.lone-left  { transform: translateX(25%); }
+  body.single .book.lone-right,
+  body.single .book.lone-left { transform: none; }
+
+  .side {
+    position: absolute; top: 0; height: 100%; width: 50%;
+    background: var(--paper);
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+  }
+  .side.l { left: 0; }
+  .side.r { left: 50%; }
+  body.single .side { width: 100%; }
+  body.single .side.l { display: none; }
+  body.single .side.r { left: 0; }
+  .side img, .face img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .side.empty, .face.empty { background: transparent; box-shadow: none; }
+  .side.empty img, .face.empty img { visibility: hidden; }
+
+  /* the shadow the binding throws into the gutter */
+  .gutter {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 10%;
+    transform: translateX(-50%);
+    pointer-events: none; z-index: 6;
+    background: linear-gradient(90deg,
+      rgba(0,0,0,0) 0%, rgba(0,0,0,.20) 38%, rgba(0,0,0,.33) 50%, rgba(0,0,0,.20) 62%, rgba(0,0,0,0) 100%);
+    opacity: .85;
+  }
+  body.single .gutter, .book.lone-right .gutter, .book.lone-left .gutter { opacity: 0; }
+
+  /* ---- the turning leaf ----------------------------------------------------------------------- */
+  .leaf {
+    position: absolute; top: 0; left: 50%; width: 50%; height: 100%;
+    transform-origin: left center;     /* the spine */
+    transform-style: preserve-3d;
+    z-index: 8; pointer-events: none;
+    display: none;
+  }
+  body.single .leaf { left: 0; width: 100%; }
+  .leaf.live { display: block; }
+  .leaf.animate { transition: transform var(--turn) var(--ease); }
+  .face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: var(--paper);
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5);
+  }
+  .face.back { transform: rotateY(180deg); }
+  /* Paper catches the light as it lifts. The tint rides on the faces rather than on the leaf so it
+     does not wash out the pages underneath. */
+  .face::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.10) 14%, rgba(255,255,255,.05) 55%, rgba(0,0,0,0) 100%);
+    opacity: 0; transition: opacity var(--turn) var(--ease);
+  }
+  .face.back::after {
+    background: linear-gradient(270deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.10) 14%, rgba(255,255,255,.05) 55%, rgba(0,0,0,0) 100%);
+  }
+  .leaf.lit .face::after { opacity: 1; }
+
+  /* ---- controls -------------------------------------------------------------------------------- */
+  .tap { position: absolute; top: 0; bottom: 0; width: 34%; z-index: 9; cursor: pointer; border: 0; background: none; padding: 0; }
+  .tap.prev { left: 0; }
+  .tap.next { right: 0; }
+  .tap:disabled { cursor: default; }
+  .tap span {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(20,22,27,.62); color: var(--ink);
+    border: 1px solid rgba(216,212,203,.16);
+    opacity: 0; transition: opacity .18s ease;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .tap.prev span { left: 10px; }
+  .tap.next span { right: 10px; }
+  .tap:hover:not(:disabled) span, .tap:focus-visible span { opacity: 1; }
+  .tap:disabled span { opacity: 0 !important; }
+  @media (hover: none) { .tap span { display: none; } }
+
+  footer {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: .85rem;
+    padding: .5rem 1.1rem max(.9rem, env(safe-area-inset-bottom));
+  }
+  .count { font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: .09em; color: var(--muted); white-space: nowrap; }
+  .count b { color: var(--ink); font-weight: 600; }
+  input[type=range] {
+    flex: 1 1 auto; -webkit-appearance: none; appearance: none;
+    background: transparent; height: 22px; margin: 0; cursor: pointer; min-width: 60px;
+  }
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; background: rgba(216,212,203,.22); border-radius: 2px; }
+  input[type=range]::-moz-range-track { height: 2px; background: rgba(216,212,203,.22); border-radius: 2px; }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent); margin-top: -5px; border: 0;
+  }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--accent); }
+  input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+  .hint {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    font-size: 11.5px; letter-spacing: .08em; color: var(--muted);
+    background: rgba(14,16,20,.7); padding: .35rem .7rem; border-radius: 99px;
+    pointer-events: none; transition: opacity .6s ease; z-index: 10;
+  }
+  .hint.gone { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .book, .leaf.animate, .face::after { transition-duration: 1ms !important; }
+  }
+  @media (max-width: 500px) {
+    header { padding-bottom: .35rem; }
+    .stage { padding: .3rem .5rem; }
+    footer { gap: .6rem; padding-left: .7rem; padding-right: .7rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="/"><span class="wordmark">Citizen Earth</span></a>
+  <span class="issue">No.&nbsp;1 &middot; 2026</span>
+</header>
+
+<div class="stage" id="stage">
+  <div class="book" id="book">
+    <div class="side l" id="sideL"><img alt=""></div>
+    <div class="side r" id="sideR"><img alt=""></div>
+    <div class="gutter"></div>
+    <div class="leaf" id="leaf">
+      <div class="face front" id="faceF"><img alt=""></div>
+      <div class="face back"  id="faceB"><img alt=""></div>
+    </div>
+  </div>
+  <button class="tap prev" id="prev" aria-label="Previous page"><span>&#8249;</span></button>
+  <button class="tap next" id="next" aria-label="Next page"><span>&#8250;</span></button>
+  <div class="hint" id="hint">Tap the edges or swipe</div>
+</div>
+
+<footer>
+  <span class="count" id="count"></span>
+  <input type="range" id="scrub" min="1" max="78" value="1" step="1" aria-label="Jump to page">
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var TOTAL = 78;
+  var src = function (n) { return "pages/page-" + String(n).padStart(2, "0") + ".jpg"; };
+
+  var book = document.getElementById("book");
+  var sideL = document.getElementById("sideL").querySelector("img");
+  var sideR = document.getElementById("sideR").querySelector("img");
+  var faceF = document.getElementById("faceF").querySelector("img");
+  var faceB = document.getElementById("faceB").querySelector("img");
+  var leaf = document.getElementById("leaf");
+  var stage = document.getElementById("stage");
+  var scrub = document.getElementById("scrub");
+  var count = document.getElementById("count");
+  var hint = document.getElementById("hint");
+
+  var spread = false;      // two pages at a time
+  var page = 1;            // the left-most page currently showing
+  var busy = false;
+
+  /* ---- the view model -------------------------------------------------------------------------
+     A bound magazine shows page 1 alone on the right, then verso/recto pairs, then the back page
+     alone on the left. So view 0 is [-, 1], view k is [2k, 2k+1], and the last view is [78, -].
+     Every turn moves one physical sheet, whose two sides are the right page of the view you are
+     leaving and the left page of the view you are arriving at. That is the whole trick: the leaf is
+     always (R of this view, L of the next), which is exactly what a sheet of paper is.           */
+  function views() { return spread ? Math.floor(TOTAL / 2) + 1 : TOTAL; }
+  function L(v) { return spread ? (v === 0 ? 0 : 2 * v) : 0; }
+  function R(v) { return spread ? (v * 2 + 1 <= TOTAL ? v * 2 + 1 : 0) : v + 1; }
+  function viewOf(p) {
+    if (!spread) return p - 1;
+    if (p <= 1) return 0;
+    if (p >= TOTAL) return Math.floor(TOTAL / 2);
+    return Math.floor(p / 2);
+  }
+  var view = 0;
+
+  function setImg(img, n) {
+    var cell = img.parentNode;
+    if (!n) { cell.classList.add("empty"); img.removeAttribute("src"); return; }
+    cell.classList.remove("empty");
+    if (img.getAttribute("src") !== src(n)) img.src = src(n);
+    img.alt = "Page " + n;
+  }
+
+  function paint() {
+    setImg(sideL, L(view));
+    setImg(sideR, R(view));
+    book.classList.toggle("lone-right", spread && !L(view));
+    book.classList.toggle("lone-left", spread && !R(view));
+    page = L(view) || R(view);
+    scrub.value = page;
+    var a = L(view), b = R(view);
+    count.innerHTML = "<b>" + (a && b ? a + "&ndash;" + b : (a || b)) + "</b> / " + TOTAL;
+    document.getElementById("prev").disabled = view === 0;
+    document.getElementById("next").disabled = view >= views() - 1;
+    history.replaceState(null, "", "#p" + page);
+    preload();
+  }
+
+  var cache = [];
+  function preload() {
+    for (var d = -4; d <= 6; d++) {
+      var n = page + d;
+      if (n >= 1 && n <= TOTAL && !cache[n]) { cache[n] = new Image(); cache[n].src = src(n); }
+    }
+  }
+
+  /* ---- turning --------------------------------------------------------------------------------
+     Forward: the sheet starts flat on the right and swings to -180deg about the spine, landing on
+     the left. Backward is the identical sheet run the other way, so both directions share one
+     element and one transform. The pages underneath are swapped to their destination BEFORE the
+     turn starts, which is what makes the next page appear from under the lifting sheet.          */
+  function go(dir) {
+    var to = view + dir;
+    if (busy || to < 0 || to >= views()) return;
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    var front = dir > 0 ? R(view) : R(to);
+    var back  = dir > 0 ? L(to)   : L(view);
+    if (!spread) { front = dir > 0 ? page : page - 1; back = dir > 0 ? page + 1 : page; }
+
+    if (reduced || (!front && !back)) { view = to; paint(); return; }
+
+    busy = true;
+    setImg(faceF, front);
+    setImg(faceB, back);
+
+    // reveal what the sheet is uncovering, but keep the side it is about to cover
+    if (spread) {
+      if (dir > 0) setImg(sideR, R(to)); else setImg(sideL, L(to));
+      book.classList.toggle("lone-right", !L(to) && dir < 0);
+      book.classList.toggle("lone-left", !R(to) && dir > 0);
+    } else {
+      setImg(sideR, dir > 0 ? page + 1 : page - 1);
+    }
+
+    leaf.classList.add("live");
+    leaf.classList.remove("animate", "lit");
+    leaf.style.transform = "rotateY(" + (dir > 0 ? 0 : -180) + "deg)";
+    void leaf.offsetWidth;                       // commit the start pose before transitioning
+    leaf.classList.add("animate", "lit");
+    leaf.style.transform = "rotateY(" + (dir > 0 ? -180 : 0) + "deg)";
+
+    var done = function (settle) {
+      leaf.removeEventListener("transitionend", done);
+      clearTimeout(timer);
+      leaf.classList.remove("live", "animate", "lit");
+      leaf.style.transform = "";
+      abort = null;
+      busy = false;
+      if (settle !== false) { view = to; paint(); }
+    };
+    abort = function () { done(false); };
+    leaf.addEventListener("transitionend", done);
+    // transitionend is not guaranteed: a backgrounded tab can swallow it and leave the book stuck
+    // mid-turn with the leaf covering a page. The fallback is read from the element's own duration
+    // rather than hardcoded, or it fires early and cuts the animation short whenever --turn changes.
+    var ms = (parseFloat(getComputedStyle(leaf).transitionDuration) || 0.82) * 1000;
+    var timer = setTimeout(done, ms + 500);
+  }
+
+  // Abandon a turn in progress and settle on wherever it was heading. Dragging the scrubber used to
+  // be swallowed while the leaf was mid-flip, so the slider snapped back under your finger.
+  var abort = null;
+  function cancel() {
+    if (abort) abort();
+  }
+
+  // A scrub is a cut, not a turn: you are looking for a page, not reading through to it. Only the
+  // arrows, the edge taps and swipes animate.
+  function jump(p, animate) {
+    p = Math.max(1, Math.min(TOTAL, p | 0));
+    var v = viewOf(p);
+    if (v === view && !busy) { scrub.value = page; return; }
+    if (animate && !busy && Math.abs(v - view) === 1) { go(v > view ? 1 : -1); return; }
+    cancel();
+    view = v;
+    paint();
+  }
+
+  /* ---- layout ---------------------------------------------------------------------------------- */
+  function measure() {
+    // The stage's free height drives the book's width; doing it here rather than in vh units keeps
+    // the browser chrome on phones from pushing the footer off the bottom.
+    var h = stage.clientHeight - 8;
+    book.style.setProperty("--stage-h", h + "px");
+  }
+
+  function mode() {
+    var wide = window.matchMedia("(min-width: 820px) and (orientation: landscape)").matches;
+    if (wide === spread) { measure(); return; }
+    var keep = page;
+    spread = wide;
+    document.body.classList.toggle("single", !spread);
+    view = viewOf(keep);
+    measure();
+    paint();
+  }
+
+  /* ---- input ------------------------------------------------------------------------------------ */
+  document.getElementById("prev").addEventListener("click", function () { go(-1); });
+  document.getElementById("next").addEventListener("click", function () { go(1); });
+  scrub.addEventListener("input", function () { jump(+scrub.value, false); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target === scrub) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); go(1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(-1); }
+    else if (e.key === "Home") { e.preventDefault(); jump(1, false); }
+    else if (e.key === "End") { e.preventDefault(); jump(TOTAL, false); }
+  });
+
+  var sx = 0, sy = 0, tracking = false;
+  stage.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+  }, { passive: true });
+  stage.addEventListener("touchend", function (e) {
+    if (!tracking) return;
+    tracking = false;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  window.addEventListener("resize", mode);
+  window.addEventListener("orientationchange", mode);
+
+  /* ---- start ------------------------------------------------------------------------------------- */
+  var fromHash = parseInt((location.hash.match(/p(\d+)/) || [])[1], 10);
+  spread = window.matchMedia("(min-width: 820px) and (orientation: landscape)").matches;
+  document.body.classList.toggle("single", !spread);
+  view = viewOf(fromHash >= 1 && fromHash <= TOTAL ? fromHash : 1);
+  measure();
+  paint();
+  if (matchMedia("(hover: hover)").matches) hint.textContent = "Arrow keys, or click the edges";
+  setTimeout(function () { hint.classList.add("gone"); }, 4200);
+})();
+</script>
+</body>
+</html>
