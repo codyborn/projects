@@ -17,7 +17,16 @@
 <meta name="twitter:image" content="https://cit.earth/magazine/cover.jpg">
 <link rel="icon" type="image/png" sizes="32x32" href="../shorts/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../shorts/assets/apple-touch-icon.png">
-<link rel="preload" as="image" href="pages/page-01.jpg">
+<script>
+  /* Give the cover a head start, but only when the cover is what we are about to show.
+     A #pNN deep link opens elsewhere, and preloading page 1 there just spends the
+     visitor's bandwidth on an image they never see. */
+  if (!location.hash) {
+    var pre = document.createElement('link');
+    pre.rel = 'preload'; pre.as = 'image'; pre.href = 'pages/page-01.jpg';
+    document.head.appendChild(pre);
+  }
+</script>
 <style>
   /* A reading room, not a page: the surround stays dark in both colour schemes so the paper is the
      brightest thing on the screen. Same family as the rest of cit.earth, just always the night half. */
