@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { Audio } from '../audio/synth';
 import { itemIcon } from '../art/sprites';
 import type { Item, PackedItem } from '../core/types';
-import { PAL, txt, rect, type Label, clamp } from '../ui/theme';
+import { PAL, txt, rect, type Label, clamp, drawFrame, notchRect, tagRect, labelHeight, lighter, darker, PAD } from '../ui/theme';
 import { Button } from '../ui/Button';
 import { toast } from '../ui/Toast';
 import { Sim, Data, getRun, putRun } from '../ui/simBridge';
@@ -10,9 +10,11 @@ import { Sim, Data, getRun, putRun } from '../ui/simBridge';
 // ---- layout ----
 const CELL = 24;                                   // 8x10 grid -> 192x240
 const GRID_X = 84, GRID_Y = 56;
-const TRAY_Y = 344, TRAY_H = 640 - TRAY_Y;         // category strip + cards
-const CAT_ROW_H = 26, CARD_Y = TRAY_Y + CAT_ROW_H + 4;
-const CARD_W = 160, CARD_H = 250, CARD_GAP = 8, CARD_X0 = 12;
+const TRAY_Y = 360, TRAY_H = 640 - TRAY_Y;         // category tabs + cards + the swipe hint
+const CAT_ROW_H = 28, CARD_Y = TRAY_Y + CAT_ROW_H + 4;
+const CARD_W = 160, CARD_H = 222, CARD_GAP = 8, CARD_X0 = 12;
+/** Tiles light enough that their label reads in ink rather than white. */
+const LIGHT = new Set<number>([PAL.white, PAL.sun2, PAL.sun3, PAL.sun1, PAL.gray2, PAL.sky2, PAL.sky3, PAL.grass2, PAL.grass3, PAL.earth3, PAL.sea3, PAL.neon, PAL.pink]);
 const CATS = ['CLOTHES', 'HEALTH', 'ACTIVITY', 'COMFORT'];   /* the essentials are not a category any more: the laptop, washbag and watch are simply in the case */
 
 /** The essentials come with the suitcase; they are never cards in the tray. */
@@ -73,22 +75,17 @@ export class PackScene extends Phaser.Scene {
     rect(this, 0, 0, 360, 640, PAL.night0);
     txt(this, 12, 10, 'PACK YOUR LIFE', 10, PAL.white);
     txt(this, 12, 26, 'one suitcase.', 8, PAL.gray1);
-    new Button(this, 210, 26, 'SURPRISE', () => this.surprise(), { w: 84, h: 40, fill: PAL.dusk1, size: 8 });
-    new Button(this, 306, 26, 'DEPART', () => this.depart(), { w: 96, h: 40, fill: PAL.sun0, size: 12 });
-    // suitcase
-    const w = this.cols * CELL, h = this.rows * CELL; const gg = this.add.graphics();
-    gg.fillStyle(PAL.ink, 1); gg.fillRect(GRID_X + 3, GRID_Y + 4, w, h); gg.fillStyle(PAL.night1, 1); gg.fillRect(GRID_X, GRID_Y, w, h);
-    gg.lineStyle(1, PAL.night3, 1); for (let c = 0; c <= this.cols; c++) gg.lineBetween(GRID_X + c * CELL + 0.5, GRID_Y, GRID_X + c * CELL + 0.5, GRID_Y + h); for (let r = 0; r <= this.rows; r++) gg.lineBetween(GRID_X, GRID_Y + r * CELL + 0.5, GRID_X + w, GRID_Y + r * CELL + 0.5);
-    gg.lineStyle(2, PAL.gray1, 1); gg.strokeRect(GRID_X + 1, GRID_Y + 1, w - 2, h - 2);
-    // handle
-    gg.fillStyle(PAL.gray1, 1); gg.fillRect(GRID_X + w / 2 - 22, GRID_Y - 8, 44, 6); gg.fillRect(GRID_X + w / 2 - 22, GRID_Y - 8, 5, 10); gg.fillRect(GRID_X + w / 2 + 17, GRID_Y - 8, 5, 10);
-    // side notes
-    txt(this, GRID_X - 6, GRID_Y + 4, 'tap tile\nto take\nit out\n\ndrag to\nmove', 8, PAL.gray0, { align: 'right' }).setOrigin(1, 0);
-    txt(this, GRID_X + w + 6, GRID_Y + 4, 'tap card\nbelow to\npack it', 8, PAL.gray0).setOrigin(0, 0);
-    this.wBar = this.add.graphics(); this.wLabel = txt(this, 180, GRID_Y + h + 12, '', 8, PAL.gray2, { align: 'center' }).setOrigin(0.5, 0);
-    this.hints = txt(this, 180, GRID_Y + h + 24, '', 8, PAL.sun1, { align: 'center' }).setOrigin(0.5, 0);
-    // tray
-    rect(this, 0, TRAY_Y, 360, TRAY_H, PAL.night1);
+    new Button(this, 210, 26, 'SURPRISE', () => this.surprise(), { w: 84, h: 44, fill: PAL.dusk1, size: 8 });
+    new Button(this, 306, 26, 'DEPART', () => this.depart(), { w: 96, h: 44, fill: PAL.sun0, size: 12 });
+    const w = this.cols * CELL, h = this.rows * CELL; this.drawSuitcase(w, h);
+    // side notes: plain text in the margins beside the case, wrapped to the margin
+    txt(this, 4, GRID_Y + 10, 'tap tile to take it out', 8, PAL.gray1, { wrap: GRID_X - 12 }).setOrigin(0, 0);
+    txt(this, 4, GRID_Y + 66, 'drag to move', 8, PAL.gray1, { wrap: GRID_X - 12 }).setOrigin(0, 0);
+    txt(this, GRID_X + w + 8, GRID_Y + 10, 'tap card below to pack it', 8, PAL.gray1, { wrap: 360 - (GRID_X + w + 8) - 4 }).setOrigin(0, 0);
+    this.wBar = this.add.graphics(); this.wLabel = txt(this, 180, GRID_Y + h + 16, '', 8, PAL.gray2, { align: 'center', wrap: 344 }).setOrigin(0.5, 0);
+    this.hints = txt(this, 180, GRID_Y + h + 32, '', 8, PAL.sun1, { align: 'center', wrap: 344 }).setOrigin(0.5, 0);
+    // tray: a recessed band with a lit top edge
+    { const tg = this.add.graphics(); tg.fillStyle(PAL.ink, 1).fillRect(0, TRAY_Y, 360, 2); tg.fillStyle(PAL.night3, 1).fillRect(0, TRAY_Y + 2, 360, 1); tg.fillStyle(PAL.night1, 1).fillRect(0, TRAY_Y + 3, 360, TRAY_H - 3); tagRect(tg, 0, TRAY_Y, 360, TRAY_H); }
     this.buildCatRow();
     this.trayAll = this.add.container(0, 0);   // pages live inside; only the current one is visible (Containers cannot be masked here)
     this.renderTray();

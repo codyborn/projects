@@ -30,57 +30,58 @@ function chip(scene: Phaser.Scene) {
 }
 
 export function buildIcons(scene: Phaser.Scene) {
+  // speaker: ink outline, lit cone, sound waves in sky blue
   tex(scene, 'ico_sound_on', [
-    '...W.....',
-    '..WW..W..',
-    'WWWW.W.W.',
-    'WWWW.W.W.',
-    'WWWW.W.W.',
-    '..WW..W..',
-    '...W.....'], { W: PAL.white });
+    '...KK..S.',
+    '..KWK...S',
+    'KKWWK.S.S',
+    'KWWGK.S.S',
+    'KKGGK.S.S',
+    '..KGK...S',
+    '...KK..S.'], { K: PAL.ink, W: PAL.white, G: PAL.gray2, S: PAL.sky2 });
   tex(scene, 'ico_sound_off', [
-    '...W.....',
-    '..WW.R.R.',
-    'WWWW..R..',
-    'WWWW.R.R.',
-    'WWWW.....',
-    '..WW.....',
-    '...W.....'], { W: PAL.gray1, R: PAL.red });
+    '...KK....',
+    '..KGK....',
+    'KKGGK.R.R',
+    'KGGBK..R.',
+    'KKBBK.R.R',
+    '..KBK....',
+    '...KK....'], { K: PAL.ink, G: PAL.gray2, B: PAL.gray1, R: PAL.red });
   tex(scene, 'ico_drone', [
-    '.AAA....AAA...',
-    'AAAAA..AAAAA..',
-    '..B......B....',
-    '..BBBBBBBB....',
-    '.BBCCCCCCBB...',
-    '..BBBRBBBB....',
-    '...D....D.....',
-    '..DD....DD....',
-    '..............',
-    '..............'], { A: PAL.gray2, B: PAL.gray1, C: PAL.gray0, R: PAL.red, D: PAL.ink });
+    'KKKKK..KKKKK..',
+    'KWWGK..KWWGK..',
+    '.KKK....KKK...',
+    '..KKKKKKKK....',
+    '.KGWWWWWGGK...',
+    '.KBGSSSSGBK...',
+    '..KKKRKKKK....',
+    '..KDK..KDK....',
+    '.KDK....KDK...',
+    '..............'], { K: PAL.ink, W: PAL.white, G: PAL.gray2, B: PAL.gray1, S: PAL.sky1, R: PAL.red, D: PAL.gray0 });
   tex(scene, 'ico_switch', [
-    'RRRGGGGGGGGBBB',
-    'RRRGSSSSSSGBBB',
-    'RDRGSSSSSSGBBB',
-    'DDDGSSSSSSGBAB',
-    'RDRGSSSSSSGABA',
-    'RRRGSSSSSSGBAB',
-    'RRRGSSSSSSGBBB',
-    'RRRGGGGGGGGBBB',
-    '..............',
-    '..............'], { R: PAL.red, B: PAL.sky1, G: PAL.gray0, S: PAL.neon, D: PAL.ink, A: PAL.ink });
+    '.KKKKKKKKKKKK.',
+    'KRRKGGGGGGKBBK',
+    'KRKKSSSSSSKBWK',
+    'KKRKSNSSSSKWBW',
+    'KRKKSSSSSSKBWK',
+    'KRRKSSSSSSKBBK',
+    'KPRKSSSSSSKBBK',
+    'KRRKGGGGGGKBQK',
+    '.KKKKKKKKKKKK.',
+    '..............'], { K: PAL.ink, R: PAL.red, B: PAL.sky1, G: PAL.gray0, S: PAL.sea1, N: PAL.neon, W: PAL.sky3, P: PAL.pink, Q: PAL.sky0 });
   chip(scene);
   tex(scene, 'ico_map', [
-    '....OOOO....',
-    '..OOWWGGOO..',
-    '.OWGGWWGGWO.',
-    '.OWWGGWWWWO.',
-    'OGGWWWGGWWWO',
-    'OGGGWWGGGWWO',
-    'OWGGWWWGGGWO',
-    'OWWWGGWWGGWO',
-    '.OWWGGGWWGO.',
-    '.OGWWWGGWWO.',
-    '..OOGGWWOO..',
-    '....OOOO....'], { O: PAL.sky0, W: PAL.sky1, G: PAL.grass1 });
+    '...KKKKKK...',
+    '..KLLSSWWK..',
+    '.KLGGSSWWSK.',
+    'KLGGGGSSSSSK',
+    'KSGGGSSSGGSK',
+    'KSSGSSSGGGSK',
+    'KSSGGSSSGGDK',
+    'KSSSGSSSSGDK',
+    'KSSSSSSSSDDK',
+    '.KSSSSSSDDK.',
+    '..KDDDDDDK..',
+    '...KKKKKK...'], { K: PAL.ink, S: PAL.sea1, L: PAL.sea2, W: PAL.sky3, G: PAL.grass1, D: PAL.sea0 });
   return ['ico_drone', 'ico_switch', 'ico_casino', 'ico_map'];
 }
