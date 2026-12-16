@@ -214,6 +214,7 @@ export class MinigameFrame {
     const groupW = canBack ? backW + gap + readyW : readyW;
     const left = W / 2 - groupW / 2;
     const backX = left + backW / 2, readyX = canBack ? left + backW + gap + readyW / 2 : W / 2;
+    if (pinned) y = Math.max(y, top0 + (opts.height ?? 340) - 8 - 46 - 14);   /* something the caller placed itself (the workout athlete) keeps the old card height */
     const btnY = y + 8 + 23; const ph = btnY + 24 + 14 - top0;
     /* centre the finished card (unless the caller pinned its extras), keeping it on screen */
     const top = pinned ? top0 : Math.round(Math.max(30, Math.min(H - ph - 8, H / 2 - ph / 2))); const sh = top - top0;

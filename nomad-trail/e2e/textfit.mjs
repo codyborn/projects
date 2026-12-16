@@ -19,13 +19,13 @@ await pg.waitForFunction(() => window.__nomad?.ready);
 await pg.evaluate(() => {
   window.__fit = (sceneKeys) => {
     const n = window.__nomad, W = 360, H = 640, out = [];
-    const walk = (list, ox, oy, acc, depth) => {
-      for (const o of list) {
-        if (o.visible === false || (o.alpha ?? 1) < 0.05) continue;
-        const d = o.depth || depth;
-        if (o.__rect) acc.push({ x: ox + o.x + o.__rect.x, y: oy + o.y + o.__rect.y, w: o.__rect.w, h: o.__rect.h, depth: d });
-        if (o.type === 'Container') walk(o.list, ox + o.x, oy + o.y, acc, d);
-      }
+    const walk = (list, ox, oy, acc, depth, ord0) => {
+      list.forEach((o, i) => {
+        if (o.visible === false || (o.alpha ?? 1) < 0.05) return;
+        const d = o.depth || depth, order = ord0 ?? i;
+        if (o.__rect) acc.push({ x: ox + o.x + o.__rect.x, y: oy + o.y + o.__rect.y, w: o.__rect.w, h: o.__rect.h, depth: d, order, nested: ord0 !== undefined });
+        if (o.type === 'Container') walk(o.list, ox + o.x, oy + o.y, acc, d, order);
+      });
       return acc;
     };
     let ord = 0;
@@ -49,34 +49,54 @@ await pg.evaluate(() => {
       const sc = n.game.scene.getScene(key);
       if (!sc || !n.game.scene.isVisible(key)) continue;
       const rects = walk(sc.children.list, 0, 0, [], 0);
-      /* labels that sit on top of each other: same depth, overlapping rows, overlapping columns. Two of these shipped
-         in one screen (a hint running back into its heading, a tag landing on the line under it), so it is worth a check.
-         A modal dims the screen and draws over it, so anything behind the last full-screen dimmer is out of the running. */
+      /* A modal dims the screen and draws over it, so anything behind an opaque dimmer or panel is out of the running. */
       const all = []; sc.children.list.forEach((o, i) => texts([o], 0, 0, all, false, i));
       /* anything an opaque panel is painted over afterwards is not on screen: a modal dimmer, or the solid band a
          scrolling list disappears behind. Without this the audit reports the list it cannot see. */
       const covers = [];
-      sc.children.list.forEach((o, i) => { if (o.type !== 'Rectangle' && o.type !== 'Graphics') return;
-        const w = o.width * (o.scaleX ?? 1), h = o.height * (o.scaleY ?? 1); if (!(w > 40 && h > 10) || (o.alpha ?? 1) < 0.85) return;
-        covers.push({ order: i, x: o.x - w * (o.originX ?? 0.5), y: o.y - h * (o.originY ?? 0.5), w, h }); });
-      const hidden = (L) => covers.some(c => c.order > L.order && L.left >= c.x - 1 && L.right <= c.x + c.w + 1 && L.top >= c.y - 1 && L.bottom <= c.y + c.h + 1);
-      const live = all.filter(L => !hidden(L));
+      /* the solid rects a Graphics paints (fillRect at alpha >= 0.85, bigger than 40x10), read from its command buffer */
+      const NARG = { 0: 7, 1: 0, 2: 0, 3: 4, 4: 2, 5: 2, 6: 3, 7: 2, 8: 0, 9: 0, 10: 6, 11: 6, 14: 0, 15: 0, 18: 1, 21: 8, 22: 6 };
+      const gRects = (g, ox, oy) => { const cb = g.commandBuffer || [], r = []; let a = 1;
+        for (let i = 0; i < cb.length;) { const op = cb[i]; if (!(op in NARG)) return r; if (op === 7) a = cb[i + 2];
+          if (op === 3 && a * (g.alpha ?? 1) >= 0.85 && cb[i + 3] > 40 && cb[i + 4] > 10) r.push({ x: ox + g.x + cb[i + 1], y: oy + g.y + cb[i + 2], w: cb[i + 3], h: cb[i + 4] });
+          i += 1 + NARG[op]; }
+        return r; };
+      const coverWalk = (list, ox, oy, i0, pd) => list.forEach((o, i) => { const order = i0 ?? i; if (o.visible === false || (o.alpha ?? 1) < 0.85) return; const d = o.depth || pd;
+        if (o.__rect && o.type !== 'Container') covers.push({ order, depth: d, x: ox + o.x + o.__rect.x, y: oy + o.y + o.__rect.y, w: o.__rect.w, h: o.__rect.h });
+        if (o.type === 'Container') { if (i0 === undefined && o.__rect) covers.push({ order, depth: d, x: o.x + o.__rect.x, y: o.y + o.__rect.y, w: o.__rect.w, h: o.__rect.h }); coverWalk(o.list, ox + o.x, oy + o.y, order, d); return; }
+        if (o.type === 'Graphics') { if (!o.__rect) gRects(o, ox, oy).forEach(r => covers.push({ order, depth: d, ...r })); return; }
+        if (o.type !== 'Rectangle') return;
+        const w = o.width * (o.scaleX ?? 1), h = o.height * (o.scaleY ?? 1); if (!(w > 40 && h > 10) || (o.fillAlpha ?? 1) < 0.85) return;
+        covers.push({ order, depth: d, x: ox + o.x - w * (o.originX ?? 0.5), y: oy + o.y - h * (o.originY ?? 0.5), w, h }); });
+      coverWalk(sc.children.list, 0, 0, undefined, 0);
+      /* a modal's full-screen dim layer (any alpha >= 0.3): what is under it is background, out of the running */
+      const dimmers = []; sc.children.list.forEach((o, i) => { if (o.type !== 'Rectangle' || o.visible === false) return; const w = o.width * (o.scaleX ?? 1), h = o.height * (o.scaleY ?? 1);
+        if (w >= W - 2 && h >= H - 2 && (o.alpha ?? 1) * (o.fillAlpha ?? 1) >= 0.3) dimmers.push({ order: i, depth: o.depth || 0 }); });
+      /* drawn later = higher depth, or the same depth and later in the list */
+      const above = (c, L) => (c.depth ?? 0) > (L.depth ?? 0) || ((c.depth ?? 0) === (L.depth ?? 0) && c.order > L.order);
+      const hidden = (L) => covers.some(c => above(c, L) && L.left >= c.x - 1 && L.right <= c.x + c.w + 1 && L.top >= c.y - 1 && L.bottom <= c.y + c.h + 1);
+      const dimmed = (L) => dimmers.some(c => above(c, L));
+      const live = all.filter(L => !hidden(L) && !dimmed(L));
+      /* half under a panel drawn later (a hint line running under the tray, a label under a button) is as bad as spilling */
+      for (const L of live) { const c = covers.find(c => above(c, L) && Math.min(L.right, c.x + c.w) - Math.max(L.left, c.x) > 2 && Math.min(L.bottom, c.y + c.h) - Math.max(L.top, c.y) > 2);
+        if (c) out.push({ scene: key, text: L.t.slice(0, 44), why: 'under a panel', box: [Math.round(L.left), Math.round(L.top), Math.round(L.right), Math.round(L.bottom)], panel: [Math.round(c.x), Math.round(c.y), Math.round(c.x + c.w), Math.round(c.y + c.h)] }); }
+      /* labels on top of each other, at any depth (a heading drawn over its own sub-line is as unreadable as two at one depth).
+         The same string twice is a drop shadow, not a clash. */
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-        const A = live[i], B = live[j];
-        if ((A.depth ?? 0) !== (B.depth ?? 0)) continue;
+        const A = live[i], B = live[j]; if (A.t === B.t) continue;
         const rows = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
         const cols = Math.min(A.right, B.right) - Math.max(A.left, B.left);
         /* touching counts: two labels 1 px apart read as one run of text, which is how "dragJan" happened */
-        if (rows > 3 && cols > -3) out.push({ scene: key, text: `${A.t.slice(0, 20)} / ${B.t.slice(0, 20)}`, why: cols > 2 ? 'labels overlap' : 'labels touch', box: [Math.round(Math.max(A.left, B.left)), Math.round(Math.min(A.right, B.right))] });
+        if (rows > 0 && cols > -3) out.push({ scene: key, text: `${A.t.slice(0, 20)} / ${B.t.slice(0, 20)}`, why: cols > 2 ? 'labels overlap' : 'labels touch', box: [Math.round(Math.max(A.left, B.left)), Math.round(Math.min(A.right, B.right))] });
       }
-      for (const L of all) {
+      for (const L of live) {
         /* a label inside a container may be scrolled off on purpose (the Pack tray, the Recipes grid): only loose labels are held to the screen */
         if (!L.nested && (L.left < -1 || L.right > W + 1)) out.push({ scene: key, text: L.t.slice(0, 44), why: 'off screen', box: [Math.round(L.left), Math.round(L.right)] });
         /* past the top or bottom of the screen: loose labels, and labels in containers that are not masked scrollers */
         if (!L.masked && !hidden(L) && (L.top < -1 || L.bottom > H + 1) && L.bottom > 0 && L.top < H) out.push({ scene: key, text: L.t.slice(0, 44), why: 'off screen (y)', box: [Math.round(L.top), Math.round(L.bottom)] });
         /* the panel a label belongs to: of the tagged rects under its middle, the one drawn closest beneath it */
         const mx = (L.left + L.right) / 2, my = (L.top + L.bottom) / 2;
-        const host = rects.filter(r => my >= r.y && my <= r.y + r.h && mx >= r.x && mx <= r.x + r.w && (r.depth ?? 0) <= (L.depth ?? 0))
+        const host = rects.filter(r => my >= r.y && my <= r.y + r.h && mx >= r.x && mx <= r.x + r.w && !above(r, L) && !dimmers.some(c => above(c, r)))
                           .sort((a, c) => (c.depth ?? 0) - (a.depth ?? 0) || a.w * a.h - c.w * c.h)[0];
         if (host && !hidden(L) && (L.left < host.x - 1 || L.right > host.x + host.w + 1))
           out.push({ scene: key, text: L.t.slice(0, 44), why: 'spills its panel', box: [Math.round(L.left), Math.round(L.right)], panel: [Math.round(host.x), Math.round(host.x + host.w)] });
