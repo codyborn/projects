@@ -113,12 +113,14 @@ export class TitleScene extends Phaser.Scene {
     const saved = Sim.load(); const settings = getSettings(this);
     const played = !!saved || (settings.runs ?? 0) > 0;
     const nBtn = 1 + (saved && saved.phase !== 'ended' ? 1 : 0) + (played && this.scene.get('Passport') ? 1 : 0) + (played && this.scene.get('Recipes') ? 1 : 0);
-    let y = 394 + Math.round((198 - nBtn * 52) / 2) + 24;   /* the menu is centred in the band between the road and the footer */
-    if (saved && saved.phase !== 'ended') { new Button(this, 180, y, `CONTINUE · DAY ${saved.day}`, () => this.resume(saved), { w: 240, size: 12, fill: PAL.dusk1 }); y += 52; }
-    new Button(this, 180, y, 'NEW RUN', () => this.newRun(!!saved), { w: 240, fill: PAL.sea1 }); y += 52;
+    /* the menu hangs from the road (which ends at y 396) with a steady gap: 6 px with all four buttons, at most 24 with one */
+    const step = nBtn >= 4 ? 49 : 54, stackH = (nBtn - 1) * step + 46, gap = Math.max(6, Math.min(24, Math.floor((596 - 396 - stackH) / 2)));
+    let y = 396 + gap + 22;
+    if (saved && saved.phase !== 'ended') { new Button(this, 180, y, `CONTINUE · DAY ${saved.day}`, () => this.resume(saved), { w: 240, size: 12, fill: PAL.dusk1 }); y += step; }
+    new Button(this, 180, y, 'NEW RUN', () => this.newRun(!!saved), { w: 240, fill: PAL.sea1 }); y += step;
     /* both are records of play, so they stay off the first-ever title screen: nothing to show and two dead buttons */
-    if (played && this.scene.get('Passport')) { new Button(this, 180, y, 'PASSPORT', () => { if (saved) this.registry.set('run', saved); this.scene.start('Passport', { back: 'Title' }); }, { w: 240 }); y += 52; }
-    if (played && this.scene.get('Recipes')) { new Button(this, 180, y, 'RECIPES', () => this.scene.start('Recipes', { back: 'Title' }), { w: 240 }); y += 52; }
+    if (played && this.scene.get('Passport')) { new Button(this, 180, y, 'PASSPORT', () => { if (saved) this.registry.set('run', saved); this.scene.start('Passport', { back: 'Title' }); }, { w: 240 }); y += step; }
+    if (played && this.scene.get('Recipes')) { new Button(this, 180, y, 'RECIPES', () => this.scene.start('Recipes', { back: 'Title' }), { w: 240 }); y += step; }
     buildIcons(this); const spk = this.add.image(34, 612, Audio.muted ? 'ico_sound_off' : 'ico_sound_on').setScale(3).setDepth(5).setInteractive({ useHandCursor: true });
     spk.input!.hitArea.setTo(-4, -6, spk.width + 8, spk.height + 12);   /* 44 px of finger around a 36 px icon */
     /* browsers block audio until a gesture, so the title screen asks for one: the first tap anywhere starts the music

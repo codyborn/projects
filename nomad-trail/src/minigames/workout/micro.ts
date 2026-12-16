@@ -26,8 +26,13 @@ export abstract class Micro {
   /** The orchestrator's clock ran out: report the current score. */
   timeUp() { this.finish(this.scoreNow()); }
   protected abstract scoreNow(): number;
-  protected finish(score01: number) { if (this.finished) return; this.finished = true; const d = this.done; this.destroy(); d(clamp(score01, 0, 1)); }
-  destroy() { this.timers.forEach(t => t.remove()); this.timers = []; for (const l of this.listeners) { if (l.kb) this.ctx.scene.input.keyboard?.off(l.ev, l.fn); else this.ctx.scene.input.off(l.ev, l.fn); } this.listeners = []; this.objs.forEach(o => o.destroy()); this.objs = []; this.ctx.frame.clearTaps(); }
+  /** set by the orchestrator: on finish only halt() (input and timers stop, the art stays frozen on screen under the result /
+   *  life-lost moment instead of a blank frame); the orchestrator calls destroy() once the next card covers it */
+  holdArt = false;
+  protected finish(score01: number) { if (this.finished) return; this.finished = true; const d = this.done; if (this.holdArt) this.halt(); else this.destroy(); d(clamp(score01, 0, 1)); }
+  /** Stop every timer and input listener (idempotent); the display objects stay. */
+  halt() { this.timers.forEach(t => t.remove()); this.timers = []; for (const l of this.listeners) { if (l.kb) this.ctx.scene.input.keyboard?.off(l.ev, l.fn); else this.ctx.scene.input.off(l.ev, l.fn); } this.listeners = []; this.ctx.frame.clearTaps(); }
+  destroy() { this.halt(); this.objs.forEach(o => o.destroy()); this.objs = []; }
   // ---- helpers
   protected add<T extends Phaser.GameObjects.GameObject>(o: T): T { this.objs.push(o); return o; }
   protected loop(cb: (dt: number) => void) { const ev = this.ctx.scene.time.addEvent({ delay: 16, loop: true, callback: () => { if (this.finished || !this.ctx.frame.active) return; this.t += 0.016; cb(0.016); } }); this.timers.push(ev); return ev; }

@@ -31,10 +31,11 @@ function mountains(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typ
 /** Lit ridges, light from the top-left: slopes that rise to the right get a 1 px rim and a dithered lit face under it, falling slopes a dithered shade. */
 function ridgeLight(ctx: Ctx, prof: number[], hy: number, c: number, snow?: number) {
   const lt = lighter(c), dk = darker(c); if (lt === c && dk === c) return;
-  for (let px = 1; px < prof.length - 1; px++) { const y = prof[px], rising = prof[px + 1] < y || prof[px - 1] > y, falling = prof[px + 1] > y && prof[px - 1] <= y; const depth = Math.min(10, hy - y - 2); if (depth < 3) continue;
+  for (let px = 1; px < prof.length - 1; px++) { const y = prof[px], rising = prof[Math.min(prof.length - 1, px + 4)] <= prof[Math.max(0, px - 4)]; const depth = Math.min(10, hy - y - 2); if (depth < 3) continue;
     const top = snow !== undefined && y < hy - 4 ? y + 3 : y;
-    if (rising) { if (top === y) P(ctx, px, y, lt); for (let k = 1; k < Math.min(depth, 4); k++) if (((px + top + k) & 1) === 0) P(ctx, px, top + k, lt); }
-    else for (let k = 2; k < Math.min(depth, 6); k++) if (((px + top + k) & 1) === 0) P(ctx, px, top + k, dk); }
+    const steep = Math.abs(prof[px + 1] - prof[px - 1]) >= 2;   /* rim side from a 9 px window, so shallow runs get an unbroken rim; dither only on steep faces: on shallow ones it reads as a dotted stripe along the ridge */
+    if (rising) { if (top === y) P(ctx, px, y, lt); if (steep) for (let k = 1; k < Math.min(depth, 4); k++) if (((px + top + k) & 1) === 0) P(ctx, px, top + k, lt); }
+    else if (steep) for (let k = 2; k < Math.min(depth, 6); k++) if (((px + top + k) & 1) === 0) P(ctx, px, top + k, dk); }
 }
 /** Like mountains(), but snow only caps the highest peaks (capFrac of the amplitude) instead of lining every upper slope. */
 function peaks(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typeof rng>, amp: number, jag: number, snow: number, capFrac = 0.82) {
@@ -448,7 +449,12 @@ const CITY: Record<string, Drawer> = {
       // the same pier again half a wrap later so the tile repeats cleanly
       const xc2 = xc + w / 2; for (let y = yT; y < yB; y++) { const t = (y - yT) / (yB - yT); const half = (wT + (wB - wT) * t) / 2; R(ctx, xc2 - half, y, half * 2, 1, (y - yT) % Math.max(2, Math.round(2 + t * 5)) === 0 ? PAL.earth0 : PAL.earth1); } } },
   london: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') buildings(ctx, w, hy, c, win, r, 40, 100, 10, 20, 0.4); else if (L === 'mid') { water(ctx, w, hy - 10, 10, tod, r); const x = Math.floor(w * 0.15); R(ctx, x, hy - 90, 12, 80, c); R(ctx, x + 2, hy - 80, 8, 8, PAL.sun2); R(ctx, x + 4, hy - 98, 4, 8, c); circle(ctx, w / 2 - 60, hy - 60, 40, c); circle(ctx, w / 2 - 60, hy - 60, 36, PAL.night0); for (let a = 0; a < 16; a++) line(ctx, w / 2 - 60, hy - 60, w / 2 - 60 + Math.cos(a / 16 * Math.PI * 2) * 38, hy - 60 + Math.sin(a / 16 * Math.PI * 2) * 38, c); } else { for (let x = 0; x < w; x += 14) { R(ctx, x, hy - 22, 13, 22, PAL.earth1); P(ctx, x + 6, hy - 14, win); P(ctx, x + 6, hy - 8, win); } } },
-  amsterdam: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') buildings(ctx, w, hy, c, win, r, 20, 40, 8, 14, 0.4); else if (L === 'mid') { for (let x = 0; x < w; x += 12) { const h = r.int(30, 50); R(ctx, x, hy - h, 11, h, r.pick([PAL.earth1, PAL.night3, PAL.earth0])); for (let s = 0; s < 4; s++) R(ctx, x + 1 + s, hy - h - 4 + s, 9 - s * 2, 1, c); P(ctx, x + 5, hy - h + 8, win); P(ctx, x + 5, hy - h + 16, win); } } else { water(ctx, w, hy - 12, 12, tod, r); for (let i = 0; i < 6; i++) { const x = r.int(0, w); R(ctx, x, hy - 30, 2, 20, c); R(ctx, x - 5, hy - 30, 12, 2, c); }
+  amsterdam: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') buildings(ctx, w, hy, c, win, r, 20, 40, 8, 14, 0.4); else if (L === 'mid') { const trim = tod === 'night' ? PAL.gray1 : tod === 'day' ? PAL.white : PAL.gray2, pane = tod === 'day' ? PAL.night2 : PAL.night1;
+    for (let x = 0; x < w; x += 12) { const h = r.int(30, 50), col = r.pick([PAL.earth1, PAL.night3, PAL.earth0]), lt = lighter(col), dk = darker(col), top = hy - h;   /* canal house: lit left edge, shaded right, stepped gable with white trim, framed windows, a door */
+      R(ctx, x, top, 11, h, col); R(ctx, x, top, 1, h, lt); R(ctx, x + 10, top, 1, h, dk); R(ctx, x, top, 11, 1, trim);
+      for (let s = 0; s < 4; s++) { R(ctx, x + 1 + s, top - 4 + s, 9 - s * 2, 1, col); P(ctx, x + 1 + s, top - 4 + s, trim); P(ctx, x + 9 - s, top - 4 + s, dk); } P(ctx, x + 5, top - 5, trim); P(ctx, x + 5, top - 2, pane);
+      for (let wy = top + 4; wy < hy - 9; wy += 7) for (const wx of [x + 2, x + 6]) { R(ctx, wx, wy, 3, 1, trim); R(ctx, wx, wy + 1, 3, 3, ((wx + wy) % 3 === 0) ? win : pane); P(ctx, wx + 1, wy + 1, trim); R(ctx, wx, wy + 4, 3, 1, dk); }
+      R(ctx, x + 4, hy - 6, 3, 6, dk); R(ctx, x + 4, hy - 7, 3, 1, trim); } } else { water(ctx, w, hy - 12, 12, tod, r); for (let i = 0; i < 6; i++) { const x = r.int(0, w); R(ctx, x, hy - 30, 2, 20, c); R(ctx, x - 5, hy - 30, 12, 2, c); }
       /* a houseboat moored in the canal: low flat barge, cabin with curtained lit windows, a bike on deck, plant pots, a gangplank to the quay, and its reflection */
       const bx = Math.floor(w * 0.3), wl = hy - 8, night = tod === 'night';
       R(ctx, bx - 1, wl - 5, 62, 7, PAL.ink); R(ctx, bx, wl - 4, 60, 5, PAL.night3); R(ctx, bx, wl - 4, 60, 1, PAL.gray1); R(ctx, bx + 2, wl - 1, 56, 1, PAL.white);
@@ -501,12 +507,13 @@ function moon(ctx: Ctx, mx: number, my: number, rad: number, sky: number) { mx =
   circle(ctx, mx, my, rad, PAL.gray2); circle(ctx, mx - 1, my - 1, rad - 1, PAL.sun3); circle(ctx, mx - 2, my - 2, Math.max(1, rad - 4), PAL.white);
   for (const [cx, cy, cr] of [[-3, 1, 2], [3, -3, 1], [2, 4, 1], [-1, -5, 1]] as const) { if (Math.abs(cx) + cr < rad) { R(ctx, mx + cx, my + cy, cr + 1, cr, PAL.gray2); P(ctx, mx + cx, my + cy - 1, PAL.white); } }
   for (let y = -rad; y <= rad; y++) { const hw = Math.floor(Math.sqrt(rad * rad - y * y) + 0.5); P(ctx, mx + hw, my + y, PAL.gray1); if ((y & 1) === 0) P(ctx, mx + hw - 1, my + y, PAL.gray2); } }
-/** Atmospheric perspective: dither `col` over the opaque pixels of rows y0..y1, denser toward y1 (up to maxD). */
-function hazeOpaque(ctx: Ctx, w: number, y0: number, y1: number, col: number, maxD = 0.6) {
+/** Atmospheric perspective as a tone step, not dots: near the foot of a layer every opaque pixel goes one step lighter along its ramp
+ *  (toward the hazy horizon), with a 3-row 50% checker seam above; maxD sets how much of the band is lifted. col is kept for the API. */
+function hazeOpaque(ctx: Ctx, w: number, y0: number, y1: number, _col: number, maxD = 0.6) {
   y0 = Math.max(0, Math.round(y0)); y1 = Math.min(ctx.canvas.height, Math.round(y1)); if (y1 <= y0) return;
-  const src = ctx.getImageData(0, y0, w, y1 - y0), sd = src.data;
-  const cr = (col >> 16) & 255, cg = (col >> 8) & 255, cb = col & 255;
-  for (let y = 0; y < y1 - y0; y++) { const th = maxD * (y + 1) / (y1 - y0); for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (sd[i + 3] === 0) continue; if ((B4[(y0 + y) & 3][x & 3] + 0.5) / 16 < th) { sd[i] = cr; sd[i + 1] = cg; sd[i + 2] = cb; } } }
+  const src = ctx.getImageData(0, y0, w, y1 - y0), sd = src.data, solid = y1 - Math.max(1, Math.round((y1 - y0) * maxD * 0.5)), seam = solid - 3;
+  for (let y = Math.max(y0, seam); y < y1; y++) for (let x = 0; x < w; x++) { if (y < solid && ((x + y) & 1)) continue; const i = ((y - y0) * w + x) * 4; if (sd[i + 3] === 0) continue;
+    const c = (sd[i] << 16) | (sd[i + 1] << 8) | sd[i + 2], l = lighter(c); if (l === c) continue; sd[i] = (l >> 16) & 255; sd[i + 1] = (l >> 8) & 255; sd[i + 2] = l & 255; }
   ctx.putImageData(src, 0, y0); }
 type CloudTones = { hi: number; body: number; shade: number; line: number };
 const CLOUD: Record<TimeOfDay, CloudTones> = { day: { hi: PAL.white, body: PAL.white, shade: PAL.sky3, line: PAL.sky2 }, dusk: { hi: PAL.sun2, body: PAL.dusk3, shade: PAL.dusk2, line: PAL.dusk1 },
@@ -527,17 +534,20 @@ export function buildSkyline(scene: Phaser.Scene, cityIdOrRegion: string, tod: T
   const draw = CITY[key] || CITY.boulder; const r = rng(seedOf(key));
   const sil = SIL[tod], win = WIN[tod];
   const mk = (name: string, cw: number, ch: number, fn: (ctx: Ctx) => void) => { const k = `sky_${key}_${tod}_${name}_${w}x${h}_${horizonY}`;   /* size in the key: the coffee window and the city vista draw the same city at different heights */ if (!scene.textures.exists(k)) scene.textures.addCanvas(k, makeCanvas(cw, ch, fn)); return k; };
+  const LW = w * 2; // layers are 2x wide for seamless wrap
+  const layer = (name: 'far' | 'mid' | 'near', c: number) => mk(name, LW, h, ctx => { const rr = rng(seedOf(key + name)); const hy = horizonY + (name === 'near' ? 60 : name === 'mid' ? 24 : 0); draw(ctx, LW, hy, name, c, win, rr, tod); if (name === 'far') hazeOpaque(ctx, LW, hy - 18, hy + 2, SKY[tod][SKY[tod].length - 1], tod === 'night' ? 0.35 : 0.45); else if (name === 'mid') hazeOpaque(ctx, LW, hy - 8, hy + 2, SKY[tod][SKY[tod].length - 1], 0.22); if (name === 'near' && !NO_GROUND.has(key)) { R(ctx, 0, hy + 2, LW, h - hy - 2, GROUND[tod]); speckle(ctx, 0, hy + 2, LW, h - hy - 2, sil[2], 0.02, rr); R(ctx, 0, hy + 1, LW, 1, sil[1]); } });
+  const farK = layer('far', sil[0]), midK = layer('mid', sil[1]), nearK = layer('near', sil[2]);
+  /* the moon goes where no kite, tower or peak of the (unscrolled) layers covers it */
+  const clearX = (cw: number, y: number, rad: number, xs: number[], keys: string[]) => { const ds = keys.map(k => { const c = scene.textures.get(k).getSourceImage() as HTMLCanvasElement; return c.getContext('2d')!.getImageData(0, 0, cw, c.height); });
+    for (const x of xs) { let hit = false; for (const d of ds) { for (let yy = Math.max(0, Math.round(y - rad)); yy <= Math.min(d.height - 1, y + rad) && !hit; yy++) for (let xx = Math.max(0, Math.round(x - rad)); xx <= Math.min(cw - 1, x + rad); xx++) if (d.data[(yy * cw + xx) * 4 + 3]) { hit = true; break; } if (hit) break; } if (!hit) return x; } return xs[0]; };
   const skyKey = mk('sky', w, h, ctx => { const st = SKY[tod]; bandSky(ctx, w, horizonY + 20, st);
     if (tod === 'night' || tod === 'dawn') stars(ctx, w, horizonY - 40, tod === 'night' ? 90 : 25, 7);
     if (tod === 'dusk' || tod === 'dawn') lowSun(ctx, tod === 'dusk' ? w * 0.125 : w * 0.35, horizonY - 30, 16, tod === 'dusk' ? PAL.dusk3 : PAL.dusk2);
-    if (tod === 'night') moon(ctx, w * 0.375, Math.min(90, horizonY * 0.45), 9, st[1]);
+    if (tod === 'night') { const my = Math.min(90, horizonY * 0.45); moon(ctx, clearX(w, my, 12, [w * 0.375, w * 0.2, w * 0.55, w * 0.12, w * 0.7, w * 0.86], [farK, midK, nearK]), my, 9, st[1]); }
     if (tod === 'day') daySun(ctx, w * 0.82, Math.min(36, horizonY * 0.3));
     if (tod !== 'night' && horizonY > 70) { const q = rng(seedOf(key + 'puffs')); for (let i = 0; i < 3; i++) { const cx = Math.round((i + 0.2 + q.next() * 0.5) * w * 0.68 / 3), cy = q.int(18, Math.max(20, Math.round(horizonY * 0.42))); puff(ctx, cx, cy, q.int(20, 40), CLOUD[tod], q); } }
     if (key === 'iceland' && tod === 'night') { for (let x = 0; x < w; x++) { const y = 120 + Math.round(Math.sin(x / 40) * 30); for (let k = 0; k < 40; k++) if ((x + k) % 3 === 0) P(ctx, x, y + k, k < 14 ? PAL.neon : k < 28 ? PAL.sea2 : PAL.dusk2); } }
     R(ctx, 0, horizonY + 20, w, h - horizonY - 20, GROUND[tod]); });
-  const LW = w * 2; // layers are 2x wide for seamless wrap
-  const layer = (name: 'far' | 'mid' | 'near', c: number) => mk(name, LW, h, ctx => { const rr = rng(seedOf(key + name)); const hy = horizonY + (name === 'near' ? 60 : name === 'mid' ? 24 : 0); draw(ctx, LW, hy, name, c, win, rr, tod); if (name === 'far') hazeOpaque(ctx, LW, hy - 18, hy + 2, SKY[tod][SKY[tod].length - 1], tod === 'night' ? 0.35 : 0.45); else if (name === 'mid') hazeOpaque(ctx, LW, hy - 8, hy + 2, SKY[tod][SKY[tod].length - 1], 0.22); if (name === 'near' && !NO_GROUND.has(key)) { R(ctx, 0, hy + 2, LW, h - hy - 2, GROUND[tod]); speckle(ctx, 0, hy + 2, LW, h - hy - 2, sil[2], 0.02, rr); R(ctx, 0, hy + 1, LW, 1, sil[1]); } });
-  const farK = layer('far', sil[0]), midK = layer('mid', sil[1]), nearK = layer('near', sil[2]);
   const container = scene.add.container(0, 0);
   const sky = scene.add.image(0, 0, skyKey).setOrigin(0);
   const far = scene.add.tileSprite(0, 0, w, h, farK).setOrigin(0), mid = scene.add.tileSprite(0, 0, w, h, midK).setOrigin(0), near = scene.add.tileSprite(0, 0, w, h, nearK).setOrigin(0);
@@ -680,8 +690,9 @@ function vehicleTexture(scene: Phaser.Scene, transport: TravelTransport, tod: Ti
 /** Ground tones for the travel foreground by time of day and destination climate: [top verge, base, mid band, deep band]. */
 function groundTones(tod: TimeOfDay, hot: boolean, cold: boolean): number[] {
   if (tod === 'night') return [PAL.night3, PAL.night2, PAL.night1, PAL.night0];
-  if (tod === 'day') return cold ? [PAL.white, PAL.grass1, PAL.grass0, PAL.night2] : hot ? [PAL.sun3, PAL.earth3, PAL.earth2, PAL.earth1] : [PAL.grass2, PAL.grass1, PAL.grass0, PAL.night2];
-  return hot ? [PAL.sun1, PAL.earth2, PAL.earth1, PAL.earth0] : [PAL.grass1, PAL.grass0, PAL.night2, PAL.night1];
+  if (tod === 'day') return cold ? [PAL.white, PAL.grass2, PAL.grass1, PAL.grass0] : hot ? [PAL.sun3, PAL.earth3, PAL.earth2, PAL.earth1] : [PAL.grass3, PAL.grass2, PAL.grass1, PAL.grass0];
+  if (tod === 'dawn') return hot ? [PAL.sun1, PAL.earth2, PAL.earth1, PAL.earth0] : [PAL.grass2, PAL.grass1, PAL.grass0, PAL.grass0];
+  return hot ? [PAL.sun1, PAL.earth2, PAL.earth1, PAL.earth0] : [PAL.grass1, PAL.grass0, PAL.grass0, PAL.night1];   /* dusk: only the very bottom slips into shadow */
 }
 /** A foreground bush: outlined lobes, lit top-left, shade under. */
 function bush(ctx: Ctx, x: number, y: number, s: number, c: number, q: ReturnType<typeof rng>) {
@@ -691,12 +702,26 @@ function bush(ctx: Ctx, x: number, y: number, s: number, c: number, q: ReturnTyp
   for (const [ox, oy, rr] of lobes) circle(ctx, x + ox - 1, y + oy - 1, rr - 1, c);
   for (const [ox, oy, rr] of lobes) if (rr > 3) circle(ctx, x + ox - Math.round(rr / 3), y + oy - Math.round(rr / 2), Math.max(1, Math.round(rr / 3)), lt);
   for (let k = 0; k < s; k++) P(ctx, x - s + q.int(0, 2 * s), y - q.int(0, s), lt); }
-/** A foreground rock: chunky outlined boulder with a lit cap. */
-function rock(ctx: Ctx, x: number, y: number, s: number, c: number) {
-  const lt = lighter(c), dk = darker(c);
-  for (let k = 0; k <= s; k++) { const hw = Math.round(s * 1.3 * Math.sqrt(1 - Math.pow(1 - k / s, 2))); R(ctx, x - hw - 1, y - k - 1, hw * 2 + 3, 1, PAL.ink); }
-  for (let k = 0; k < s; k++) { const hw = Math.round(s * 1.3 * Math.sqrt(1 - Math.pow(1 - k / s, 2))); R(ctx, x - hw, y - k, hw * 2 + 1, 1, k < s * 0.4 ? dk : c); if (k > s * 0.5) R(ctx, x - hw, y - k, Math.max(1, hw), 1, lt); }
-  R(ctx, x - s, y, s * 2 + 1, 1, PAL.ink); }
+/** A soft contact shadow on the ground: a solid core and dithered ends. */
+function shadow(ctx: Ctx, x: number, y: number, hw: number, c: number) { R(ctx, x - hw + 2, y, hw * 2 - 3, 2, c); for (const e of [-1, 1]) for (let k = 0; k < 3; k++) P(ctx, x + e * (hw - 1 + k) - (e < 0 ? 0 : 1), y + (k & 1), c); }
+/** A foreground rock: a dome sitting on its wide base, 1 px ink outline, lit top-left, shaded foot, a crack, a contact shadow. */
+function rock(ctx: Ctx, x: number, y: number, s: number, c: number, sh: number) {
+  const lt = lighter(c), dk = darker(c), hwAt = (k: number) => Math.round(s * 1.3 * Math.sqrt(Math.max(0, 1 - Math.pow(k / (s + 0.5), 2))));
+  shadow(ctx, x, y + 1, hwAt(0) + 3, sh);
+  for (let k = 0; k <= s; k++) { const hw = hwAt(k); R(ctx, x - hw - 1, y - k - 1, hw * 2 + 3, 1, PAL.ink); }
+  for (let k = 0; k <= s; k++) { const hw = hwAt(k); R(ctx, x - hw, y - k, hw * 2 + 1, 1, k < s * 0.35 ? dk : c); if (k > s * 0.45) R(ctx, x - hw, y - k, Math.max(1, Math.round(hw * 0.8)), 1, lt); }
+  P(ctx, x - Math.round(s * 0.4), y - s + 1, lighter(lt)); for (let k = 1; k < Math.round(s * 0.6); k++) P(ctx, x + Math.round(s * 0.3) + (k & 1), y - k - 1, dk);
+  R(ctx, x - hwAt(0), y + 1, hwAt(0) * 2 + 1, 1, PAL.ink); }
+/** A short rail fence: two rails between three posts, lit tops, a shadow strip. */
+function fence(ctx: Ctx, x: number, y: number, tod: TimeOfDay, sh: number) { const day = tod !== 'night', wd = day ? PAL.earth2 : PAL.night3, wl = day ? PAL.earth3 : PAL.gray1, wk = day ? PAL.earth1 : PAL.night2;
+  R(ctx, x - 1, y + 1, 30, 1, sh); for (const ry of [y - 12, y - 6]) { R(ctx, x, ry - 1, 28, 3, PAL.ink); R(ctx, x, ry, 28, 1, wd); }
+  for (const px of [x + 1, x + 13, x + 25]) { R(ctx, px - 1, y - 17, 4, 18, PAL.ink); R(ctx, px, y - 16, 2, 16, wd); R(ctx, px, y - 16, 1, 16, wl); P(ctx, px + 1, y - 16, wl); R(ctx, px + 1, y - 3, 1, 3, wk); } }
+/** A hedgerow along a field edge: outlined lobes, shaded body, lit top-left pixels, a dark foot. */
+function hedge(ctx: Ctx, x: number, y: number, len: number, hr: number, t: { line: number; shade: number; body: number; lit: number }) {
+  const lobes: [number, number, number][] = []; for (let hx = 0; hx < len; hx += 3) lobes.push([x + hx, y - hr + 1, hr + (hx % 9 === 0 ? 1 : 0)]);
+  for (const [cx, cy, r] of lobes) circle(ctx, cx, cy, r + 1, t.line); for (const [cx, cy, r] of lobes) circle(ctx, cx, cy, r, t.shade);
+  for (const [cx, cy, r] of lobes) circle(ctx, cx - 1, cy - 1, Math.max(1, r - 1), t.body); for (const [cx, cy, r] of lobes) { P(ctx, cx - 1, cy - r, t.lit); if (r > 2) P(ctx, cx - 2, cy - r + 1, t.lit); }
+  R(ctx, x - hr - 1, y + 1, len + hr * 2, 1, t.line); }
 /** The transition between two cities: banded sky with sun or moon, outlined clouds, a far layer that slides from the departure skyline to
  *  the destination's, hazed with distance, wrapping mid hills, a near band that fits the transport (road, rails, trail, sea or a cloud deck)
  *  and a fast foreground of bushes, rocks and posts, plus the vehicle. */
@@ -707,7 +732,7 @@ export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCity
   const mk = (name: string, cw: number, ch: number, fn: (ctx: Ctx) => void) => { const k = `travel2_${fromKey}_${toKey}_${transport}_${tod}_${name}`; if (!scene.textures.exists(k)) scene.textures.addCanvas(k, makeCanvas(cw, ch, fn)); return k; };
   const toHot = ['dakhla', 'casablanca', 'lasvegas', 'joshuatree', 'lapaz', 'laventana', 'bangkok', 'chiangmai', 'miami', 'roatan', 'iguazu'].includes(toKey);
   const toCold = ['iceland', 'scotland', 'kathmandu', 'patagonia', 'innsbruck', 'salzkammergut', 'minakami', 'montana', 'boulder', 'montreal'].includes(toKey);
-  const stops = [...SKY[tod]]; if (tod === 'day') stops.push(toHot ? PAL.sun3 : toCold ? PAL.white : PAL.sky3); else if (tod === 'dusk' || tod === 'dawn') stops.push(toHot ? PAL.sun1 : PAL.dusk3);
+  const stops = [...SKY[tod]]; if (tod === 'day') stops.push(toHot ? PAL.sun3 : toCold ? PAL.white : PAL.sky3); else if (tod === 'dusk' || tod === 'dawn') stops.push(toHot ? PAL.sun1 : PAL.dusk3); else stops.push(PAL.night3);
   const horizon = stops[stops.length - 1];
   /* sky: the departure palette on top, the destination's horizon tint at the bottom, hard bands with dithered seams */
   const skyKey = mk('sky', w, h, ctx => { bandSky(ctx, w, HY_FAR + 30, stops); R(ctx, 0, HY_FAR + 30, w, h - HY_FAR - 30, GROUND[tod]);
@@ -718,9 +743,29 @@ export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCity
   const cloudHiKey = mk('cloudhi', LW, h, ctx => clouds(ctx, LW, rng(seedOf(fromKey + 'c1')), 6, tod, 50, 160));
   const cloudLoKey = mk('cloudlo', LW, h, ctx => clouds(ctx, LW, rng(seedOf(toKey + 'c2')), air ? 7 : 4, tod, air ? 210 : 130, air ? 300 : 210, true));
   /* far: [departure skyline | open country | destination skyline], 3 tiles wide, slid by progress rather than wrapping; hazed at its foot */
-  const farKey = mk('far', w * 3, h, ctx => { const paint = (key: string, ox: number) => { ctx.save(); ctx.beginPath(); ctx.rect(ox, 0, w, h); ctx.clip(); ctx.translate(ox, 0); (CITY[key] || CITY.boulder)(ctx, w, HY_FAR, 'far', sil[0], win, rng(seedOf(key + 'far')), tod); ctx.restore(); };
-    paint(fromKey, 0); ctx.save(); ctx.beginPath(); ctx.rect(w, 0, w, h); ctx.clip(); ctx.translate(w, 0); mountains(ctx, w, HY_FAR, sil[0], rng(seedOf(fromKey + toKey + 'ridge')), toCold ? 70 : 36, 60, toCold ? PAL.white : undefined); ctx.restore(); paint(toKey, w * 2);
-    R(ctx, 0, HY_FAR, w * 3, HY_MID - HY_FAR + 4, sil[0]); hazeOpaque(ctx, w * 3, HY_FAR - 22, HY_FAR + 4, horizon, tod === 'night' ? 0.3 : 0.5); });
+  const farKey = mk('far', w * 3, h, ctx => { const T = 200;
+    /* each piece is painted on its own canvas, then everything above a sloped envelope near its joining edges is cleared, so the
+       skylines sink toward the horizon where they meet the open-country ridge instead of ending in a vertical cut */
+    const piece = (ox: number, tw: number, u: (x: number) => number, fn: (c: Ctx) => void) => { const cv = makeCanvas(tw, h, fn), c2 = cv.getContext('2d')!, d = c2.getImageData(0, 0, tw, h), dd = d.data;
+      const lim = (x: number) => { const d = u(x) * T; return d >= T ? -1 : HY_FAR + 2 - Math.round(d * 0.7); }   /* a 0.7 px/px flank, about as steep as the drawn ranges */, top: number[] = [];
+      for (let x = 0; x < tw; x++) { let y = 0; while (y < HY_FAR && !dd[(y * tw + x) * 4 + 3]) y++; top.push(y); }
+      const zone = [...top.keys()].filter(x => lim(x) >= 0 && top[x] < HY_FAR), jump = (x: number) => x <= 0 || x >= tw || Math.abs(top[x] - top[x - 1]) >= 3;
+      let roofs = 0; for (let a = 0, b = 0; a < tw; a = b) { b = a + 1; while (b < tw && top[b] === top[a]) b++; if (b - a >= 4 && top[a] < HY_FAR && lim(a) >= 0 && jump(a) && jump(b)) roofs++; }
+      const built = roofs > zone.length / 60;   /* towns are flat roofs between wall jumps; ranges and (dithered) dunes have neither */
+      const clear = (x: number, to: number) => { for (let y = 0; y < to; y++) dd[(y * tw + x) * 4 + 3] = 0; };
+      if (!built) for (const x of zone) clear(x, lim(x));   /* ranges: cut along the slope, so the ridge line simply descends */
+      else for (let a = 0; a < tw;) { let b = a; while (b + 1 < tw && top[b + 1] === top[a]) b++;   /* towns: a whole roof run goes if any of it pokes above the slope, so buildings drop out rather than get sliced */
+        let hit = false; for (let x = a; x <= b; x++) if (lim(x) >= 0 && top[x] < lim(x)) hit = true; if (hit) for (let x = a; x <= b; x++) clear(x, HY_FAR + 2); a = b + 1; }
+      c2.putImageData(d, 0, 0); ctx.drawImage(cv, ox, 0); };
+    const city = (key: string) => (c: Ctx) => (CITY[key] || CITY.boulder)(c, w, HY_FAR, 'far', sil[0], win, rng(seedOf(key + 'far')), tod);
+    piece(w - T, w + 2 * T, x => Math.min(x, w + 2 * T - 1 - x) / T, c => mountains(c, w + 2 * T, HY_FAR, sil[0], rng(seedOf(fromKey + toKey + 'ridge')), toCold ? 70 : 36, 60, toCold ? (tod === 'night' ? PAL.gray1 : PAL.white) : undefined));
+    piece(0, w, x => (w - 1 - x) / T, city(fromKey)); piece(w * 2, w, x => x / T, city(toKey));
+    R(ctx, 0, HY_FAR, w * 3, HY_MID - HY_FAR + 4, sil[0]);
+    if (tod === 'night') { /* night: the ranges sit one step darker than the sky behind them, so they read as mass rather than a loose rim */
+      const d = ctx.getImageData(0, 0, w * 3, h), dd = d.data, map = new Map<number, number>([[PAL.night1, PAL.night0], [PAL.night2, PAL.night1], [PAL.night3, PAL.night2]]);
+      for (let i = 0; i < dd.length; i += 4) { if (!dd[i + 3]) continue; const m = map.get((dd[i] << 16) | (dd[i + 1] << 8) | dd[i + 2]); if (m !== undefined) { dd[i] = (m >> 16) & 255; dd[i + 1] = (m >> 8) & 255; dd[i + 2] = m & 255; } }
+      ctx.putImageData(d, 0, 0); }
+    hazeOpaque(ctx, w * 3, HY_FAR - 22, HY_FAR + 4, horizon, tod === 'night' ? 0.3 : 0.5); });
   /* mid: rolling hills with a lit ridge, a tree line (palms when it is hot) and farmhouses, wrapping */
   const midKey = mk('mid', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'mid')); const c = sil[1], lt = lighter(c), dk = darker(c); mountains(ctx, LW, HY_MID, c, rr, 26, 50);
     if (toHot) { for (let i = 0; i < 14; i++) { const x = rr.int(0, LW); R(ctx, x, HY_MID - 10, 2, 10, c); R(ctx, x - 4, HY_MID - 12, 10, 2, c); R(ctx, x - 5, HY_MID - 11, 2, 2, c); R(ctx, x + 5, HY_MID - 11, 2, 2, c); P(ctx, x - 3, HY_MID - 13, lt); P(ctx, x, HY_MID - 9, lt); } } else trees(ctx, LW, HY_MID, c, rr, 40);
@@ -732,11 +777,13 @@ export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCity
     /* the valley floor: field strips that widen toward the viewer, dithered seams, hedgerows along some of the edges */
     const F = tod === 'night' ? [PAL.night2, PAL.night1] : tod === 'day' ? (toHot ? [PAL.earth3, PAL.earth2] : [PAL.grass1, PAL.grass0]) : (toHot ? [PAL.earth1, PAL.earth0] : [PAL.grass0, PAL.night2]);
     if (transport === 'ferry') { water(ctx, LW, HY_MID + 2, HY_NEAR - HY_MID + 2, tod, rr); return; }
+    if (air) { /* from the air the valley sinks into the top of the cloud deck: no fields, two rows of small far billows */ const t = CLOUD[tod]; R(ctx, 0, HY_MID + 26, LW, HY_NEAR - HY_MID - 22, t.shade);
+      for (const [yy, cw0] of [[HY_MID + 22, 26], [HY_MID + 40, 40]] as const) for (let x = rr.int(0, 20); x < LW; x += rr.int(cw0 - 6, cw0 + 10)) { const cw = rr.int(cw0, cw0 + 16), sd = rr.int(0, 1e6), y = yy + rr.int(-2, 2); for (const ox of [0, -LW, LW]) puff(ctx, x + ox, y, cw, t, rng(sd)); }
+      return; }
     let y = HY_MID + 3, k = 0; const hedges: number[] = []; R(ctx, 0, HY_MID + 2, LW, 1, darker(F[0]));
     while (y < HY_NEAR + 4) { const sh = 4 + k * 3; R(ctx, 0, y, LW, sh, F[k & 1]); for (let x = (y & 1); x < LW; x += 2) P(ctx, x, y, F[(k + 1) & 1]); if (k % 2 === 1) hedges.push(y); y += sh; k++; }
-    const hc = darker(F[1]);
-    for (const hy2 of hedges) for (let x = rr.int(0, 40); x < LW; x += rr.int(60, 140)) { const len = rr.int(16, 60), hr = hy2 > HY_MID + 30 ? 3 : 2;
-      for (let hx = 0; hx < len; hx += 2) circle(ctx, x + hx, hy2 - hr + 1, hr + (hx % 6 === 0 ? 1 : 0), hc); for (let hx = 1; hx < len; hx += 4) P(ctx, x + hx, hy2 - 2 * hr + 1, F[0]); } });
+    const ht = tod === 'night' ? { line: PAL.ink, shade: PAL.night1, body: PAL.night2, lit: PAL.night3 } : tod === 'dusk' ? { line: PAL.night0, shade: PAL.night1, body: PAL.grass0, lit: PAL.grass1 } : { line: PAL.night0, shade: PAL.grass0, body: PAL.grass1, lit: PAL.grass2 };
+    for (const hy2 of hedges) for (let x = rr.int(0, 40); x < LW; x += rr.int(60, 140)) { const len = rr.int(16, 60), hr = hy2 > HY_MID + 30 ? 3 : 2; for (const ox of [0, -LW]) hedge(ctx, x + ox, hy2, len, hr, ht); } });
   /* near: the band the transport runs on, wrapping */
   const G = groundTones(tod, toHot, toCold);
   const nearKey = mk('near', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'near'));
@@ -767,10 +814,13 @@ export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCity
   const foreKey = mk('fore', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'fore'));
     if (air) { for (let x = 0; x < LW; x += rr.int(120, 200)) puff(ctx, x, h - rr.int(30, 90), rr.int(90, 140), CLOUD[tod], rng(rr.int(0, 1e6))); return; }
     if (transport === 'ferry') { for (let x = rr.int(20, 80); x < LW - 20; x += rr.int(180, 280)) { const y = h - rr.int(60, 140); R(ctx, x - 3, y - 14, 7, 14, PAL.ink); R(ctx, x - 2, y - 13, 5, 12, PAL.red); R(ctx, x - 2, y - 9, 5, 3, PAL.white); R(ctx, x - 2, y - 13, 1, 12, PAL.sun0); R(ctx, x - 5, y, 11, 2, PAL.ink); R(ctx, x - 7, y + 3, 15, 1, tod === 'day' ? PAL.sea3 : PAL.sun2); P(ctx, x, y - 16, tod === 'day' ? PAL.white : PAL.sun3); } return; }
-    for (let x = rr.int(0, 30); x < LW; x += rr.int(50, 110)) { const y = h - rr.int(10, 150), k = rr.next();
-      if (k < 0.5) bush(ctx, x, y, rr.int(6, 12), toHot ? (tod === 'day' ? PAL.grass1 : G[2]) : G[2] === PAL.night1 ? PAL.night2 : lighter(G[3]), rr);
-      else if (k < 0.8) rock(ctx, x, y, rr.int(6, 11), tod === 'day' ? PAL.gray1 : PAL.night3);
-      else { R(ctx, x, y - 26, 5, 28, PAL.ink); R(ctx, x + 1, y - 25, 3, 26, tod === 'day' ? PAL.earth1 : PAL.night2); R(ctx, x + 1, y - 25, 1, 26, tod === 'day' ? PAL.earth2 : PAL.night3); } } });
+    const groundAt = (y: number) => { const t = (y - HY_NEAR - 40) / (h - HY_NEAR - 40) * 3; return t < 0 ? G[1] : [G[1], G[2], G[3]][Math.min(2, Math.floor(t))]; };
+    const bushC = tod === 'night' ? PAL.night2 : toHot ? (tod === 'day' ? PAL.grass1 : PAL.grass0) : tod === 'dusk' ? PAL.grass0 : PAL.grass1, rockC = tod === 'night' ? PAL.night3 : tod === 'day' ? PAL.gray1 : PAL.gray0;
+    for (let x = rr.int(0, 30); x < LW; x += rr.int(50, 110)) { const y = h - rr.int(10, 150), k = rr.next(), sh = darker(groundAt(y)), sz = rr.int(6, 12), sd = rr.int(0, 1e6);
+      for (const ox of [0, -LW, LW]) { const xx = x + ox; if (xx < -60 || xx > LW + 60) continue;   /* drawn again one wrap over, so a prop on the seam is not cut in half */
+        if (k < 0.5) { shadow(ctx, xx, y + 1, 2 * sz + 3, sh); bush(ctx, xx, y, sz, bushC, rng(sd)); }
+        else if (k < 0.8) rock(ctx, xx, y, Math.min(11, sz), rockC, sh);
+        else fence(ctx, xx - 14, y, tod, sh); } } });
   const container = scene.add.container(0, 0);
   const sky = scene.add.image(0, 0, skyKey).setOrigin(0);
   const cloudHi = scene.add.tileSprite(0, 0, w, h, cloudHiKey).setOrigin(0), far = scene.add.image(0, 0, farKey).setOrigin(0), cloudLo = scene.add.tileSprite(0, 0, w, h, cloudLoKey).setOrigin(0);

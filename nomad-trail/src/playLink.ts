@@ -27,9 +27,11 @@ export class PlayEndScene extends Phaser.Scene {
     new Panel(this, 20, py, 320, ph, { fill: PAL.night1, border: PAL.sun1 });
     txt(this, 180, py + 14, title, 14, PAL.sun2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
     if (sc) txt(this, 180, py + 14 + th + 8, sc, 8, PAL.gray2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
-    new Button(this, 180, 320, 'REPLAY', () => d.replay(), { w: 240, fill: PAL.sea1 });
-    new Button(this, 180, 380, 'BACK TO REVIEW', () => { location.href = 'review/#quickplay'; }, { w: 240, fill: PAL.dusk0 });
-    new Button(this, 180, 440, 'PLAY THE GAME', () => { location.href = './'; }, { w: 240, h: 44, size: 10, fill: PAL.night2 });
+    /* one chrome for all three: same face width, height and label size */
+    const B = { w: 260, h: 44, size: 12 };
+    new Button(this, 180, 320, 'REPLAY', () => d.replay(), { ...B, fill: PAL.sea1 });
+    new Button(this, 180, 380, 'BACK TO REVIEW', () => { location.href = 'review/#quickplay'; }, { ...B, fill: PAL.dusk0 });
+    new Button(this, 180, 440, 'PLAY THE GAME', () => { location.href = './'; }, { ...B, fill: PAL.night2 });
   }
 }
 export function installPlayLink(game: Phaser.Game): boolean {

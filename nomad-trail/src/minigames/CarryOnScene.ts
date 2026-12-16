@@ -14,7 +14,7 @@ export { DEFAULT_LEVEL, validateLevel, generateLevel } from './carryonLevel';
 const SCREEN = new Phaser.Geom.Rectangle(-4, 150, 368, 320);   // 23 x 20 tiles of 16 px; the 4 px overhang is the wall tiles
 const LAYOUT: PadLayout = {
   dpad: { x: 78, y: 556, r: 62 }, a: { x: 298, y: 536, r: 27 }, b: { x: 242, y: 584, r: 27 },
-  select: new Phaser.Geom.Rectangle(118, 598, 40, 14), start: new Phaser.Geom.Rectangle(168, 598, 40, 14), screen: SCREEN,
+  select: new Phaser.Geom.Rectangle(118, 598, 40, 14), start: new Phaser.Geom.Rectangle(172, 598, 40, 14), screen: SCREEN,
 };
 
 const lighterOf = (c: number) => (c === PAL.red ? PAL.sun0 : c === PAL.sun0 ? PAL.sun1 : c);
@@ -93,7 +93,7 @@ export class CarryOnScene extends Phaser.Scene {
     put(txt(this, W / 2, 0, `— ${this.cityName.toUpperCase()} —`, 9, PAL.gray2) as unknown as Label, 4); objs[1].o && (objs[1].o as any).setWordWrapWidth(IW); objs[1].h = Math.ceil(labelHeight(objs[1].o));
     const instr = put(txt(this, W / 2, 0, cart.instructions, 9, PAL.white) as unknown as Label, 10); (instr as any).setWordWrapWidth(IW).setAlign('center'); objs[2].h = Math.ceil(labelHeight(instr));
     /* controls: 'KEY   action' -> a key column and a wrapping action column */
-    const rows = cart.controls.map(line => { const m = /^(\S+(?: \S+)?)\s{2,}(.*)$/.exec(line.trim()); return m ? [m[1], m[2]] : ['', line.trim()]; });
+    const rows = cart.controls.map(line => { const m = /^(.+?)\s{2,}(.*)$/.exec(line.trim()); return m ? [m[1], m[2]] : ['', line.trim()]; });
     const keyW = Math.max(...rows.map(r => r[0].length)) * 8 + 10; const ctl: { k: Label; v: Label; h: number }[] = [];
     for (const [k, v] of rows) { const kl = txt(this, 0, 0, k, 9, PAL.sun1, 'left') as unknown as Label, vl = txt(this, 0, 0, v, 9, PAL.gray2, 'left') as unknown as Label; (kl as any).setOrigin(0, 0); (vl as any).setOrigin(0, 0); (vl as any).setWordWrapWidth(IW - keyW); card.add(kl as any); card.add(vl as any); ctl.push({ k: kl, v: vl, h: Math.ceil(Math.max(labelHeight(kl), labelHeight(vl))) }); }
     const go = txt(this, W / 2, 0, 'PRESS START · A · OR TAP THE SCREEN', 9, PAL.neon) as unknown as Label; (go as any).setOrigin(0.5, 0); (go as any).setWordWrapWidth(IW); card.add(go as any);
@@ -118,7 +118,7 @@ export class CarryOnScene extends Phaser.Scene {
     g.fillStyle(PAL.ink).fillRect(0, SCREEN.y - 12, W, 12).fillRect(0, SCREEN.bottom, W, 12); g.fillStyle(PAL.night0).fillRect(0, SCREEN.y - 10, W, 8).fillRect(0, SCREEN.bottom + 2, W, 8);
     g.fillStyle(PAL.gray2).fillRect(0, SCREEN.bottom + 12, W, 1); g.fillStyle(PAL.night2).fillRect(0, SCREEN.y - 10, W, 1);
     // the engraved label window
-    const LX = 8, LY = 8, LW = W - 16, LH = SCREEN.y - 28; g.fillStyle(PAL.gray0).fillRect(LX - 1, LY - 1, LW + 2, LH + 2); g.fillStyle(PAL.gray2).fillRect(LX, LY + LH, LW, 1).fillRect(LX + LW, LY, 1, LH + 1);
+    const LX = 8, LY = 8, LW = W - 16, LH = 86; g.fillStyle(PAL.gray0).fillRect(LX - 1, LY - 1, LW + 2, LH + 2); g.fillStyle(PAL.gray2).fillRect(LX, LY + LH, LW, 1).fillRect(LX + LW, LY, 1, LH + 1);
     g.fillStyle(PAL.ink).fillRect(LX, LY, LW, LH); g.fillStyle(PAL.night1).fillRect(LX + 2, LY + 2, LW - 4, LH - 4); g.fillStyle(PAL.night2).fillRect(LX + 2, LY + 2, LW - 4, 2);
     (g as any).__rect = { x: LX + 2, y: LY + 2, w: LW - 4, h: LH - 4 };
     const brand = txt(this, 20, 28, 'NOMAD BOY', 12, PAL.sun2, 'left').setDepth(21); const bw = Math.ceil(labelWidth(brand as unknown as Label));
@@ -130,11 +130,11 @@ export class CarryOnScene extends Phaser.Scene {
     const city = txt(this, 20, 0, this.cityName.toUpperCase(), 9, PAL.gray2, 'left').setDepth(21) as unknown as Label; (city as any).setOrigin(0, 0); (city as any).setWordWrapWidth(W - 20 - 20 - 96); (city as any).setPosition(20, 58);
     const tag = txt(this, W / 2, SCREEN.bottom + 26, 'HANDHELD · TAKE IT ANYWHERE', 8, PAL.night3).setDepth(21); void tag;
     // speaker slots, lower right, on a slant
-    for (let i = 0; i < 6; i++) { const x = W - 74 + i * 9, y = 620 - i * 4; g.fillStyle(PAL.ink).fillRect(x, y, 3, 14); g.fillStyle(PAL.gray2).fillRect(x + 3, y + 1, 1, 13); }
+    for (let i = 0; i < 6; i++) { const x = W - 74 + i * 9, y = 610 - i * 4; g.fillStyle(PAL.ink).fillRect(x, y, 3, 14); g.fillStyle(PAL.gray2).fillRect(x + 3, y + 1, 1, 13); }
     // START / SELECT pills: dark rubber in an engraved slot, labels under them
     for (const [r, label] of [[LAYOUT.select, 'SELECT'], [LAYOUT.start, 'START']] as [Phaser.Geom.Rectangle, string][]) {
       g.fillStyle(PAL.gray0).fillRoundedRect(r.x - 3, r.y - 3, r.width + 6, r.height + 6, 9); g.fillStyle(PAL.ink).fillRoundedRect(r.x, r.y, r.width, r.height, 7); g.fillStyle(PAL.night3).fillRoundedRect(r.x + 1, r.y + 1, r.width - 2, r.height - 4, 6); g.fillStyle(PAL.gray0).fillRect(r.x + 6, r.y + 2, r.width - 12, 1);
-      txt(this, r.centerX, r.bottom + 13, label, 8, PAL.night2).setDepth(21);
+      txt(this, r.centerX + (label === 'START' ? 3 : -3), r.bottom + 13, label, 8, PAL.night2).setDepth(21);   // nudged apart so they never read as one word
     }
   }
 

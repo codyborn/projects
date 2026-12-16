@@ -12,6 +12,8 @@ const CELL = 24;                                   // 8x10 grid -> 192x240
 const GRID_X = 84, GRID_Y = 56;
 const TRAY_Y = 360, TRAY_H = 640 - TRAY_Y;         // category tabs + cards + the swipe hint
 const CAT_ROW_H = 28, CARD_Y = TRAY_Y + CAT_ROW_H + 4;
+/** The tray's touch zone starts above the band so the category tabs get a 44 px tap row (348-392). */
+const TAP_Y = TRAY_Y - 12;
 const CARD_W = 160, CARD_H = 222, CARD_GAP = 8, CARD_X0 = 12;
 /** Tiles light enough that their label reads in ink rather than white. */
 const LIGHT = new Set<number>([PAL.white, PAL.sun2, PAL.sun3, PAL.sun1, PAL.gray2, PAL.sky2, PAL.sky3, PAL.grass2, PAL.grass3, PAL.earth3, PAL.sea3, PAL.neon, PAL.pink]);
@@ -81,7 +83,7 @@ export class PackScene extends Phaser.Scene {
     // side notes: plain text in the margins beside the case, wrapped to the margin
     txt(this, 4, GRID_Y + 10, 'tap tile to take it out', 8, PAL.gray1, { wrap: GRID_X - 12 }).setOrigin(0, 0);
     txt(this, 4, GRID_Y + 66, 'drag to move', 8, PAL.gray1, { wrap: GRID_X - 12 }).setOrigin(0, 0);
-    txt(this, GRID_X + w + 8, GRID_Y + 10, 'tap card below to pack it', 8, PAL.gray1, { wrap: 360 - (GRID_X + w + 8) - 4 }).setOrigin(0, 0);
+    txt(this, GRID_X + w + 12, GRID_Y + 10, 'tap card below to pack it', 8, PAL.gray1, { wrap: 72 })   /* 4 px clear of the case's shadow; 8-char lines end at x 352 */.setOrigin(0, 0);
     this.wBar = this.add.graphics(); this.wLabel = txt(this, 180, GRID_Y + h + 16, '', 8, PAL.gray2, { align: 'center', wrap: 344 }).setOrigin(0.5, 0);
     this.hints = txt(this, 180, GRID_Y + h + 32, '', 8, PAL.sun1, { align: 'center', wrap: 344 }).setOrigin(0.5, 0);
     // tray: a recessed band with a lit top edge
@@ -90,7 +92,7 @@ export class PackScene extends Phaser.Scene {
     this.trayAll = this.add.container(0, 0);   // pages live inside; only the current one is visible (Containers cannot be masked here)
     this.renderTray();
     this.input.dragDistanceThreshold = 8;   /* a tap stays a tap; a tile only starts dragging after 8 px */
-    const zone = this.add.zone(180, TRAY_Y + TRAY_H / 2, 360, TRAY_H).setInteractive({ draggable: true }); this.setupTrayInput(zone);
+    const zone = this.add.zone(180, TAP_Y + (640 - TAP_Y) / 2, 360, 640 - TAP_Y).setInteractive({ draggable: true }); this.setupTrayInput(zone);
     // restore a saved pack
     const run = getRun(this); for (const p of run.items) { const it = Data.item(p.id); if (it && this.fits(p.x, p.y, it.w, it.h)) this.place(it, p.x, p.y, false, false); }
     // a fresh run starts with the essentials already in the suitcase (laptop, toiletries, watch); the player decides the rest
@@ -139,31 +141,42 @@ export class PackScene extends Phaser.Scene {
     this.trayAll.removeAll(true); this.pages = []; this.pageW = [];
     CATS.forEach((_, ci) => {
       const page = this.add.container(0, 0).setVisible(ci === this.cat); const items = this.trayItems(ci); let x = CARD_X0;
+      const winH = Math.min(66, ...items.map(it => this.cardWin(it)));   /* one window height per category, so names and bullets line up */
       if (!items.length) page.add(txt(this, 180, CARD_Y + 100, 'all packed', 10, PAL.gray1, { align: 'center' }).setOrigin(0.5) as any);
-      for (const it of items) { page.add(this.card(it, x, CARD_Y)); x += CARD_W + CARD_GAP; }
+      for (const it of items) { page.add(this.card(it, x, CARD_Y, winH)); x += CARD_W + CARD_GAP; }
       this.pages.push(page); this.pageW.push(x); this.scroll[ci] = clamp(this.scroll[ci] ?? 0, 0, Math.max(0, x - 348)); page.x = -this.scroll[ci];
       this.trayAll.add(page);
     });
   }
-  private card(it: Item, x: number, y: number) {
+  /** The display-window height (66 down to 40) that leaves room for this card's wrapped name, weight and benefits. */
+  private cardWin(it: Item) { const ls = this.cardText(it, CARD_W - 6); const h = this.textH(ls); ls.all.forEach(l => l.destroy()); return clamp(CARD_H - 6 - PAD - 9 - h, 40, 66); }
+  /** The card's labels (name, weight, benefits), unplaced: measured with the real wrap, then positioned by card(). */
+  private cardText(it: Item, iw: number) { const tw = iw - 2 * PAD, bw = iw - 2 * PAD - 10;
+    const name = txt(this, CARD_W / 2, 0, it.name, 8, PAL.white, { align: 'center', wrap: tw }).setOrigin(0.5, 0);
+    const wt = txt(this, CARD_W / 2, 0, `${it.weightLb.toFixed(1)} lb · ${it.w}x${it.h}`, 8, PAL.sun2, { align: 'center', wrap: tw }).setOrigin(0.5, 0);
+    const bl = benefitsOf(it).map(l => txt(this, 0, 0, l, 8, PAL.gray2, { wrap: bw }).setOrigin(0, 0)); return { name, wt, bl, all: [name, wt, ...bl] }; }
+  private textH(ls: { name: Label; wt: Label; bl: Label[] }) { return Math.ceil(labelHeight(ls.name)) + 3 + Math.ceil(labelHeight(ls.wt)) + 4 + ls.bl.reduce((s, b) => s + Math.ceil(labelHeight(b)) + 3, 0) - 3; }
+  private card(it: Item, x: number, y: number, win = 66) {
     const c = this.add.container(x, y); const bg = this.add.graphics(); c.add(bg);
     const inner = drawFrame(bg, 0, 0, CARD_W, CARD_H, { fill: PAL.night2, border: PAL.night3, rivets: false }); tagRect(c, 0, 0, CARD_W, CARD_H);
     // the item sits in a recessed display window with a dithered floor
-    const winH = 66; bg.fillStyle(PAL.ink, 1).fillRect(inner.x + 4, inner.y + 4, inner.w - 8, winH); bg.fillStyle(PAL.night1, 1).fillRect(inner.x + 5, inner.y + 5, inner.w - 10, winH - 2);
+    /* measure the text first: the display window gives up height (66 down to 40 px) so the longest benefits always fit */
+    const bottom = inner.y + inner.h - PAD, { name, wt, bl } = this.cardText(it, inner.w), textH = this.textH({ name, wt, bl });
+    const winH = clamp(Math.min(win, bottom - (inner.y + 9) - textH), 40, 66);
+    bg.fillStyle(PAL.ink, 1).fillRect(inner.x + 4, inner.y + 4, inner.w - 8, winH); bg.fillStyle(PAL.night1, 1).fillRect(inner.x + 5, inner.y + 5, inner.w - 10, winH - 2);
     bg.fillStyle(PAL.night0, 1); for (let yy = inner.y + winH - 12; yy < inner.y + winH + 3; yy += 2) for (let xx = inner.x + 5 + (yy & 2 ? 1 : 0); xx < inner.x + inner.w - 5; xx += 4) bg.fillRect(xx, yy, 2, 1);
     bg.fillStyle(PAL.night3, 1).fillRect(inner.x + 5, inner.y + winH + 3, inner.w - 10, 1);
     const left = this.stackLeft(it);
-    const cell = Math.max(6, Math.min(24, Math.floor(Math.min(110 / it.w, 54 / it.h))));
+    const cell = Math.max(6, Math.min(24, Math.floor(Math.min(110 / it.w, (winH - 12) / it.h))));
     const mini = this.itemBox(it, it.w, it.h, cell, false); mini.setPosition(Math.round((CARD_W - it.w * cell) / 2), Math.round(inner.y + 4 + (winH - it.h * cell) / 2)); c.add(mini);
     if (left > 1) { const bx = inner.x + inner.w - 30, by = inner.y + 7; notchRect(bg, bx, by, 24, 14, PAL.ink, 1, 1); notchRect(bg, bx + 1, by + 1, 22, 12, PAL.sun0, 1, 1); c.add(txt(this, bx + 12, by + 2, `x${left}`, 8, PAL.white, { align: 'center' }).setOrigin(0.5, 0).setDepth(1) as any); }
-    let by = inner.y + winH + 9; const tw = inner.w - 2 * PAD;
-    const name = txt(this, CARD_W / 2, by, it.name, 8, PAL.white, { align: 'center', wrap: tw }).setOrigin(0.5, 0); c.add(name as any); by += Math.ceil(labelHeight(name)) + 3;
-    const wt = txt(this, CARD_W / 2, by, `${it.weightLb.toFixed(1)} lb · ${it.w}x${it.h}`, 8, PAL.sun2, { align: 'center', wrap: tw }).setOrigin(0.5, 0); c.add(wt as any); by += Math.ceil(labelHeight(wt)) + 4;
+    let by = inner.y + winH + 9;
+    name.setPosition(CARD_W / 2, by); c.add(name as any); by += Math.ceil(labelHeight(name)) + 3;
+    wt.setPosition(CARD_W / 2, by); c.add(wt as any); by += Math.ceil(labelHeight(wt)) + 4;
     bg.fillStyle(PAL.night3, 1).fillRect(inner.x + 6, by - 3, inner.w - 12, 1);
-    const lines = benefitsOf(it); const bw = inner.w - 2 * PAD - 10;
-    for (const l of lines) { if (by + 12 > CARD_H - 6) break;   /* the measured worst case fits; this only guards future copy */
-      bg.fillStyle(PAL.sea1, 1).fillRect(inner.x + PAD, by + 4, 4, 4); bg.fillStyle(PAL.neon, 1).fillRect(inner.x + PAD, by + 4, 3, 3);
-      const t = txt(this, inner.x + PAD + 9, by, l, 8, PAL.gray2, { wrap: bw, maxH: CARD_H - 6 - by }).setOrigin(0, 0); c.add(t as any); by += Math.ceil(labelHeight(t)) + 3; }
+    for (const t of bl) { bg.fillStyle(PAL.sea1, 1).fillRect(inner.x + PAD, by + 4, 4, 4); bg.fillStyle(PAL.neon, 1).fillRect(inner.x + PAD, by + 4, 3, 3);
+      t.setPosition(inner.x + PAD + 9, by); c.add(t as any); by += Math.ceil(labelHeight(t)) + 3; }
+    (c as any).textBottom = by - 3; (c as any).textLimit = bottom;   /* e2e: the card's text must end above its inner padding */
     (c as any).item = it; return c;
   }
   private setupTrayInput(zone: Phaser.GameObjects.Zone) {

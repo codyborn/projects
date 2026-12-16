@@ -34,7 +34,7 @@ export class KiteScene extends Phaser.Scene {
     this.hintT = plate(this, txt(this, W / 2, 558, '', 9, PAL.gray2).setDepth(8)); this.statT = plate(this, txt(this, W / 2, 586, '', 9, PAL.gray2).setDepth(8)); this.dropT = plate(this, txt(this, W / 2, 300, 'press to drop', 8, PAL.white).setDepth(8)).setVisible(false);
     this.frame.hud(); this.frame.setProgress(this.cityName || 'WIND DAY');
     this.frame.scoreNow = () => this.score();
-    this.frame.intro('Wind at 2 pm, like a train timetable. Read the card, then ride.', () => this.startRun(), { title: 'Kiteboarding', hero: { key: kiteHeroTex(this, this.riderCanvas), scale: 3 }, extra: (s, add) => this.cardRows(s, add) });
+    this.frame.intro('Wind at 2 pm, like a train timetable. Read the card, then ride.', () => this.startRun(), { title: this.cityName || 'Wind day', hero: { key: kiteHeroTex(this, this.riderCanvas), scale: 3 }, extra: (s, add) => this.cardRows(s, add) });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tick?.remove());
   }
   private score() { return clamp((this.airTotal / 13) * 70 + Math.min(30, this.clean * 6) - this.wipeouts * 6, 0, 100); }
@@ -42,6 +42,7 @@ export class KiteScene extends Phaser.Scene {
   // ---------- instruction card rows (the READY card's extras: an icon tile and its line per control, then the scoring line) ----------
   private cardRows(s: Phaser.Scene, add: (o: Phaser.GameObjects.GameObject) => void) {
     const top = H / 2 - 170; let y = top + 140;
+    { const k = txt(s, W / 2, y, 'KITEBOARDING', 10, PAL.gray2) as unknown as Label; k.setOrigin(0.5, 0); add(k as any); y += Math.ceil(labelHeight(k)) + 8; }   // the old card's kicker; the city (or WIND DAY) is the title
     const row = (draw: (g: Phaser.GameObjects.Graphics) => void, label: string) => {
       const l = txt(s, 94, 0, label, 10, PAL.white, 'left') as unknown as Label; l.setOrigin(0, 0); (l as any).setWordWrapWidth(W - 30 - 94); const h = Math.max(44, Math.ceil(labelHeight(l)));
       const g = s.add.graphics().setPosition(34, y); g.fillStyle(PAL.ink).fillRect(-1, -1, 50, 46); g.fillStyle(PAL.night3).fillRect(0, 0, 48, 44); g.fillStyle(PAL.gray0).fillRect(0, 0, 48, 1).fillRect(0, 0, 1, 44); draw(g);
@@ -51,7 +52,7 @@ export class KiteScene extends Phaser.Scene {
     row(g => { g.fillStyle(PAL.sun2).fillRect(6, 36, 36, 3); g.fillStyle(PAL.ink).fillRect(5, 13, 30, 21); g.fillStyle(PAL.neon).fillRect(6, 24, 8, 10).fillRect(16, 18, 8, 16).fillRect(26, 14, 8, 20); g.fillStyle(PAL.sea3).fillRect(6, 24, 8, 2).fillRect(16, 18, 8, 2).fillRect(26, 14, 8, 2); }, 'KEEP IT IN THE GLOW\nthe power zone fills\nyour SPEED');
     row(g => { g.fillStyle(PAL.ink).fillTriangle(24, 4, 12, 22, 36, 22).fillRect(19, 22, 10, 16); g.fillStyle(PAL.white).fillTriangle(24, 7, 15, 20, 33, 20).fillRect(21, 20, 6, 16); }, 'RELEASE to jump, more speed = more air\npress again in the air to drop faster');
     row(g => { g.lineStyle(3, PAL.sea3).beginPath(); for (let x = 0; x <= 40; x += 2) { const yy = 28 + Math.sin(x / 6) * 6; if (x === 0) g.moveTo(4 + x, yy); else g.lineTo(4 + x, yy); } g.strokePath(); g.fillStyle(PAL.ink).fillCircle(24, 14, 4); g.fillStyle(PAL.sun2).fillCircle(24, 14, 3); }, 'release on a CREST for a bonus\nland in a trough = wipeout');
-    const last = txt(s, W / 2, y + 10, `${DUR} seconds of wind. Air time and clean landings score.`, 9, PAL.sun1); add(last);
+    const last = txt(s, W / 2, y + 6, `${DUR} seconds of wind. Air time and clean landings score.`, 9, PAL.sun1) as unknown as Label; last.setOrigin(0.5, 0); add(last as any);   // top-anchored: a full 14 px under the last row, like the gaps between rows
   }
   /** Dismiss the card and start the 35 s of wind (also called by the harness). */
   startRun() {

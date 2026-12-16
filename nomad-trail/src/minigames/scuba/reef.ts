@@ -1,6 +1,24 @@
 import Phaser from 'phaser';
 import { PAL } from '../../core/palette';
 import { pixTexture } from '../_shared';
+import { px, P, outline, lighter, darker } from '../../art/pixel';
+
+/** Char-map sprite with a 1px ink outline around the silhouette. */
+function olTex(scene: Phaser.Scene, key: string, rows: string[], map: Record<string, number>) {
+  if (scene.textures.exists(key)) return key; const w = Math.max(...rows.map(r => r.length)) + 2, h = rows.length + 2;
+  return px(scene, key, w, h, ctx => { rows.forEach((r, y) => [...r].forEach((c, x) => { if (map[c] !== undefined) P(ctx, x + 1, y + 1, map[c]); })); outline(ctx, w, h, PAL.ink); });
+}
+/** The diver's rows dressed up: a lit top line on the wetsuit, a shaded belly, a lit tank, two-pixel fins with a dark edge. */
+function dress(rows: string[]) {
+  return rows.map((r, y) => {
+    let out = r; if (y === 7) out = out.replace(/b/g, 'l'); if (y === 10) out = out.replace(/b/g, 'D'); if (y === 4 || y === 3) out = out.replace(/y/g, y === 4 ? 'Y' : 'y');
+    return [...out].map((c, x) => c === '.' && (out[x - 1] === 'f') ? 'F' : c).join('');
+  });
+}
+/** Crisp pixel primitives for Graphics (no anti-aliased paths): a disc by rows, a thick stepped line. */
+export function disc(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number) { cx = Math.round(cx); cy = Math.round(cy); for (let y = -r; y <= r; y++) { const hw = Math.floor(Math.sqrt(r * r - y * y) + 0.5); g.fillRect(cx - hw, cy + y, hw * 2 + 1, 1); } }
+export function pline(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, w = 1) { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) g.fillRect(Math.round(x0 + (x1 - x0) * i / n - w / 2), Math.round(y0 + (y1 - y0) * i / n - w / 2), w, w); }
+export function ring(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number, dash = 1) { const n = Math.max(8, Math.round(r * 2 * Math.PI / 2)); for (let i = 0; i < n; i += dash) { const a = i / n * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); } }
 
 /** Seeded rng (mulberry32) so a dive is repeatable for a given city + seed. */
 export function rng32(seed: number) {
@@ -15,11 +33,11 @@ export const HUD_H = 26;
 
 /** Pixel sprites: diver (2 frames: fins up / down), lionfish (2 frames), reef fish, spear tip. */
 export function buildScubaSprites(scene: Phaser.Scene) {
-  const M = { k: PAL.ink, b: PAL.night3, s: PAL.gray2, f: PAL.sun0, y: PAL.sun2, w: PAL.white, t: PAL.sea3, r: PAL.red, m: PAL.dusk2, p: PAL.pink, d: PAL.dusk1, n: PAL.neon, g: PAL.gray1, o: PAL.sun1, e: PAL.earth3 };
+  const M = { l: PAL.sky0, D: PAL.night2, Y: PAL.sun3, F: PAL.dusk2, k: PAL.ink, b: PAL.night3, s: PAL.gray2, f: PAL.sun0, y: PAL.sun2, w: PAL.white, t: PAL.sea3, r: PAL.red, m: PAL.dusk2, p: PAL.pink, d: PAL.dusk1, n: PAL.neon, g: PAL.gray1, o: PAL.sun1, e: PAL.earth3 };
   /* diver, 28x18 drawn at 3x: dark wetsuit, hooded head with a lighter visor, regulator hose to a yellow tank on the back
      (valve visible), two legs from hip to fin (near leg in the wetsuit colour, far leg darker), spear gun held forward.
      Three frames of flutter kick (near leg up / both level / near leg down); the scene ping-pongs 0-1-2-1. Faces right. */
-  pixTexture(scene, 'sc_diver0', [
+  olTex(scene, 'sc_diver0', dress([
     'f...........................',
     'ff..........................',
     '.f..........................',
@@ -38,8 +56,8 @@ export function buildScubaSprites(scene: Phaser.Scene) {
     '.f..........................',
     'ff..........................',
     'f...........................',
-  ], M, 1);
-  pixTexture(scene, 'sc_diver1', [
+  ]), M);
+  olTex(scene, 'sc_diver1', dress([
     '............................',
     '............................',
     '............................',
@@ -58,8 +76,8 @@ export function buildScubaSprites(scene: Phaser.Scene) {
     '............................',
     '............................',
     '............................',
-  ], M, 1);
-  pixTexture(scene, 'sc_diver2', [
+  ]), M);
+  olTex(scene, 'sc_diver2', dress([
     'f...........................',
     'ff..........................',
     '.f..........................',
@@ -78,7 +96,7 @@ export function buildScubaSprites(scene: Phaser.Scene) {
     '.f..........................',
     'ff..........................',
     'f...........................',
-  ], M, 1);
+  ]), M);
   /* lionfish, 28x20 (drawn at 2x = 56x40, roughly the 25 px danger halo): maroon/white banded body, a tall crest of separate dorsal
      rays, a feathered pectoral fan spreading down and back, a fanned tail, a dark bar through the eye, a down-turned mouth.
      Frame 0 fins flared, frame 1 relaxed; the dead frame is the same silhouette gone grey. Faces right; the scene mirrors it. */
@@ -148,9 +166,8 @@ export function buildScubaSprites(scene: Phaser.Scene) {
     '.......d...d..d...d...w.....',
     '......w...w...w...w.........',
   ], { ...M, r: PAL.gray1, m: PAL.gray0, w: PAL.gray2, d: PAL.gray0, k: PAL.ink }, 1);
-  pixTexture(scene, 'sc_fish_y', ['..yyy..', '.yyyyyy', 'yykyyyy', '.yyyyyy', '..yyy..'], M, 1);
-  pixTexture(scene, 'sc_fish_t', ['..ttt..', '.tttttt', 'ttkttt.', '.tttttt', '..ttt..'], M, 1);
-  pixTexture(scene, 'sc_fish_p', ['..ppp..', '.pppppp', 'ppkpppp', '.pppppp', '..ppp..'], M, 1);
+  const fish = (key: string, c: number) => olTex(scene, key, ['....LL.....', '..LLLLLL..L', '.LkLccccLLc', 'LLccccccccc', '.cccccccc.c', '..dddddd..d'], { L: lighter(c), c, d: darker(c), k: PAL.ink });
+  fish('sc_fish_y', PAL.sun2); fish('sc_fish_t', PAL.sea2); fish('sc_fish_p', PAL.pink);
   pixTexture(scene, 'sc_tip', ['s', 's', 'w'], M, 1);
 }
 
@@ -177,31 +194,36 @@ export function layoutReef(rand: () => number, murky: boolean): Coral[] {
   return out;
 }
 
-/** Draw coral shapes into a graphics layer (static, drawn once). */
+/** Draw coral shapes into a graphics layer (static, drawn once), crisp: stepped rows and pixel lines, lit from the top left. */
 export function drawCoral(g: Phaser.GameObjects.Graphics, c: Coral, rand: () => number) {
-  const dark = (col: number) => Phaser.Display.Color.IntegerToColor(col).darken(28).color;
+  const col = c.color, lt = lighter(col), dk = darker(col); const x0 = Math.round(c.x), y0 = Math.round(c.y), w = Math.round(c.w), h = Math.round(c.h);
   switch (c.kind) {
-    case 'rock': {
-      g.fillStyle(dark(c.color)).fillRoundedRect(c.x, c.y + 3, c.w, c.h, 8); g.fillStyle(c.color).fillRoundedRect(c.x, c.y, c.w, c.h - 4, 8);
-      g.fillStyle(PAL.gray1, 0.5); for (let i = 0; i < 4; i++) g.fillRect(c.x + 6 + rand() * (c.w - 14), c.y + 4 + rand() * (c.h - 12), 3, 2);
+    case 'rock': {   // a stepped boulder: ink rim, lit top band, shaded base, speckles
+      const rows = (fill: number, ins: number, dy: number) => { for (let y = 0; y < h; y++) { const e = Math.max(0, 6 - y) + Math.max(0, y - (h - 5)); g.fillStyle(fill).fillRect(x0 + e + ins, y0 + y + dy, Math.max(1, w - 2 * e - 2 * ins), 1); } };
+      rows(PAL.ink, 0, 0); rows(dk, 1, 0); rows(col, 2, -1); g.fillStyle(PAL.gray1).fillRect(x0 + 8, y0 + 1, w - 18, 2).fillRect(x0 + 5, y0 + 3, 3, 3);
+      for (let i = 0; i < 5; i++) g.fillStyle(i % 2 ? PAL.gray1 : PAL.night2).fillRect(Math.round(x0 + 6 + rand() * (w - 14)), Math.round(y0 + 6 + rand() * (h - 14)), 2, 2);
+      if (h > 20) g.fillStyle(PAL.grass0).fillRect(x0 + 6, y0 + 2, 4, 2).fillRect(x0 + w - 16, y0 + 3, 6, 2);   // a little algae on top
       break; }
     case 'brain': {
-      g.fillStyle(dark(c.color)).fillEllipse(c.x + c.w / 2, c.y + c.h / 2 + 3, c.w, c.h); g.fillStyle(c.color).fillEllipse(c.x + c.w / 2, c.y + c.h / 2, c.w, c.h - 4);
-      g.lineStyle(1, dark(c.color), 0.9); for (let i = 0; i < 5; i++) { const yy = c.y + 6 + i * (c.h - 12) / 4; g.beginPath(); for (let xx = 0; xx <= c.w - 8; xx += 3) { const y2 = yy + Math.sin(xx / 5 + i) * 2.5; if (xx === 0) g.moveTo(c.x + 4 + xx, y2); else g.lineTo(c.x + 4 + xx, y2); } g.strokePath(); }
+      const cx = x0 + w / 2, cy = y0 + h / 2; const rx = w / 2, ry = h / 2;
+      for (let y = -ry; y <= ry; y++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y / ry) ** 2))); g.fillStyle(PAL.ink).fillRect(Math.round(cx - hw - 1), Math.round(cy + y), hw * 2 + 2, 1); g.fillStyle(y < -ry * 0.4 ? lt : y > ry * 0.5 ? dk : col).fillRect(Math.round(cx - hw), Math.round(cy + y), hw * 2, 1); }
+      for (let i = 0; i < 4; i++) { const yy = Math.round(y0 + 5 + i * (h - 10) / 3); for (let xx = 4; xx < w - 4; xx += 2) { const y2 = yy + Math.round(Math.sin(xx / 4 + i) * 2); if (Math.abs(y2 - cy) < ry - 2 && Math.abs(x0 + xx - cx) < rx * Math.sqrt(Math.max(0, 1 - ((y2 - cy) / ry) ** 2)) - 2) g.fillStyle(dk).fillRect(x0 + xx, y2, 2, 1); } }
       break; }
     case 'fan': {
-      const cx = c.x + c.w / 2, by = c.y + c.h; g.lineStyle(2, dark(c.color), 1);
-      for (let i = -3; i <= 3; i++) { const a = -Math.PI / 2 + i * 0.22; g.beginPath(); g.moveTo(cx, by); g.lineTo(cx + Math.cos(a) * c.h, by + Math.sin(a) * c.h); g.strokePath(); }
-      g.lineStyle(1, c.color, 1); for (let r = 8; r < c.h; r += 7) { g.beginPath(); g.arc(cx, by, r, -Math.PI / 2 - 0.7, -Math.PI / 2 + 0.7, false); g.strokePath(); }
+      const cx = x0 + w / 2, by = y0 + h; g.fillStyle(dk);
+      for (let i = -3; i <= 3; i++) { const a = -Math.PI / 2 + i * 0.22; pline(g, cx, by, cx + Math.cos(a) * h, by + Math.sin(a) * h, 2); }
+      g.fillStyle(col); for (let r = 8; r < h; r += 6) for (let a = -0.7; a <= 0.7; a += 1.6 / r) g.fillRect(Math.round(cx + Math.cos(-Math.PI / 2 + a) * r), Math.round(by + Math.sin(-Math.PI / 2 + a) * r), 1, 1);
+      g.fillStyle(lt); for (let r = 10; r < h; r += 12) for (let a = -0.5; a <= 0; a += 2 / r) g.fillRect(Math.round(cx + Math.cos(-Math.PI / 2 + a) * r), Math.round(by + Math.sin(-Math.PI / 2 + a) * r), 1, 1);
+      g.fillStyle(PAL.earth0).fillRect(Math.round(cx) - 2, by - 3, 5, 3);
       break; }
     case 'branch': {
-      const cx = c.x + c.w / 2, by = c.y + c.h; g.lineStyle(4, c.color, 1);
-      const arm = (x0: number, y0: number, a: number, len: number, d: number) => { const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len; g.lineStyle(Math.max(1, 4 - d), d ? c.color : dark(c.color), 1); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokePath(); if (d < 3) { arm(x1, y1, a - 0.5 - rand() * 0.3, len * 0.65, d + 1); arm(x1, y1, a + 0.5 + rand() * 0.3, len * 0.65, d + 1); } };
+      const cx = x0 + w / 2, by = y0 + h;
+      const arm = (ax: number, ay: number, a: number, len: number, d: number) => { const x1 = ax + Math.cos(a) * len, y1 = ay + Math.sin(a) * len; g.fillStyle(d ? col : dk); pline(g, ax, ay, x1, y1, Math.max(1, 4 - d)); if (d === 3) g.fillStyle(lt).fillRect(Math.round(x1) - 1, Math.round(y1) - 1, 2, 2); if (d < 3) { arm(x1, y1, a - 0.5 - rand() * 0.3, len * 0.65, d + 1); arm(x1, y1, a + 0.5 + rand() * 0.3, len * 0.65, d + 1); } };
       arm(cx, by, -Math.PI / 2, c.h * 0.55, 0);
       break; }
     case 'anemone': {
-      const cx = c.x + c.w / 2, by = c.y + c.h; g.fillStyle(dark(c.color)).fillEllipse(cx, by - 4, c.w * 0.7, 10);
-      for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.16; const len = c.h * (0.6 + rand() * 0.4); g.lineStyle(3, c.color, 1); g.beginPath(); g.moveTo(cx, by - 6); g.lineTo(cx + Math.cos(a) * len, by - 6 + Math.sin(a) * len); g.strokePath(); g.fillStyle(PAL.white, 0.8).fillCircle(cx + Math.cos(a) * len, by - 6 + Math.sin(a) * len, 1.5); }
+      const cx = x0 + w / 2, by = y0 + h; g.fillStyle(PAL.ink).fillRect(Math.round(cx - w * 0.35) - 1, by - 9, Math.round(w * 0.7) + 2, 8); g.fillStyle(dk).fillRect(Math.round(cx - w * 0.35), by - 8, Math.round(w * 0.7), 6);
+      for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.16; const len = c.h * (0.6 + rand() * 0.4); const tx = cx + Math.cos(a) * len, ty = by - 6 + Math.sin(a) * len; g.fillStyle(col); pline(g, cx, by - 6, tx, ty, 2); g.fillStyle(PAL.white).fillRect(Math.round(tx) - 1, Math.round(ty) - 1, 2, 2); }
       break; }
   }
 }
@@ -217,8 +239,15 @@ export function drawWater(g: Phaser.GameObjects.Graphics, murky: boolean) {
   g.fillStyle(PAL.sky3, 0.15).fillRect(0, HUD_H, WW, 3);   /* the surface */
 }
 
-export function drawRays(g: Phaser.GameObjects.Graphics, t: number, murky: boolean) {
-  g.clear();
-  const n = murky ? 8 : 14;
-  for (let i = 0; i < n; i++) { const x0 = 30 + i * (WW / n) + Math.sin(t * 0.4 + i) * 10; const a = murky ? 0.05 : 0.09 + 0.03 * Math.sin(t * 0.9 + i * 1.3); g.fillStyle(PAL.sky3, a); g.fillTriangle(x0, HUD_H, x0 + 28, HUD_H, x0 + 90 + Math.sin(t * 0.3 + i) * 12, SAND_Y - 200); }
+/** Light shafts: a slanted wedge of sparse ordered-dither pixels (opaque sky3, thinning with depth) instead of alpha
+ *  blends, so the water stays on-palette. One texture, an image per shaft; drawRays only sways them by whole pixels. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+export function buildRays(scene: Phaser.Scene, murky: boolean) {
+  const key = murky ? 'sc_ray_m' : 'sc_ray', RW = 120, RH = SAND_Y - 200 - HUD_H, dens = murky ? 0.09 : 0.19;
+  if (!scene.textures.exists(key)) px(scene, key, RW, RH, ctx => { for (let y = 0; y < RH; y++) { const k = y / RH, l = Math.round(90 * k), r = Math.round(28 + 62 * k), d = dens * (1 - k * 0.85);
+    for (let x = l; x <= r; x++) if (BAYER[(x & 3) + (y & 3) * 4] / 16 < d * (x - l < 2 || r - x < 2 ? 0.5 : 1)) P(ctx, x, y, PAL.sky3); } });
+  const n = murky ? 8 : 14; return Array.from({ length: n }, (_, i) => scene.add.image(0, HUD_H, key).setOrigin(0, 0).setDepth(1).setData('i', i).setData('n', n));
+}
+export function drawRays(imgs: Phaser.GameObjects.Image[], t: number) {
+  for (const im of imgs) { const i = im.getData('i') as number, n = im.getData('n') as number; im.x = Math.round(30 + i * (WW / n) + Math.sin(t * 0.4 + i) * 10); }
 }

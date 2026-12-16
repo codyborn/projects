@@ -53,16 +53,17 @@ export function renderGlobe(ctx: Ctx, cx: number, cy: number, r: number, cities:
   if (x1 <= x0 || y1 <= y0c) return (lat: number, lon: number) => { const p = project(lat, lon, o.rotation, tilt, r); return { x: cx + p.x, y: cy + p.y, z: p.z }; };
   const img = ctx.getImageData(x0, y0c, x1 - x0, y1 - y0c), d = img.data, iw = x1 - x0;
   const put = (sx: number, sy: number, c: readonly [number, number, number]) => { const ix = sx - x0, iy = sy - y0c; if (ix < 0 || iy < 0 || ix >= iw || sy >= y1) return; const i = (iy * iw + ix) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
-  const INK = rgb(PAL.ink), HALO = [rgb(PAL.sky0), rgb(PAL.night3)], LIMB = [rgb(PAL.sky2), rgb(PAL.sky1), rgb(PAL.sky0), rgb(PAL.night3)], GLINT = rgb(PAL.sky3);
+  const R2 = (r + 0.5) * (r + 0.5), INK = rgb(PAL.ink), HALO = [rgb(PAL.sky0), rgb(PAL.night3)], LIMB = [rgb(PAL.sky2), rgb(PAL.sky1), rgb(PAL.sky0), rgb(PAL.night3)], GLINT = rgb(PAL.sky3);
   const geo = (nx: number, ny: number, nz: number) => {
     const yy = ny * ct + nz * st, zz = -ny * st + nz * ct; const lat = Math.asin(Math.max(-1, Math.min(1, yy))) * 180 / Math.PI;
     let lon = Math.atan2(nx, zz) * 180 / Math.PI - o.rotation; lon = ((lon + 540) % 360 + 360) % 360 - 180; return [lat, lon];
   };
   for (let py = -ext; py <= ext; py++) for (let px = -ext; px <= ext; px++) {
     const sx = cx + px, sy = cy + py, dd = Math.sqrt(px * px + py * py), bay = (B4[(sy + 64) & 3][(sx + 64) & 3] + 0.5) / 16;
-    if (dd > r + 1.5) continue;
-    if (dd > r + 0.5) { const lit = (px * LX - py * LY) / Math.max(1, dd); if (lit > 0.1 && ((sx + sy) & 1) === 0) put(sx, sy, HALO[lit > 0.5 ? 0 : 1]); continue; }   // atmosphere halo
-    if (dd > r - 0.5) { put(sx, sy, INK); continue; }                                     // 1px ink outline
+    /* the disc is a pixel mask; the ink outline is its 4-connected edge and the halo the ring just outside it, so both stay exactly 1px (no jogs or plateaus) */
+    const ins = (a: number, b: number) => a * a + b * b <= R2, me = ins(px, py), edge = ins(px + 1, py) !== me || ins(px - 1, py) !== me || ins(px, py + 1) !== me || ins(px, py - 1) !== me;
+    if (!me) { if (edge) { const lit = (px * LX - py * LY) / Math.max(1, dd); if (lit > 0.1 && ((sx + sy) & 1) === 0) put(sx, sy, HALO[lit > 0.5 ? 0 : 1]); } continue; }   // atmosphere halo
+    if (edge) { put(sx, sy, INK); continue; }                                              // 1px ink outline
     const nx = px / r, ny = -py / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
     const l = nx * LX + ny * LY + nz * LZ;                                                // lambert, -1..1
     const [lat, lon] = geo(nx, ny, nz);
@@ -88,9 +89,13 @@ export function renderGlobe(ctx: Ctx, cx: number, cy: number, r: number, cities:
     let dlon = b.lon - a.lon; if (dlon > 180) dlon -= 360; if (dlon < -180) dlon += 360; const steps = 24; let prev: { x: number; y: number; z: number } | null = null;
     for (let s = 0; s <= steps; s++) { const tt = s / steps; const p = proj(a.lat + (b.lat - a.lat) * tt + Math.sin(tt * Math.PI) * 3, a.lon + dlon * tt);
       if (prev && p.z > 0 && prev.z > 0 && (s % 2 === 0)) { line(ctx, prev.x, prev.y + 1, p.x, p.y + 1, PAL.ink); line(ctx, prev.x, prev.y, p.x, p.y, PAL.sun2); } prev = p; } }
-  for (const c of cities) { const p = proj(c.lat, c.lon); if (p.z <= 0.05 || c.id === currentId) continue; const v = visited.includes(c.id), x = Math.round(p.x), y = Math.round(p.y);
-    if (v) { R(ctx, x - 1, y - 1, 3, 3, PAL.ink); P(ctx, x, y, PAL.sun2); P(ctx, x - 1, y - 1, PAL.sun3); }
-    else { P(ctx, x, y + 1, PAL.ink); P(ctx, x, y, c.hero ? PAL.white : PAL.gray2); } }
+  /* pins: only well inside the limb (z > 0.3), so none sits on or past the ink rim; visited pips draw their ink first and
+     their gold after, so a cluster (Europe) merges into one gold patch instead of dark specks */
+  const pins = cities.map(c => ({ c, p: proj(c.lat, c.lon) })).filter(({ c, p }) => p.z > 0.3 && c.id !== currentId).map(({ c, p }) => ({ c, v: visited.includes(c.id), x: Math.round(p.x), y: Math.round(p.y) }));
+  for (const { c, v, x, y } of pins) if (!v) { P(ctx, x, y + 1, PAL.ink); P(ctx, x, y, c.hero ? PAL.white : PAL.gray2); }
+  const big = r >= 90;   // smaller globes (share card, r <= 74): a 2x2 gold pip on an ink drop, so clusters read gold, not as ink specks
+  for (const { v, x, y } of pins) if (v) { if (big) R(ctx, x - 1, y - 1, 3, 3, PAL.ink); else R(ctx, x, y + 1, 3, 2, PAL.ink); }
+  for (const { v, x, y } of pins) if (v) { if (big) { P(ctx, x, y, PAL.sun2); P(ctx, x - 1, y - 1, PAL.sun3); } else { R(ctx, x, y, 2, 2, PAL.sun2); P(ctx, x, y, PAL.sun3); } }
   const cur = currentId ? byId.get(currentId) : undefined;
   if (cur) { const p = proj(cur.lat, cur.lon); if (p.z > 0.05) { const x = Math.round(p.x), y = Math.round(p.y);   // a little map pin
     R(ctx, x - 2, y - 7, 5, 5, PAL.ink); R(ctx, x - 1, y - 2, 3, 2, PAL.ink); P(ctx, x, y, PAL.ink);

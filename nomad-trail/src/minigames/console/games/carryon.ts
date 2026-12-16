@@ -7,7 +7,9 @@ import Phaser from 'phaser';
 import { PAL } from '../../../core/palette';
 import type { ArcadeLevel, Hazard } from '../../../core/types';
 import { TILE, PHYS, MOVE_RANGE, SPRINT, validateLevel } from '../../carryonLevel';
-import { clamp, pixTexture } from '../../_shared';
+import { clamp, pixTexture, txt } from '../../_shared';
+import { lighter, darker } from '../../../art/pixel';
+import { plate } from '../../workout/art';
 import type { Pad } from '../input';
 import type { ConsoleCtx, ConsoleGame, ConsoleResult } from './types';
 
@@ -59,15 +61,17 @@ export class CarryOnGame implements ConsoleGame {
     this.dustG = s.add.graphics().setDepth(D + 5); this.objs.push(this.dustG);   // sprint dust (world space, behind the player)
     this.water = s.add.rectangle(this.ox + LW / 2, S.bottom + 200, LW, 400, PAL.sea1, 0.75).setDepth(D + 7).setVisible(this.level.hazard === 'wave'); this.objs.push(this.water);
     this.bar = s.add.graphics().setDepth(D + 9).setScrollFactor(0); this.objs.push(this.bar);
-    this.coinT = s.add.text(S.width - 14, 6, '', { fontFamily: 'monospace', fontSize: '10px', color: '#f7cf6b' }).setOrigin(1, 0).setDepth(D + 9).setScrollFactor(0); this.objs.push(this.coinT);
+    this.coinT = txt(s, S.width - 26, this.oy + 12, '', 9, PAL.sun2, 'right').setDepth(D + 9).setScrollFactor(0, 1); this.objs.push(this.coinT); this.objs.push(s.add.image(S.width - 15, this.oy + 12, 'co_coin').setDepth(D + 9).setScrollFactor(0, 1));   /* y in world space (the camera's scrollY is pinned to oy), so it draws at the top of the screen and sits where it draws */   /* the counter: pixel font + a coin icon, on the HUD plate the bar draws */
     this.spawnHazards(); this.ctx.setHearts(this.hearts, 3); this.status();
     this.camX = this.ox; this.ctx.camera.setScroll(this.camX, this.oy);
   }
-  private status() { this.ctx.setStatus(`${this.collected}/${this.total}`); this.coinT.setText(`◎ ${this.collected}/${this.total}`); }
+  private status() { this.ctx.setStatus(`${this.collected}/${this.total}`); this.coinT.setText(`${this.collected}/${this.total}`); }
 
   private textures(fg: number) {
     const s = this.ctx.scene;
-    pixTexture(s, 'co_tile', ['AAAAAAAAAAAAAAAA', 'ABBBBBBBABBBBBBB', 'ABBBBBBBABBBBBBB', 'ABBBBBBBABBBBBBB', 'AAAAAAAAAAAAAAAA', 'ABBBABBBBBBBABBB', 'ABBBABBBBBBBABBB', 'ABBBABBBBBBBABBB', 'AAAAAAAAAAAAAAAA', 'ABBBBBBBABBBBBBB', 'ABBBBBBBABBBBBBB', 'ABBBBBBBABBBBBBB', 'AAAAAAAAAAAAAAAA', 'ABBBABBBBBBBABBB', 'ABBBABBBBBBBABBB', 'ABBBABBBBBBBABBB'], { A: PAL.ink, B: fg });
+    /* bricks lit from the top: a light first row and a dark last row on every course, ink mortar */
+    const brick = (j: number) => { const row = (c: string) => [...Array(16)].map((_, x) => (x % 8 === (j % 2 ? 4 : 0) ? 'A' : c)).join(''); return ['AAAAAAAAAAAAAAAA', row('C'), row('B'), row('D')]; };
+    pixTexture(s, 'co_tile', [...brick(0), ...brick(1), ...brick(0), ...brick(1)], { A: PAL.ink, B: fg, C: lighter(fg), D: darker(fg) });
     pixTexture(s, 'co_oneway', ['AAAAAAAAAAAAAAAA', 'ACCCCCCCCCCCCCCA', 'AAAAAAAAAAAAAAAA', '.A..A..A..A..A..'], { A: PAL.ink, C: PAL.earth3 });
     pixTexture(s, 'co_crumble', ['AAAAAAAAAAAAAAAA', 'ADDADDDADDADDDDA', 'AAAAAAAAAAAAAAAA', '..A.....A....A..'], { A: PAL.ink, D: PAL.earth2 });
     pixTexture(s, 'co_mover', ['AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA', 'ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', '....A....................A......', '....A....................A......', '...AAA..................AAA.....', '................................'], { A: PAL.ink, B: PAL.sky1 });
@@ -81,8 +85,9 @@ export class CarryOnGame implements ConsoleGame {
     pixTexture(s, 'co_bug0', ['...........L.L', '..AAAAAAAA.AA.', '.AEEEFEEEFAEA.', 'AEEEEFEEEEFEEA', 'AEEEEFEEEEFEEA', '.AEEEFEEEFAA..', '..L.L..L.L....', '.L...L....L...'], K);
     pixTexture(s, 'co_bug1', ['..........L..L', '..AAAAAAAA.AA.', '.AEEEFEEEFAEA.', 'AEEEEFEEEEFEEA', 'AEEEEFEEEEFEEA', '.AEEEFEEEFAA..', '.L.L..L.L.....', '..L...L....L..'], K);
     pixTexture(s, 'co_bug_sq', ['AAAAAAAAAAAAAA', 'AEEEFEEEFEEEFA', 'LAAAAAAAAAAAAL'], K);
-    pixTexture(s, 'co_spike', ['.....A......A...', '....ABA....ABA..', '...ABBBA..ABBBA.', '..ABBBBBAABBBBBA', '.AAAAAAAAAAAAAAA'], { A: PAL.ink, B: PAL.gray2 });
-    pixTexture(s, 'co_player', ['..AAAAAA..', '.ABBBBBBA.', '.ABCCBCCA.', '.ABBBBBBA.', '..ADDDDA..', '.AEEEEEEA.', 'AEEFFFFEEA', 'AEEFFFFEEA', '.AEEEEEEA.', '..AGGGGA..', '..AG..GA..', '..AG..GA..', '..AA..AA..', '.AHA..AHA.', '..........'], { A: PAL.ink, B: PAL.earth3, C: PAL.ink, D: PAL.earth1, E: PAL.sun0, F: PAL.sun1, G: PAL.night3, H: PAL.gray2 });
+    pixTexture(s, 'co_spike', ['.....A......A...', '....ACA....ACA..', '...ACBBA..ACBBA.', '..ACBBDDAACBBDDA', '.AAAAAAAAAAAAAAA'], { A: PAL.ink, B: PAL.gray2, C: PAL.white, D: PAL.gray1 });
+    pixTexture(s, 'co_player', ['..AAAAAA..', '.AhHHhhhA.', '.AhBBBBhA.', '.ABCBBCbA.', '.ABBBBBbA.', '..AEEEEA..', 'AFFEEEESSA', 'ABFEEEESbA', '.AFEEEESA.', '..AGGGgA..', '..AG..gA..', '..AB..bA..', '..AW..WA..', 'AKKA..AKKA', '.AA....AA.'],
+      { A: PAL.ink, B: PAL.earth3, b: PAL.earth2, C: PAL.ink, h: PAL.earth0, H: PAL.earth1, E: PAL.sun0, F: PAL.sun1, S: PAL.dusk2, G: PAL.night3, g: PAL.night2, W: PAL.white, K: PAL.sky1 });   /* the nomad, shaded like the athlete */
   }
 
   /** which critter a spawner gets: climate first, then the hazard's setting, else alternate */
@@ -143,7 +148,8 @@ export class CarryOnGame implements ConsoleGame {
     this.feet(dt, sprint, grounded, left || right);
     this.camera(dt, sprint);
     // time bar (thin, top of the screen) + coin counter
-    const rem = clamp(1 - this.t / CAP, 0, 1); this.bar.clear(); this.bar.fillStyle(PAL.ink, 0.7).fillRect(6, 6, S.width - 90, 5); this.bar.fillStyle(rem > 0.25 ? PAL.neon : PAL.red).fillRect(7, 7, (S.width - 92) * rem, 3);
+    const rem = clamp(1 - this.t / CAP, 0, 1); this.bar.clear(); this.bar.fillStyle(PAL.ink).fillRect(6, 7, S.width - 104, 9); this.bar.fillStyle(PAL.night1).fillRect(8, 9, S.width - 108, 5); this.bar.fillStyle(rem > 0.25 ? PAL.neon : PAL.red).fillRect(8, 9, (S.width - 108) * rem, 5); this.bar.fillStyle(PAL.white, 0.5).fillRect(8, 9, (S.width - 108) * rem, 1);
+    this.bar.fillStyle(PAL.ink).fillRect(S.width - 90, 2, 86, 20); this.bar.fillStyle(PAL.night1).fillRect(S.width - 89, 3, 84, 18); this.bar.fillStyle(PAL.night3).fillRect(S.width - 89, 3, 84, 1);   // the coin counter's plate
   }
   /** camera follows with a lerp, 40% from the left edge, clamped to the course; it tightens while sprinting so the player cannot outrun it */
   private camera(dt: number, sprint = false) { const S = this.ctx.screen; const target = clamp(this.player.x - S.width * 0.4, this.ox, this.ox + this.cols * TILE - S.width); this.camX += (target - this.camX) * Math.min(1, dt * (sprint ? 10 : 6)); this.ctx.camera.setScroll(Math.round(this.camX), this.oy); }
@@ -196,7 +202,7 @@ export class CarryOnGame implements ConsoleGame {
     const all = this.collected >= this.total; const score = clamp(60 + 40 * (this.collected / Math.max(1, this.total)), 60, 100);
     this.player.setPosition(this.flag.x - 6, Math.min(this.player.y, this.flag.y - TILE * 3)); this.ctx.sfx('win');
     s.tweens.add({ targets: this.player, y: this.flag.y - 2, duration: 700, ease: 'Sine.In' }); s.tweens.add({ targets: this.flag.cloth, y: this.flag.y - 6, duration: 700, ease: 'Sine.In' });   // pole slide, flag comes down
-    s.time.delayedCall(750, () => { this.ctx.sfx('chime'); this.ctx.flash(PAL.sun2, 80); const S = this.ctx.screen; const t = s.add.text(S.width / 2, S.height / 2 - 20, all ? 'COURSE CLEAR · ALL COINS!' : 'COURSE CLEAR', { fontFamily: 'monospace', fontSize: '14px', color: '#f7cf6b', backgroundColor: '#0b0f1acc', padding: { x: 6, y: 3 } }).setOrigin(0.5).setDepth(this.ctx.depth + 12).setScrollFactor(0); this.objs.push(t); s.tweens.add({ targets: t, scale: { from: 0.4, to: 1 }, duration: 250, ease: 'Back.Out' });
+    s.time.delayedCall(750, () => { this.ctx.sfx('chime'); this.ctx.flash(PAL.sun2, 80); const S = this.ctx.screen; const t = plate(s, txt(s, S.width / 2, S.height / 2 - 20, all ? 'COURSE CLEAR · ALL COINS!' : 'COURSE CLEAR', 14, PAL.sun2).setDepth(this.ctx.depth + 12).setScrollFactor(0), PAL.night0, 8, 5); this.objs.push(t); s.tweens.add({ targets: t, scale: { from: 0.4, to: 1 }, duration: 250, ease: 'Back.Out' });
       s.time.delayedCall(1300, () => this.done({ score, perfect: score >= 99, detail: `${this.collected}/${this.total} coins${all ? ' · all-coins bonus' : ''} · ${Math.ceil(this.t)}s` })); });
   }
   scoreNow() { return 30 * this.progress; }

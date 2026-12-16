@@ -1,4 +1,8 @@
-# The Nomad Trail — status (2026-09-24, v1.4: inferred direction, leap fares, Harajuku otter)
+# The Nomad Trail — status (2026-12-16, v1.5: Game Boy era UI refresh)
+
+**2026-12-16, v1.5 UI refresh.** New GBA-style UI kit (double-border dialog boxes with rivets and title strips, bevelled buttons with a pressed state, focus colors), all from `PAL`, all text in the bitmap pixel fonts. Art upgrades across the board: outlined, 3-4 shade sprites lit from the top-left (title, globe, pack items and tiles, route rows, city, passport, share card, coffee, otter, skylines and vehicles, all mini-game heroes, props and backdrops); `pxFrames()` fixes the outline pass that only reached frame 0 of sprite sheets. Text-fit guarantees: every label wraps at word boundaries inside its container with 4px padding (cards measure and shrink art, logs scroll, plates grow), no truncation, copy unchanged. New `e2e/gallery.mjs` (2x screenshots of every screen) and a stronger `e2e/textfit.mjs` audit (containers, padding, overlaps, page errors); textfit, smoke, hit, pack, behaviour and vitest all pass.
+
+(v1.4, 2026-09-24: inferred direction, leap fares, Harajuku otter)
 
 Live: **https://cit.earth/trail/** (GitHub Pages, deploys on push to main). Source: `nomad-trail/`, build output: `trail/`.
 

@@ -21,6 +21,8 @@ const PAGE_W = HALF - 11, PAGES_X = [BX + 8, BX + HALF + 3] as const, PAGE_TOP =
 const ROW_H = 66, ROWS = 6;
 /* the writable column of each page, clear of the gutter shade by the spine */
 const COL_X = [PAGES_X[0], PAGES_X[1] + 10] as const, COL_W = PAGE_W - 14;
+/* where a stamp row's text may run to: the gutter shade on the left page, the outer page edge on the right */
+const COL_END = [PAGES_X[0] + PAGE_W - 10, PAGES_X[1] + PAGE_W] as const;
 
 export class PassportScene extends Phaser.Scene {
   private page = 0; private pageObjs: Phaser.GameObjects.GameObject[] = []; private onClose?: () => void; private backKey?: string;
@@ -51,8 +53,8 @@ export class PassportScene extends Phaser.Scene {
     });
     const book = this.add.image(BX, BY, 'pp_book2').setOrigin(0); tagRect(book, 0, 0, BW, BH);
     // title strip with the close button
-    const head = new Panel(this, 8, 6, BW, 44, { fill: PAL.dusk0, border: PAL.dusk2 });
-    head.add(txt(this, (BW - 52) / 2, 22, 'PASSPORT', 16, PAL.sun3, { align: 'center' }).setOrigin(0.5) as any);
+    const HW = BW - 50, head = new Panel(this, 8, 6, HW, 44, { fill: PAL.dusk0, border: PAL.dusk2 });   // the strip stops short of the X, which sits on its own
+    head.add(txt(this, HW / 2, 22, 'PASSPORT', 16, PAL.sun3, { align: 'center' }).setOrigin(0.5) as any);
     /* the passport is a career document: every city ever stamped, with this run's stamps folded in live */
     const career = getSettings(this).career ?? { stamps: {}, dishes: {} };
     const stamps: Record<string, 'plain' | 'gold'> = { ...career.stamps };
@@ -67,10 +69,11 @@ export class PassportScene extends Phaser.Scene {
     const perPage = ROWS * 2; const stampPages = Math.max(1, Math.ceil(entries.length / perPage));
     const pages = stampPages + (badges.length ? 1 : 0);
     const push = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.pageObjs.push(o); return o; };
-    const footer = (left: string) => {   // one line at the foot of each page: the tally on the left, the page number on the right
-      const fy = PAGE_BOT - 26;
-      push(txt(this, COL_X[0] + COL_W / 2, fy, left, 8, PAL.gray0, { align: 'center', wrap: COL_W - 2 * PAD - 8 }).setOrigin(0.5, 0) as any);
-      push(txt(this, COL_X[1] + COL_W / 2, fy, `${this.page + 1} / ${pages}`, 8, PAL.gray1, { align: 'center' }).setOrigin(0.5, 0) as any);
+    const footer = (left: string) => {   // the foot of each page, sat on the bottom padding: the tally (one fact per line) on the left, the page number on the right
+      const t = push(txt(this, COL_X[0] + COL_W / 2, 0, left, 8, PAL.gray0, { align: 'center', wrap: COL_W - 2 * PAD - 8 }).setOrigin(0.5, 0) as any);
+      const fy = PAGE_BOT - 2 * PAD - Math.ceil(labelHeight(t)); t.setY(fy);
+      const n = push(txt(this, COL_X[1] + COL_W / 2, 0, `${this.page + 1} / ${pages}`, 8, PAL.gray1, { align: 'center' }).setOrigin(0.5, 0) as any);
+      n.setY(fy + Math.round((labelHeight(t) - labelHeight(n)) / 2));
     };
     const renderBadges = () => {
       push(txt(this, COL_X[0] + COL_W / 2, PAGE_TOP + 10, 'BADGES', 16, PAL.gray0, { align: 'center' }).setOrigin(0.5, 0) as any);
@@ -94,21 +97,21 @@ export class PassportScene extends Phaser.Scene {
         const side = Math.floor(i / ROWS), row = i % ROWS, x0 = COL_X[side], y0 = PAGE_TOP + 12 + row * ROW_H;
         const r = rng(seedOf(c.id + 'rot')), jx = r.int(-2, 2), jy = r.int(-2, 2);
         const gold = stamps[c.id] === 'gold'; const key = stampTexture(this, c, gold);
-        const img = push(this.add.image(x0 + 8 + jx + STAMP_SIZE / 2, y0 + jy + STAMP_SIZE / 2, key).setAlpha(0).setScale(1.5));
+        const img = push(this.add.image(x0 + 6 + jx + STAMP_SIZE / 2, y0 + jy + STAMP_SIZE / 2, key).setAlpha(0).setScale(1.5));
         this.tweens.add({ targets: img, alpha: 1, scale: 1, duration: 160, delay: i * 40, ease: 'Quad.In' });
         const day = run?.log?.find(l => l.city === c.id)?.day;
-        const tx = x0 + 8 + STAMP_SIZE + 6, tw = x0 + COL_W - PAD - tx;
+        const tx = x0 + 6 + STAMP_SIZE + 5, tw = COL_END[side] - PAD - tx;   // >= 80px: the longest one-word city (CASABLANCA) fits whole
         const name = push(txt(this, tx, y0 + 4, c.name.toUpperCase(), 8, gold ? PAL.sun0 : PAL.gray0, { wrap: tw }) as any);
         if (day) push(txt(this, tx, y0 + 4 + Math.ceil(labelHeight(name)) + 4, `DAY ${day}`, 8, PAL.gray1, { wrap: tw }) as any);
       });
       if (!entries.length) push(txt(this, COL_X[0] + COL_W / 2, (PAGE_TOP + PAGE_BOT) / 2, 'NO STAMPS YET. GO SOMEWHERE.', 8, PAL.gray1, { align: 'center', wrap: COL_W - 2 * PAD - 8 }).setOrigin(0.5) as any);
-      footer(`${entries.length} CITIES  ${Object.values(stamps).filter(s => s === 'gold').length} GOLD`);
+      footer(`${entries.length} CITIES\n${Object.values(stamps).filter(s => s === 'gold').length} GOLD`);
     };
     render();
     const flip = (dir: number) => { const np = Phaser.Math.Clamp(this.page + dir, 0, pages - 1); if (np !== this.page) { this.page = np; Audio.playSfx('page'); render(); sync(); } };
     let sx = 0; this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { sx = p.x; });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => { const dx = p.x - sx; if (Math.abs(dx) > 40) flip(dx < 0 ? 1 : -1); });
-    const close = new Button(this, BX + BW - 26, 28, 'X', () => { const cb = this.onClose; const back = this.backKey; this.scene.stop(); if (cb) cb(); else if (back) this.scene.start(back); else this.scene.start('Title'); }, { w: 44, h: 44, size: 12, fill: PAL.dusk1, sfx: 'back' });
+    const close = new Button(this, BX + BW - 22, 28, 'X', () => { const cb = this.onClose; const back = this.backKey; this.scene.stop(); if (cb) cb(); else if (back) this.scene.start(back); else this.scene.start('Title'); }, { w: 44, h: 44, size: 12, fill: PAL.dusk1, sfx: 'back' });
     void close;
     const prev = new Button(this, 92, 600, '< PREV', () => flip(-1), { w: 140, h: 44, size: 8, fill: PAL.night2, sfx: null });
     const next = new Button(this, GAME_W - 92, 600, 'NEXT >', () => flip(1), { w: 140, h: 44, size: 8, fill: PAL.night2, sfx: null });

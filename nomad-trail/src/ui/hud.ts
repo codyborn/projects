@@ -23,9 +23,9 @@ export class Hud extends Phaser.GameObjects.Container {
     this.money = txt(scene, 352, 4, '', 10, PAL.neon).setOrigin(1, 0); this.add(this.money as any);
     this.bars = { health: new Bar(scene, 8, 24, 'HEALTH', 104), energy: new Bar(scene, 128, 24, 'ENERGY', 104), mood: new Bar(scene, 248, 24, 'MOOD', 104) };
     Object.values(this.bars).forEach(b => this.add(b));
-    this.clothes = txt(scene, 330, 46, '', 8, PAL.gray2).setOrigin(1, 0); this.add(this.clothes as any);
+    this.clothes = txt(scene, 327, 46, '', 8, PAL.gray2).setOrigin(1, 0); this.add(this.clothes as any);
     /* sound toggle, bottom-right of the strip; the whole game mutes through Audio */
-    buildIcons(scene); const spk = scene.add.image(345, 52, Audio.muted ? 'ico_sound_off' : 'ico_sound_on').setScale(2).setInteractive({ useHandCursor: true }); this.add(spk);
+    buildIcons(scene); const spk = scene.add.image(345, 51, Audio.muted ? 'ico_sound_off' : 'ico_sound_on').setScale(2).setInteractive({ hitArea: new Phaser.Geom.Rectangle(-2, -10.5, 16, 22.5), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true }); this.add(spk);   // art sits inside the strip (42..59), under the bars; the hit box is 32x45
     spk.on('pointerup', () => { const m = Audio.toggleMuted(); spk.setTexture(m ? 'ico_sound_off' : 'ico_sound_on'); if (!m) Audio.playSfx('tap'); });
     this.weight = txt(scene, 8, 46, '', 8, PAL.gray2); this.add(this.weight as any);
     this.badges = txt(scene, 8, 46, '', 8, PAL.sun1); this.badges.setVisible(false); this.add(this.badges as any);

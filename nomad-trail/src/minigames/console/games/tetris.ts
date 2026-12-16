@@ -5,7 +5,8 @@
 // the end is "close the suitcase": reach 8 lines with the stack under the lid line, tidiness bonus for fewer holes. Top-out still fails.
 import Phaser from 'phaser';
 import { PAL } from '../../../core/palette';
-import { clamp } from '../../_shared';
+import { clamp, txt } from '../../_shared';
+import { plate } from '../../workout/art';
 import { Audio } from '../../../audio/synth';
 import { hex } from '../../../core/palette';
 import type { Pad } from '../input';
@@ -43,9 +44,9 @@ export class TetrisGame implements ConsoleGame {
     this.ox = Math.round(ctx.screen.x + 60); this.oy = Math.round(ctx.screen.y + (ctx.screen.height - ROWS * CELL) / 2);
     this.objs.push(s.add.rectangle(ctx.screen.centerX, ctx.screen.centerY, ctx.screen.width, ctx.screen.height, ctx.palette[0]).setDepth(ctx.depth));
     this.g = s.add.graphics().setDepth(ctx.depth + 2); this.objs.push(this.g); this.fx = s.add.graphics().setDepth(ctx.depth + 4); this.objs.push(this.fx);
-    const tx = this.ox + COLS * CELL + 16; const mono = (y: number, txt: string, color: string, name?: string) => { const t = s.add.text(tx, y, txt, { fontFamily: 'monospace', fontSize: '10px', color }).setDepth(ctx.depth + 3); if (name) t.setName(name); this.objs.push(t); return t; };
-    mono(this.oy + 6, 'NEXT', '#b4b9c4'); mono(this.oy + 66, '', hex(PAL.red), 'tt_item'); mono(this.oy + 96, '', '#f7cf6b', 'tt_lines'); mono(this.oy + 150, 'LID: keep the\npile under\nthe line', '#6f7b8f');
-    const tag = s.add.text(this.ox - 5, this.oy + 10, 'FRAGILE', { fontFamily: 'monospace', fontSize: '9px', color: hex(PAL.red) }).setOrigin(1, 0).setDepth(ctx.depth + 3).setName('tt_tag').setVisible(false); this.objs.push(tag); s.tweens.add({ targets: tag, alpha: 0.4, yoyo: true, repeat: -1, duration: 500 });
+    const tx = this.ox + COLS * CELL + 16; const mono = (y: number, str: string, color: string, name?: string) => { const t = txt(s, tx, y, str, 9, PAL.white, 'left').setOrigin(0, 0).setColor(color).setDepth(ctx.depth + 3); if (name) t.setName(name); this.objs.push(t); return t; };   /* the bitmap pixel font, wrapping inside the side column */
+    mono(this.oy + 6, 'NEXT', '#b4b9c4'); mono(this.oy + 66, '', hex(PAL.red), 'tt_item'); mono(this.oy + 96, '', '#f7cf6b', 'tt_lines'); mono(this.oy + 150, 'LID: keep the\npile under\nthe line', hex(PAL.gray1));
+    const tag = txt(s, this.ox - 5, this.oy + 10, 'FRAGILE', 8, PAL.red, 'right').setOrigin(1, 0).setDepth(ctx.depth + 3).setName('tt_tag').setVisible(false); this.objs.push(tag); s.tweens.add({ targets: tag, alpha: 0.4, yoyo: true, repeat: -1, duration: 500 });
     this.next = this.makePiece(); this.spawn(); ctx.setHearts(0, 0); this.hud();
   }
   /** The music leans on the gas with the level: normal at the starting level, about 1.6 once six levels have gone by. */
@@ -111,7 +112,7 @@ export class TetrisGame implements ConsoleGame {
   private topOut() { if (this.ended) return; this.ended = true; this.ctx.shake(200, 0.01); this.ctx.sfx('lose'); this.render(); this.toast("won't close: overpacked", PAL.red, 900); this.ctx.scene.time.delayedCall(700, () => this.done({ score: (this.lines / GOAL) * 60, failed: true, detail: `${this.lines} of ${GOAL} lines` })); }
 
   // ---- fx
-  private toast(msg: string, color: number, ms = 800) { const s = this.ctx.scene; const t = s.add.text(this.ox + COLS * CELL / 2, this.oy + 30, msg, { fontFamily: 'monospace', fontSize: '11px', color: '#' + color.toString(16).padStart(6, '0'), backgroundColor: '#0b0f1acc', padding: { x: 4, y: 2 } }).setOrigin(0.5).setDepth(this.ctx.depth + 7); this.objs.push(t); s.tweens.add({ targets: t, y: this.oy + 16, alpha: 0, duration: ms, delay: ms * 0.5, onComplete: () => t.destroy() }); }
+  private toast(msg: string, color: number, ms = 800) { const s = this.ctx.scene; const t = plate(s, txt(s, this.ox + COLS * CELL / 2, this.oy + 30, msg, 9, color).setDepth(this.ctx.depth + 7), PAL.night0, 5, 3); (t as any).setWordWrapWidth(COLS * CELL + 40); this.objs.push(t); s.tweens.add({ targets: t, y: this.oy + 16, alpha: 0, duration: ms, delay: ms * 0.5, onComplete: () => t.destroy() }); }
   private burst(x: number, y: number, colors: number[], n: number, spread: number) { const s = this.ctx.scene; const cx = this.ox + x * CELL + CELL / 2, cy = this.oy + y * CELL + CELL / 2; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + this.ctx.rng(); const r = s.add.rectangle(cx, cy, 3, 3, colors[i % colors.length]).setDepth(this.ctx.depth + 6); this.objs.push(r); s.tweens.add({ targets: r, x: cx + Math.cos(a) * spread, y: cy + Math.sin(a) * spread + 10, alpha: 0, angle: 180, duration: 350 + this.ctx.rng() * 200, onComplete: () => r.destroy() }); } }
   private shards(x: number, y: number) { this.burst(x, y, [PAL.grass3, PAL.white, PAL.red], 6, 22); }
   private sparks(x: number, y: number) { this.burst(x, y, [PAL.sun2, PAL.white, PAL.sun3], 4, 26); }

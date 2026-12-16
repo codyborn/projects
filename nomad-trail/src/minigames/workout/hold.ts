@@ -1,6 +1,6 @@
 // Hold / release / reaction micro-games.
 import { PAL } from '../../core/palette';
-import { W, clamp } from '../_shared';
+import { W, H, clamp } from '../_shared';
 import { spr } from './art';
 import { Micro } from './micro';
 import { META } from './pools';
@@ -89,14 +89,18 @@ export class BalanceBoard extends Micro {
   private x = 0; private v = 0; private gust = 0; private gustT = 0; private nextG = 0.6; private off = 0; private total = 0; private hL = false; private hR = false;
   protected begin() {
     this.ctx.frame.setHint('HOLD left/right vs gusts');
-    const cx = W / 2, cy = 330; this.ctx.athlete.at(cx, cy - 30).pose(0).show(true);
+    const cx = W / 2, cy = 330; this.ctx.athlete.at(cx, cy + 4).pose(0).show(true);   /* feet on the board top (y 370) */
     this.on('pointerdown', (p: any) => { this.hL = p.x < W / 2; this.hR = !this.hL; }); this.on('pointermove', (p: any) => { if (p.isDown) { this.hL = p.x < W / 2; this.hR = !this.hL; } }); this.on('pointerup', () => { this.hL = this.hR = false; });
     this.key('keydown-LEFT', () => { this.hL = true; }); this.key('keyup-LEFT', () => { this.hL = false; }); this.key('keydown-RIGHT', () => { this.hR = true; }); this.key('keyup-RIGHT', () => { this.hR = false; });
     this.loop(dt => { this.total += dt; if (this.t > this.nextG) { this.gust = (this.ctx.rng() < 0.5 ? -1 : 1) * (115 + this.ctx.rng() * 115) * this.ctx.speed; this.gustT = 0.45 + this.ctx.rng() * 0.45; this.nextG = this.t + 0.95 + this.ctx.rng() * 0.85;   /* harder gusts, closer together */ }
       if (this.gustT > 0) this.gustT -= dt; const wind = this.gustT > 0 ? this.gust : 0; const lean = (this.hL ? -1 : 0) + (this.hR ? 1 : 0); this.v += (wind + lean * 190 + this.x * 1.6) * dt; this.v *= 0.94; this.x = clamp(this.x + this.v * dt, -110, 110);
       const okB = Math.abs(this.x) < 34;   /* round 103: 46 px of 220 was most of the board; 34 still forgives a gust but asks you to work */ if (!okB) this.off += dt; if (Math.abs(this.x) >= 110) { this.finish(this.scoreNow() * 0.5); return; }
-      this.g.clear(); this.backdrop(400, 420); this.g.fillStyle(PAL.ink).fillRect(cx - 100, cy + 40, 200, 10); this.g.fillStyle(PAL.earth2).fillRect(cx - 100, cy + 40, 200, 8); this.g.fillStyle(PAL.gray1).fillTriangle(cx - 20, cy + 70, cx, cy + 48, cx + 20, cy + 70);
-      this.g.fillStyle(okB ? PAL.neon : PAL.red).fillCircle(cx + this.x, cy + 30, 10); this.ctx.athlete.at(cx + this.x, cy - 30); this.ctx.athlete.sprite.angle = this.x * 0.15;
+      this.g.clear(); this.backdrop(400, 420); const g = this.g, rx = cx + this.x * 0.5, tip = Math.round(this.x * 0.06);
+      /* a bongo board: the roller under it slides with the lean (green steady, red off-centre), the plank tips a little toward the lean */
+      g.fillStyle(PAL.ink).fillCircle(rx, cy + 59, 13); g.fillStyle(okB ? PAL.grass1 : PAL.dusk2).fillCircle(rx, cy + 59, 11); g.fillStyle(okB ? PAL.neon : PAL.red).fillCircle(rx - 2, cy + 57, 8); g.fillStyle(PAL.white).fillRect(rx - 6, cy + 52, 3, 3);
+      for (let k = 0; k < 20; k++) { const bx = cx - 100 + k * 10, by = cy + 40 + Math.round(((k - 9.5) / 9.5) * tip); g.fillStyle(PAL.ink).fillRect(bx, by - 1, 10, 10); g.fillStyle(PAL.earth2).fillRect(bx, by, 10, 7); g.fillStyle(PAL.earth3).fillRect(bx, by, 10, 2); g.fillStyle(PAL.earth1).fillRect(bx, by + 6, 10, 1); }
+      g.fillStyle(PAL.ink).fillRect(cx - 104, cy + 39 - tip, 6, 12).fillRect(cx + 98, cy + 39 + tip, 6, 12);   // the end stops
+      this.ctx.athlete.at(cx + this.x, cy + 4 + Math.round((this.x / 100) * tip)); this.ctx.athlete.sprite.angle = this.x * 0.15;
       if (this.gustT > 0) { this.g.lineStyle(1, PAL.sky3, 0.8); for (let k = 0; k < 7; k++) { const yy = 60 + ((k * 61 + this.t * 300) % 500); const xx = ((k * 97 + this.t * 600 * Math.sign(wind)) % W + W) % W; this.g.lineBetween(xx, yy, xx + 24 * Math.sign(wind), yy); } }
       this.ctx.frame.setProgress(okB ? 'STEADY' : 'LEAN!'); });
   }
@@ -111,11 +115,14 @@ export class SprintStop extends Micro {
   protected begin() {
     const cx = W / 2; this.ctx.athlete.at(cx, 330).pose(0).show(true); const react = 0.25 * (0.7 + 0.3 * this.ctx.window) * (1 / this.ctx.speed) + 0.05;
     const next = () => { if (this.round >= this.rounds) { this.finish(this.scoreNow()); return; } this.round++; this.taps = 0; this.state = 'run'; this.runFor = 1.2 + this.ctx.rng() * 1.3; this.stopAt = this.t + this.runFor; };
-    this.onTap(() => { if (this.state === 'run') { this.taps++; this.dist += 6; this.ctx.athlete.pose(this.taps % 2 ? 3 : 0); } else if (this.state === 'stop') { const late = this.t - this.stopAt; if (late > react) { this.results.push(0); this.pop(cx, 220, 'FALSE START', PAL.red); this.ctx.frame.shake(120, 0.005); this.state = 'gap'; this.after(500, next); } } });
+    this.onTap(() => { if (this.state === 'run') { this.taps++; this.dist += 6; this.ctx.athlete.pose(this.taps % 2 ? 3 : 0); } else if (this.state === 'stop') { const late = this.t - this.stopAt; if (late > react) { this.results.push(0); this.pop(cx, 250, 'FALSE START', PAL.red); this.ctx.frame.shake(120, 0.005); this.state = 'gap'; this.after(500, next); } } });
     this.after(300, next);
-    this.loop(dt => { void dt; if (this.state === 'run' && this.t >= this.stopAt) { this.state = 'stop'; this.after(react * 1000 + 350, () => { if (this.state === 'stop') { const pace = clamp(this.taps / (this.runFor * 6), 0, 1); this.results.push(0.5 + 0.5 * pace); this.pop(cx, 220, pace > 0.8 ? 'FAST + STOPPED' : 'STOPPED'); this.state = 'gap'; this.after(450, next); } }); }
-      this.g.clear(); this.g.fillStyle(this.state === 'stop' ? PAL.red : PAL.night2).fillRect(0, 26, W, 614); this.g.fillStyle(PAL.grass0).fillRect(0, 380, W, 260); for (let i = 0; i < 8; i++) this.g.fillStyle(PAL.grass2, 0.5).fillRect(((i * 60 - this.dist * 4) % W + W) % W, 384, 30, 3);
-      if (this.state === 'stop') { this.g.fillStyle(PAL.white).fillCircle(cx, 180, 26); this.g.fillStyle(PAL.ink).fillRect(cx - 4, 160, 8, 12); }
+    this.loop(dt => { void dt; if (this.state === 'run' && this.t >= this.stopAt) { this.state = 'stop'; this.after(react * 1000 + 350, () => { if (this.state === 'stop') { const pace = clamp(this.taps / (this.runFor * 6), 0, 1); this.results.push(0.5 + 0.5 * pace); this.pop(cx, 250, pace > 0.8 ? 'FAST + STOPPED' : 'STOPPED'); this.state = 'gap'; this.after(450, next); } }); }
+      this.g.clear(); this.backdrop(380, 400); const g = this.g, stop = this.state === 'stop', run = this.state === 'run';
+      for (let i = 0; i < 8; i++) { const bx = 52 + ((i * 36 - this.dist * 4) % 256 + 256) % 256; if (bx < W - 60) g.fillStyle(PAL.dusk2).fillRect(bx, 392, 8, 2); }   // belt stripes
+      g.fillStyle(PAL.ink).fillRect(cx - 28, 92, 56, 108); g.fillStyle(PAL.gray0).fillRect(cx - 26, 94, 52, 104); g.fillStyle(PAL.gray1).fillRect(cx - 26, 94, 52, 2).fillRect(cx - 26, 94, 2, 104); g.fillStyle(PAL.ink).fillRect(cx - 2, 200, 4, 16);   // the stop light
+      for (const [ly, on, c, c2] of [[122, stop, PAL.red, PAL.pink], [170, run, PAL.grass1, PAL.neon]] as const) { g.fillStyle(PAL.ink).fillCircle(cx, ly, 19); g.fillStyle(on ? c : PAL.night1).fillCircle(cx, ly, 17); if (on) { g.fillStyle(c2).fillCircle(cx - 3, ly - 3, 10); g.fillStyle(PAL.white).fillRect(cx - 9, ly - 10, 4, 4); } }
+      if (stop) { g.fillStyle(PAL.red).fillRect(0, 62, W, 6).fillRect(0, H - 6, W, 6).fillRect(0, 62, 6, H - 62).fillRect(W - 6, 62, 6, H - 62); }   // a red frame under the HUD plates
       this.ctx.frame.setProgress(this.state === 'run' ? `RUN ${this.round}/${this.rounds}` : this.state === 'stop' ? 'STOP!' : ''); });
   }
   protected scoreNow() { return this.results.length ? this.results.reduce((a, b) => a + b, 0) / this.rounds : 0; }

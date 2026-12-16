@@ -33,8 +33,8 @@ export class CoffeeScene extends Phaser.Scene {
       R(ctx, 0, 0, W, H, PAL.night1); for (let x = 0; x < W; x += 12) R(ctx, x, 0, 1, TOP, PAL.night2);           // wallpaper stripes
       checker(ctx, 0, 0, W, 24, PAL.night0); R(ctx, 0, 24, W, 2, PAL.night0);                                       // shade under the ceiling
       ctx.clearRect(WX, WY, WW, WH);
-      // glass: two diagonal reflection streaks, dithered so the city still reads through
-      for (const [x0, w, ya, yb] of [[60, 10, 6, 120], [78, 4, 10, 100], [200, 8, 160, 280], [214, 3, 170, 260]] as const) for (let y = ya; y < yb; y++) for (let x = 0; x < w; x++) { const gx = x0 + x + Math.floor(y * 0.5) - 40; if (gx >= 0 && gx < WW && ((gx + y) & 3) === 0) P(ctx, WX + gx, WY + y, PAL.sky3); }
+      // glass: one faint pair of reflection glints up in the top-left pane, sparse so the sky still reads through
+      for (const [x0, w, ya, yb] of [[52, 4, 8, 70], [62, 1, 14, 56]] as const) for (let y = ya; y < yb; y++) for (let x = 0; x < w; x++) { const gx = x0 + x + Math.floor(y * 0.5) - 40; if (gx >= 0 && gx < WW / 2 - 4 && ((gx + y) & 3) === 0) P(ctx, WX + gx, WY + y, PAL.sky3); }
       // frame: outer ink, lit top-left wood, dark bottom-right
       R(ctx, WX - 8, WY - 8, WW + 16, 8, PAL.earth1); R(ctx, WX - 8, WY + WH, WW + 16, 8, PAL.earth1); R(ctx, WX - 8, WY, 8, WH, PAL.earth1); R(ctx, WX + WW, WY, 8, WH, PAL.earth1);
       R(ctx, WX - 8, WY - 8, WW + 16, 2, PAL.earth2); R(ctx, WX - 8, WY - 8, 2, WH + 16, PAL.earth2); R(ctx, WX + WW + 6, WY - 6, 2, WH + 14, PAL.earth0); R(ctx, WX - 6, WY + WH + 6, WW + 14, 2, PAL.earth0);
@@ -43,11 +43,15 @@ export class CoffeeScene extends Phaser.Scene {
       // mullions
       R(ctx, WX + WW / 2 - 2, WY, 4, WH, PAL.earth1); R(ctx, WX + WW / 2 - 2, WY, 1, WH, PAL.earth2); R(ctx, WX + WW / 2 + 1, WY, 1, WH, PAL.earth0);
       R(ctx, WX, WY + 144, WW, 4, PAL.earth1); R(ctx, WX, WY + 144, WW, 1, PAL.earth2); R(ctx, WX, WY + 147, WW, 1, PAL.earth0);
-      // counter: lit lip, wood planks with grain, a dark kick-plate, then a plain floor (text sits on it, so no texture)
+      // counter: lit lip, wood planks with grain down to the floor, two cabinet doors under the copy box, a dark kick-plate
       R(ctx, 0, TOP - 1, W, 1, PAL.ink); R(ctx, 0, TOP, W, 3, PAL.earth3); R(ctx, 0, TOP + 3, W, 5, PAL.earth2); R(ctx, 0, TOP + 8, W, 2, PAL.earth0);
-      R(ctx, 0, TOP + 10, W, 120, PAL.earth1); for (let y = TOP + 10; y < TOP + 130; y += 20) R(ctx, 0, y, W, 1, PAL.earth0);
-      for (let i = 0; i < 40; i++) { const gx = (i * 47) % W, gy = TOP + 14 + ((i * 29) % 110); R(ctx, gx, gy, 10 + (i % 3) * 6, 1, PAL.earth0); }
-      R(ctx, 0, TOP + 130, W, 4, PAL.ink); R(ctx, 0, TOP + 134, W, H - TOP - 134, PAL.night0);
+      const KICK = H - 14; R(ctx, 0, TOP + 10, W, KICK - TOP - 10, PAL.earth1); for (let y = TOP + 10; y < KICK; y += 20) R(ctx, 0, y, W, 1, PAL.earth0);
+      for (let i = 0; i < 60; i++) { const gx = (i * 47) % W, gy = TOP + 14 + ((i * 29) % (KICK - TOP - 20)); R(ctx, gx, gy, 10 + (i % 3) * 6, 1, PAL.earth0); }
+      for (const dx of [14, W / 2 + 4]) { const dw = W / 2 - 18, dy = 528, dh = KICK - dy - 8;   // doors: ink rim, recessed panel lit from the top-left, a brass knob
+        R(ctx, dx - 1, dy - 1, dw + 2, dh + 2, PAL.ink); R(ctx, dx, dy, dw, dh, PAL.earth1); R(ctx, dx, dy, dw, 2, PAL.earth2); R(ctx, dx, dy, 2, dh, PAL.earth2); R(ctx, dx, dy + dh - 2, dw, 2, PAL.earth0); R(ctx, dx + dw - 2, dy, 2, dh, PAL.earth0);
+        R(ctx, dx + 8, dy + 8, dw - 16, dh - 16, PAL.earth0); R(ctx, dx + 9, dy + 9, dw - 17, dh - 17, PAL.earth1); R(ctx, dx + 9, dy + dh - 9, dw - 17, 1, PAL.earth2); R(ctx, dx + dw - 9, dy + 9, 1, dh - 17, PAL.earth2);
+        const kx = dx < W / 2 ? dx + dw - 14 : dx + 10; R(ctx, kx - 1, dy + 10, 6, 6, PAL.ink); R(ctx, kx, dy + 11, 4, 4, PAL.sun1); P(ctx, kx, dy + 11, PAL.sun3); }
+      R(ctx, 0, KICK, W, 2, PAL.ink); R(ctx, 0, KICK + 2, W, H - KICK - 2, PAL.night0); for (let x = 0; x < W; x += 4) P(ctx, x, KICK + 2, PAL.night2);
     });
     this.add.image(0, 0, 'cf_wall3').setOrigin(0);
     // a small potted plant on the sill (left), the kit centred on the counter
@@ -68,10 +72,11 @@ export class CoffeeScene extends Phaser.Scene {
     const label = txt(this, bw / 2, 0, `DAY ${d.day}`, 16, PAL.sun3, { align: 'center' }).setOrigin(0.5, 0); fitLabel(label, inner, 30);
     const name = txt(this, bw / 2, 0, city, 12, PAL.white, { align: 'center' }).setOrigin(0.5, 0); fitLabel(name, inner, 40);
     const line = txt(this, bw / 2, 0, 'MORNING. THE GOOD KIND.', 8, PAL.gray2, { align: 'center', wrap: inner }).setOrigin(0.5, 0);
-    let y = 12; for (const l of [label, name, line]) { (l as any).setY(y); y += Math.ceil(labelHeight(l)) + 6; }
+    const hint = txt(this, bw / 2, 0, 'TAP TO CONTINUE', 8, PAL.gray1, { align: 'center', wrap: inner }).setOrigin(0.5, 0);   // inside the box: the counter front below is wood grain
+    let y = 12; for (const l of [label, name, line, hint]) { if (l === hint) y += 4; (l as any).setY(y); y += Math.ceil(labelHeight(l)) + 6; }
     const box = new Panel(this, bx, TOP + 22, bw, y + 6, { fill: PAL.night1, border: PAL.earth2 });
-    box.add([label as any, name as any, line as any]);
-    const hint = txt(this, W / 2, H - 30, 'TAP TO CONTINUE', 8, PAL.gray1, { align: 'center', wrap: W - 40 }).setOrigin(0.5); this.tweens.add({ targets: hint, alpha: 0.3, yoyo: true, repeat: -1, duration: 700 });
+    box.add([label as any, name as any, line as any, hint as any]);
+    this.tweens.add({ targets: hint, alpha: 0.3, yoyo: true, repeat: -1, duration: 700 });
     box.setAlpha(0); this.tweens.add({ targets: box, alpha: 1, duration: 500, delay: 300 });
     Audio.playSfx('chime'); Audio.playLoop('coffee');
     this.time.delayedCall(3500, () => this.finish());

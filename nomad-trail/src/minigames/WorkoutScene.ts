@@ -24,7 +24,7 @@ export class WorkoutScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics; private meter!: Meter; private ticks: Phaser.Time.TimerEvent[] = [];
   private lives = 0; private heartsG?: Phaser.GameObjects.Graphics; private subH = 56;
   // session
-  private athlete!: Athlete; private current?: Micro; private scores: number[] = []; private microIds: string[] = []; private idx = 0; private rng: () => number = Math.random; private countdown?: Phaser.GameObjects.Graphics; private cdTimer?: Phaser.Time.TimerEvent;
+  private athlete!: Athlete; private current?: Micro; private scores: number[] = []; private microIds: string[] = []; private idx = 0; private rng: () => number = Math.random; private countdown?: Phaser.GameObjects.Graphics; private cdTimer?: Phaser.Time.TimerEvent; private spent?: Micro;
 
   constructor() { super(MINIGAME_KEYS.workout); }
   init(data: any) {
@@ -44,12 +44,12 @@ export class WorkoutScene extends Phaser.Scene {
     /* the activity is the subtitle (the HUD title is the game's own name): a plate under the HUD, left of the hearts, wrapping if long */
     { const hw = this.activity === 'ferrata' ? 0 : this.lives * 14 + 8, pw = W - 8 - hw, sub = txt(this, 4 + pw / 2, 0, [TITLES[this.activity] || 'Workout', this.city].filter(Boolean).join('  ·  ').toUpperCase(), 9, PAL.gray2).setDepth(9) as unknown as Label;
       sub.setOrigin(0.5, 0); (sub as any).setWordWrapWidth(pw - 16); const ph = Math.ceil(labelHeight(sub)) + 10; panel(this, 4, 34, pw, ph, PAL.night1, PAL.night3).setDepth(8); sub.setPosition(4 + pw / 2, 34 + 5); this.subH = 34 + ph; }
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.ticks.forEach(t => t.remove()); this.current?.destroy(); this.cdTimer?.remove(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.ticks.forEach(t => t.remove()); this.current?.destroy(); this.spent?.destroy(); this.spent = undefined; this.cdTimer?.remove(); });
     if (this.activity === 'ferrata') {
       this.frame.capSec = 1e7;   // no timeout: the climb ends at the flag (or the give-up hatch)
       this.heartsG.setVisible(false);
       const scoreNow: Record<string, () => number> = {}; (this as any)._scoreNow = scoreNow; this.frame.scoreNow = () => (scoreNow.ferrata ? scoreNow.ferrata() : 50);
-      this.frame.intro('You bounce on your own. HOLD the left or right side of the screen (or TILT the phone) to steer it onto the next ledge. Green ledges save your progress; a fall just drops you back to the last one. Reach the flag. Faster is better.', () => this.ferrata(), { height: 300, hero: { key: heroTex(this, 'ferrata'), scale: 4 } });
+      this.frame.intro('You bounce on your own. HOLD the left or right side of the screen (or TILT the phone) to steer it onto the next ledge. Green ledges save your progress; a fall just drops you back to the last one. Reach the flag. Faster is better.', () => this.ferrata(), { height: 300, hero: { key: heroTex(this, 'ferrata'), scale: 3 } });
       return;
     }
     // ---- the session: one game, or three different ones for the hotel room and the hike
@@ -86,16 +86,17 @@ export class WorkoutScene extends Phaser.Scene {
       const tick = this.time.addEvent({ delay: 50, loop: true, callback: () => { const f = clamp(1 - (this.time.now - t0) / dur, 0, 1); this.countdown!.clear(); this.countdown!.fillStyle(PAL.ink).fillRect(0, 26, W, 6); this.countdown!.fillStyle(f > 0.3 ? PAL.neon : PAL.red).fillRect(0, 26, W * f, 6); } });
       this.ticks.push(tick);
       this.cdTimer = this.time.delayedCall(dur, () => { if (this.current === micro) micro.timeUp(); });
+      micro.holdArt = true;   /* the finished game's art stays frozen under the life-lost moment / result card, never a blank frame */
       micro.start(ctx, (score01) => {
-        tick.remove(); this.cdTimer?.remove(); this.countdown?.destroy(); this.current = undefined; this.athlete.show(false); this.athlete.sprite.setAngle(0).setScale(1);
+        tick.remove(); this.cdTimer?.remove(); this.countdown?.destroy(); this.current = undefined; this.spent = micro;
         this.scores.push(score01); const ok = score01 >= 0.5; const label = ok ? (score01 >= 0.9 ? 'PERFECT!' : 'NICE!') : 'MISS'; const color = ok ? PAL.neon : PAL.red;
         if (!ok && this.loseLife()) { this.time.delayedCall(700, () => this.finishSession(true)); return; }
         this.idx++; if (this.idx >= this.microIds.length) { this.banner(label, color); this.time.delayedCall(650, () => this.finishSession()); return; }   // the last game's result rides on the session card
         // between games: the game's own result card, held until CONTINUE, then the next game's READY card
-        this.frame.interlude(label, color, [`${meta.name.toUpperCase()}  ${Math.round(score01 * 100)}%`, `game ${this.idx} of ${n} done`], () => this.nextGame());
+        this.frame.interlude(label, color, [`${meta.name.toUpperCase()}  ${Math.round(score01 * 100)}%`, `game ${this.idx} of ${n} done`], () => { this.clearSpent(); this.nextGame(); });
       });
     };
-    const opts = { extra, height: 340, title: meta.name, hero: { key: heroTex(this, id), scale: 4 } };
+    const opts = { extra, height: 340, title: meta.name, hero: { key: heroTex(this, id), scale: 3 } };
     if (micro.selfIntro) { this.frame.active = true; begin(); return; }   /* the game's own intro comes first (no cap yet); it asks the frame for the card and arms the cap itself */
     if (first) this.frame.intro(meta.instr, begin, opts); else this.frame.card(meta.instr, begin, opts);
     /* tap anywhere also starts, but only on empty card: a tap on BACK (or READY) belongs to that button, and
@@ -104,6 +105,8 @@ export class WorkoutScene extends Phaser.Scene {
     this.time.delayedCall(150, () => { if (!this.frame.finished) this.input.on('pointerdown', go); });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointerdown', go));
   }
+  /** Tear down the finished game's frozen art and park the athlete (before the next READY card). */
+  private clearSpent() { this.spent?.destroy(); this.spent = undefined; this.athlete.show(false); this.athlete.sprite.setAngle(0).setScale(1).setAlpha(1); }
   private banner(s: string, color: number) { const t = txt(this, W / 2, H / 2, s, 26, color).setDepth(750); this.tweens.add({ targets: t, scale: { from: 1.5, to: 1 }, duration: 200, ease: 'Back.Out' }); this.tweens.add({ targets: t, alpha: 0, duration: 250, delay: 380, onComplete: () => t.destroy() }); }
   private finishSession(outOfLives = false) { if (!this.frame.active) return; const s = this.sessionScore(); this.frame.finish(outOfLives ? Math.min(s, 45) : s, outOfLives); }
 
@@ -182,8 +185,8 @@ export class WorkoutScene extends Phaser.Scene {
       fx.clear(); if (gustT > 0) { fx.lineStyle(1, PAL.sky3, 0.8); for (let k = 0; k < 8; k++) { const yy = 40 + ((k * 73 + t * 400) % (H - 60)); const x0 = ((k * 131 + t * 500 * gustDir) % W + W) % W; fx.lineBetween(x0, yy, x0 + 26 * gustDir, yy); } }
       if (t > 3) { hint.setAlpha(Math.max(0, 1 - (t - 3))); hintPlate.setAlpha(hint.alpha); }
       this.meter.set(heightFrac(), PAL.neon); this.frame.setProgress(`${Math.round(heightFrac() * 100)}%${falls ? `  ·  ${falls} fall${falls > 1 ? 's' : ''}` : ''}`); this.frame.setTimer(`${Math.floor(t)}s${gustT > 0 ? '  WIND' : ''}`);
-      // the hatch: nobody is stuck forever
-      if (t > giveUpAt && !giveUpBtn.length) { const rb = new Button(this, W / 2, 596, 'GIVE UP', giveUp, { w: 160, h: 46, size: 12, fill: PAL.night3, textColor: PAL.red, trigger: 'down' }).setDepth(20); giveUpBtn = [rb]; (this as any).ferr.giveUp = giveUp; }
+      // the hatch: nobody is stuck forever (it takes the steer hint's spot, above the height meter)
+      if (t > giveUpAt && !giveUpBtn.length) { hint.setVisible(false); hintPlate.setVisible(false); const rb = new Button(this, W / 2, 556, 'GIVE UP', giveUp, { w: 160, h: 46, size: 12, fill: PAL.night3, textColor: PAL.red, trigger: 'down' }).setDepth(20); giveUpBtn = [rb]; (this as any).ferr.giveUp = giveUp; }
     });
   }
 }

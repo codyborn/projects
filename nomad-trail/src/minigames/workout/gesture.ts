@@ -44,7 +44,7 @@ export class Burpee extends Micro {
   private cue() { const cur = this.chain[this.i]; const poses: Record<string, 0 | 1 | 2 | 3> = { down: 1, hold: 3, up: 2 }; if (cur) { this.ctx.athlete.pose(poses[cur]); const rep = this.hint().rep; this.ctx.frame.setHint(cur === 'down' ? `${rep}/5 DROP: swipe DOWN` : cur === 'hold' ? `${rep}/5 PLANK: hold 0.6 s` : `${rep}/5 JUMP: swipe UP`); } }
   private step(ok: boolean) {
     const cx = W / 2;
-    Audio.playSfx(ok ? 'blip' : 'cancel', 60); if (ok) { this.hits++; this.pop(cx, 250, 'YES'); this.ctx.athlete.bump(); } else { this.pop(cx, 250, 'NOPE', PAL.red); this.ctx.frame.shake(100, 0.004); }
+    Audio.playSfx(ok ? 'blip' : 'cancel', 60); if (ok) { this.hits++; this.pop(cx, 440, 'YES'); this.ctx.athlete.bump(); } else { this.pop(cx, 440, 'NOPE', PAL.red);   /* under the mat, clear of the cue plate and the timer bar */ this.ctx.frame.shake(100, 0.004); }
     this.i++; this.consumed = true; this.life = this.ttl; this.holdT = 0; this.ctx.frame.setProgress(`${this.hits}/15 clean`);
     if (this.i >= this.chain.length) this.after(300, () => this.finish(this.scoreNow())); else this.cue();
   }
@@ -62,11 +62,11 @@ export class Burpee extends Micro {
         if (this.holding && !this.consumed && cur === 'hold') { this.holdT += dt; if (this.holdT >= 0.6) this.step(true); }
         if (this.life <= 0 && this.i < this.chain.length) this.step(false); }
       this.g.clear(); this.backdrop(380, 400);
-      const a = clamp(this.life / this.ttl, 0, 1); this.g.fillStyle(PAL.ink).fillRect(60, 250, W - 120, 6); this.g.fillStyle(a > 0.3 ? PAL.neon : PAL.red).fillRect(60, 250, (W - 120) * a, 6);
+      const a = clamp(this.life / this.ttl, 0, 1); this.g.fillStyle(PAL.ink).fillRect(60, 256, W - 120, 6); this.g.fillStyle(a > 0.3 ? PAL.neon : PAL.red).fillRect(60, 256, (W - 120) * a, 6);
       this.labels.forEach(l => l.destroy()); this.labels = [];
       if (this.i < this.chain.length) {
         const cur = this.chain[this.i]; this.g.fillStyle(PAL.ink).fillRect(cx - 40, 110, 80, 80); this.g.fillStyle(PAL.sun2).fillRect(cx - 36, 114, 72, 72); icon(cx, 150, cur, 26, PAL.ink);
-        this.labels.push(this.label(cx, 208, LABEL[cur], 14, PAL.sun2));
+        this.labels.push(this.label(cx, 216, LABEL[cur], 14, PAL.sun2));
         if (cur === 'hold' && this.holding) { this.g.fillStyle(PAL.neon).fillRect(cx - 36, 186, 72 * clamp(this.holdT / 0.6, 0, 1), 4); }
         const nxt = this.chain[this.i + 1]; if (nxt) { this.g.fillStyle(PAL.night3).fillRect(cx + 78, 128, 44, 44); icon(cx + 100, 150, nxt, 14, PAL.gray2); this.labels.push(this.label(cx + 100, 186, 'next', 8, PAL.gray1)); }
         this.labels.push(this.label(cx - 100, 150, `${Math.floor(this.i / 3) + 1}/5`, 16, PAL.white));

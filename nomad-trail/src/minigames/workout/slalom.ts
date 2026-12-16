@@ -11,6 +11,7 @@ import { Audio } from '../../audio/synth';
 import { PAL } from '../../core/palette';
 import { W, H, clamp } from '../_shared';
 import { Micro } from './micro';
+import { sprSheet } from './art';
 import { META } from './pools';
 
 const GATES = 12;
@@ -19,6 +20,12 @@ const LANE_L = 34, LANE_R = W - 34;      // the piste edges: outside this is dee
 const ACCEL = 700, DRAG = 0.955;         // carve acceleration and how fast a carve bleeds off (the momentum)
 const CLIP = 13;                         // how close to a pole still counts as a shoulder rather than a miss
 
+/** The skier from behind, 14 x 19 (outlined and rim-shaded, 3x): frame 0 square over the skis, frame 1 leaning right (flipped for left).
+ *  m helmet  M helmet light  y goggle strap  j jacket  J jacket light  g glove  c pole  p pants  P pants shade  b boot  s ski  S ski tip */
+const SKI_MAP: Record<string, number> = { m: PAL.night1, M: PAL.night3, y: PAL.sun2, j: PAL.sea1, J: PAL.sea2, g: PAL.ink, c: PAL.gray1, p: PAL.night3, P: PAL.night2, b: PAL.gray0, s: PAL.sun0, S: PAL.sun1 };
+const SKI_A = ['.....mmmm.....', '....mMMmmm....', '....mmmmmm....', '....yyyyyy....', '...jJJjjjjj...', '..jJJjjjjjjj..', '..jJjjjjjjjj..', '.gjJjjjjjjjjg.', '.g.Jjjjjjjjj.g', '.c..pppPPP..c.', '.c..pppPPP..c.', '.c..pp..PP..c.', '.c..pp..PP..c.', '.c..pp..PP..c.', '..c.bb..bb.c..', '....ss..ss....', '....ss..ss....', '....ss..ss....', '....SS..SS....'];
+const SKI_B = ['......mmmm....', '.....mMMmmm...', '.....mmmmmm...', '.....yyyyyy...', '....jJJjjjjj..', '...jJJjjjjjjj.', '...jJjjjjjjjj.', '..gjJjjjjjjjjg', '..g.Jjjjjjjjj.', '..c.pppPPP...c', '.c..pppPPP..c.', '.c..pp..PP..c.', '.c..pp..PP..c.', '.c..pp..PP..c.', '..c.bb..bb.c..', '...ss..ss.....', '...ss..ss.....', '..ss..ss......', '..SS..SS......'];
+
 interface Gate { y: number; cx: number; w: number; blue: boolean; judged: boolean; hit: 'clean' | 'clip' | 'miss' | null; }
 
 export class Slalom extends Micro {
@@ -26,7 +33,7 @@ export class Slalom extends Micro {
   private x = W / 2; private vx = 0; private hL = false; private hR = false;
   private gates: Gate[] = []; private spawned = 0; private clean = 0; private clipped = 0; private missed = 0;
   private scroll = 0; private speed = 150; private over = false; private bogged = false;
-  private trees: { x: number; y: number; big: boolean }[] = [];
+  private trees: { x: number; y: number; big: boolean }[] = []; private sk?: Phaser.GameObjects.Image;
 
   /** harness: the run right now */
   hint() { return { x: this.x, vx: this.vx, clean: this.clean, clipped: this.clipped, missed: this.missed, judged: this.clean + this.clipped + this.missed, next: this.gates.find(g => !g.judged) ?? null, over: this.over }; }
@@ -94,14 +101,14 @@ export class Slalom extends Micro {
     /* the piste: bright snow between two walls of dark pine, with the groomer's corduroy scrolling up it */
     g.fillStyle(PAL.sky3).fillRect(0, 26, W, H - 26);
     g.fillStyle(PAL.white).fillRect(LANE_L - 6, 26, LANE_R - LANE_L + 12, H - 26);
-    g.lineStyle(1, PAL.sky2, 0.55);
+    g.lineStyle(1, PAL.sky3, 1);
     for (let i = 0; i < 26; i++) { const y = 26 + ((i * 28 + this.scroll) % (H - 26)); g.lineBetween(LANE_L - 6, y, LANE_R + 6, y); }
-    for (let i = 0; i < 18; i++) { const y = 26 + ((i * 41 + this.scroll * 0.8) % (H - 26)), x = 50 + ((i * 97) % (W - 100)); g.fillStyle(PAL.sky2, 0.5).fillEllipse(x, y, 16, 6); }   // moguls
+    for (let i = 0; i < 18; i++) { const y = 26 + ((i * 41 + this.scroll * 0.8) % (H - 26)), x = 50 + ((i * 97) % (W - 100)); g.fillStyle(PAL.sky3).fillRect(x - 8, y - 2, 16, 4); g.fillStyle(PAL.sky2).fillRect(x - 6, y + 2, 14, 2); }   // moguls
     /* the trees at the edge: the only thing that tells you how fast you are going */
     for (const t of this.trees) { const h = t.big ? 26 : 18, w2 = t.big ? 9 : 6;
       g.fillStyle(PAL.earth0).fillRect(t.x - 1, t.y, 3, 6);
       g.fillStyle(PAL.grass0).fillTriangle(t.x, t.y - h, t.x - w2, t.y + 2, t.x + w2, t.y + 2);
-      g.fillStyle(PAL.white, 0.75).fillTriangle(t.x, t.y - h, t.x - w2 * 0.45, t.y - h * 0.35, t.x + w2 * 0.45, t.y - h * 0.35); }
+      g.fillStyle(PAL.ink).fillRect(t.x - w2 - 1, t.y + 2, w2 * 2 + 2, 1); g.fillStyle(PAL.grass1).fillTriangle(t.x, t.y - h, t.x - w2 * 0.5, t.y - h * 0.3, t.x, t.y - h * 0.3); g.fillStyle(PAL.white).fillTriangle(t.x, t.y - h, t.x - w2 * 0.45, t.y - h * 0.35, t.x + w2 * 0.45, t.y - h * 0.35); }
     /* gates: two poles and a banner, red one, blue the next */
     for (const g2 of this.gates) {
       if (g2.y < 10 || g2.y > H + 30) continue;
@@ -116,15 +123,9 @@ export class Slalom extends Micro {
     const sx = this.x, sy = SKI_Y;
     if (Math.abs(this.vx) > 80 && !this.over) {                    // spray off the inside edge
       for (let i = 0; i < 5; i++) { const o = (i + 1) * 7; g.fillStyle(PAL.white, 0.65 - i * 0.1).fillCircle(sx - Math.sign(this.vx) * o, sy + 14 + i * 3, 3 - i * 0.4); } }
-    g.fillStyle(PAL.ink, 0.22).fillEllipse(sx + 3, sy + 18, 30, 8);
-    for (const s of [-7, 7]) { const bx = sx + s + tilt * 5;
-      g.fillStyle(PAL.sun0).fillRect(bx - 2.5, sy + 2, 5, 26); g.fillStyle(PAL.sun1).fillRect(bx - 2.5, sy + 2, 5, 6); }
-    g.fillStyle(PAL.night3).fillRect(sx - 8 + tilt * 3, sy - 6, 16, 14);          // legs/hips
-    g.fillStyle(PAL.sea1).fillRect(sx - 10 + tilt * 4, sy - 24, 20, 20);          // jacket
-    g.fillStyle(PAL.sea2).fillRect(sx - 10 + tilt * 4, sy - 24, 20, 5);
-    g.fillStyle(PAL.earth3).fillRect(sx - 6 + tilt * 4, sy - 34, 12, 11);         // head
-    g.fillStyle(PAL.ink).fillRect(sx - 7 + tilt * 4, sy - 35, 14, 5);             // helmet
-    for (const s of [-13, 13]) { g.fillStyle(PAL.gray0).fillRect(sx + s + tilt * 5, sy - 18, 2, 26); }   // poles, tucked back
+    g.fillStyle(PAL.sky2).fillRect(sx - 14, sy + 24, 30, 4); g.fillStyle(PAL.sky3).fillRect(sx - 12, sy + 22, 26, 2);   // the shadow on the snow
+    if (!this.sk) this.sk = this.add(this.ctx.scene.add.image(sx, sy + 28, sprSheet(this.ctx.scene, 'wo_skier', [SKI_A, SKI_B], SKI_MAP, 3, { shade: true }), 0).setOrigin(0.5, 1).setDepth(4));
+    const lean = Math.abs(tilt) > 0.3; this.sk.setFrame(lean ? 1 : 0).setFlipX(lean && tilt < 0).setPosition(Math.round(sx), sy + 28);
   }
 
   protected scoreNow() { return clamp((this.clean + this.clipped * 0.4) / GATES, 0, 1); }

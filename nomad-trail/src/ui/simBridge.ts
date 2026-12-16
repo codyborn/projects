@@ -6,6 +6,7 @@ import itemsJson from '../data/items.json';
 import citiesJson from '../data/cities.json';
 import eventsJson from '../data/events.json';
 import dishesJson from '../data/dishes.json';
+import { measureText } from './theme';
 export interface SimApi {
   gridSpecs: { checked: { cols: number; rows: number; maxLb: number }; backpack?: { cols: number; rows: number; maxLb: number } };
   createRun(seed: number, startCity: string, direction: 'east' | 'west'): RunState;
@@ -121,3 +122,6 @@ export function putRun(scene: Phaser.Scene, s: RunState) { scene.registry.set('r
 export function getSettings(scene: Phaser.Scene): Settings { const s = Sim.loadSettings(); scene.registry.set('settings', s); return s; }
 export function putSettings(scene: Phaser.Scene, s: Settings) { scene.registry.set('settings', s); Sim.saveSettings(s); }
 import type Phaser from 'phaser';
+/** Join 'a · b · c' greedily into lines that fit maxW, breaking only between parts (no dangling separator, no split pair). */
+export function packParts(parts: string[], size: number, maxW: number) { const out: string[] = []; let cur = '';
+  for (const p of parts) { const cand = cur ? `${cur} · ${p}` : p; if (!cur || measureText(cand, size as any).w <= maxW) cur = cand; else { out.push(cur); cur = p; } } if (cur) out.push(cur); return out.join('\n'); }

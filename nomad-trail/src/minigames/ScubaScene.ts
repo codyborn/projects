@@ -3,7 +3,13 @@ import { Audio } from '../audio/synth';
 import { PAL } from '../core/palette';
 import { MINIGAME_KEYS, type MinigameLaunch } from '../core/types';
 import { MinigameFrame, W, H, clamp, normalizeLaunch, panel, txt } from './_shared';
-import { rng32, buildScubaSprites, layoutReef, drawCoral, drawWater, drawRays, SAND_Y, HUD_H, WW, WH, type Coral } from './scuba/reef';
+import { rng32, buildScubaSprites, layoutReef, drawCoral, drawWater, buildRays, drawRays, disc, pline, ring, SAND_Y, HUD_H, WW, WH, type Coral } from './scuba/reef';
+import { drawFrame, tagRect, labelWidth, labelHeight, setLabelWrap, labelSize, pixMetrics, type Label } from '../ui/theme';
+/** Cap height of a label's last line plus the lines above it: caps are 9 rows in 'pix7', 7 in 'pix' (the cell below is descender room). */
+const inkH = (l: any) => { const m = pixMetrics(labelSize(l)), n = Math.max(1, Math.round(labelHeight(l) / m.lineH)); return (n - 1) * m.lineH + (m.key === 'pix7' ? 9 : 7) * m.scale; };
+/** Centre a label's capitals on cy (top origin), so text sits mid-plate instead of riding high on its line gap. */
+const vmid = <T,>(l: T, cy: number): T => { const o = l as any; o.setOrigin(o.originX, 0); o.y = Math.round(cy - inkH(o) / 2); return l; };
+import { Button } from '../ui/Button';
 
 /**
  * SCUBA: spear the lionfish (Roatán, Miami). A reef three screens wide and two tall; the camera follows the diver.
@@ -21,13 +27,13 @@ type Reef = { x: number; y: number; bx: number; by: number; ph: number; dir: num
 type Bubble = { x: number; y: number; r: number; vy: number; wob: number };
 
 export class ScubaScene extends Phaser.Scene {
-  private frame!: MinigameFrame; private launch!: MinigameLaunch; private g!: Phaser.GameObjects.Graphics; private fx!: Phaser.GameObjects.Graphics; private rays!: Phaser.GameObjects.Graphics; private mini!: Phaser.GameObjects.Graphics;
+  private frame!: MinigameFrame; private launch!: MinigameLaunch; private g!: Phaser.GameObjects.Graphics; private fx!: Phaser.GameObjects.Graphics; private rays: Phaser.GameObjects.Image[] = []; private mini!: Phaser.GameObjects.Graphics;
   private diver!: Phaser.GameObjects.Sprite; dx = 120; dy = 260; private dvx = 0; private dvy = 0; private facing = 1; private invuln = 0; private finT = 0;
   held = false; targetX = 220; targetY = 260; private aimX = 1; private aimY = 0; private cooldown = 0;
   private spear?: { x: number; y: number; ux: number; uy: number; gone: number; sx: number; sy: number }; private spearFade = 0; private lastSpear?: { x0: number; y0: number; x1: number; y1: number };
   private lions: Lion[] = []; private reef: Reef[] = []; private bubbles: Bubble[] = []; private corals: Coral[] = []; private hideSpots: Coral[] = [];
   speared = 0; touches = 0; bycatch = 0; total = 0; private t = 0; private ended = false; private murky = false; private cityName = ''; private rand = rng32(1);
-  private msg!: Phaser.GameObjects.Text; private msgT = 0; private tick?: Phaser.Time.TimerEvent; private sparks: { x: number; y: number; vx: number; vy: number; t: number; c: number }[] = [];
+  private msg!: Phaser.GameObjects.Text; private msgG!: Phaser.GameObjects.Graphics; private msgT = 0; private tick?: Phaser.Time.TimerEvent; private sparks: { x: number; y: number; vx: number; vy: number; t: number; c: number }[] = [];
   constructor() { super(MINIGAME_KEYS.scuba); }
   init(data: any) {
     this.launch = normalizeLaunch(data); const p = this.launch.payload || {};
@@ -44,7 +50,7 @@ export class ScubaScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(PAL.sea0); this.cameras.main.setBounds(0, 0, WW, WH); this.physics?.world?.setBounds?.(0, 0, WW, WH);
     buildScubaSprites(this);
     const water = this.add.graphics().setDepth(0); drawWater(water, this.murky);
-    this.rays = this.add.graphics().setDepth(1);
+    this.rays = buildRays(this, this.murky); drawRays(this.rays, 0);
     this.corals = layoutReef(this.rand, this.murky);
     const back = this.add.graphics().setDepth(2), front = this.add.graphics().setDepth(4);
     for (const c of this.corals) { const isFront = c.kind !== 'rock' || c.x < WW - 110; drawCoral(isFront ? front : back, c, this.rand); if (isFront && c.y < SAND_Y - 10) this.hideSpots.push(c); }
@@ -62,17 +68,16 @@ export class ScubaScene extends Phaser.Scene {
       const spr = this.add.sprite(x, y, 'sc_lion0').setDepth(5).setScale(2);
       this.lions.push({ x, y, vx: 0, vy: 0, heading: this.rand() * 6.3, t: this.rand() * 10, alive: true, hiding: false, hideT: 0, nextHide: 5 + this.rand() * 8, flare: 0, calm: 0, sprite: spr, dead: false, deadT: 0 });
     }
-    this.msg = txt(this, W / 2, 64, '', 14, PAL.white).setDepth(9).setScrollFactor(0);
+    this.msgG = this.add.graphics().setDepth(9).setScrollFactor(0); this.msg = txt(this, W / 2, 0, '', 14, PAL.white).setDepth(9).setScrollFactor(0); setLabelWrap(this.msg as unknown as Label, W - 150);
     this.frame.hud(); this.frame.setProgress(`0/${this.total} lionfish`); this.frame.setTimer('');
-    /* SURFACE button (top right, under the HUD) and the minimap beside it */
-    const bx = W - 58, by = HUD_H + 22; const btn = panel(this, bx - 46, by - 13, 92, 26, PAL.night2, PAL.gray1, PAL.ink).setDepth(810).setScrollFactor(0); (btn as any).setInteractive?.(new Phaser.Geom.Rectangle(0, 0, 92, 26), Phaser.Geom.Rectangle.Contains);
-    txt(this, bx, by, 'SURFACE', 10, PAL.sun2).setDepth(811).setScrollFactor(0);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.frame.active && !this.ended && p.x >= bx - 46 && p.x <= bx + 46 && p.y >= by - 13 && p.y <= by + 13) this.surface(); });
+    /* SURFACE button (top right, under the HUD) and the minimap under it */
+    new Button(this, W - 56, HUD_H + 28, 'SURFACE', () => this.surface(), { w: 96, h: 44, size: 10, fill: PAL.night3, textColor: PAL.sun2, trigger: 'down' }).setDepth(810).setScrollFactor(0);
     this.mini = this.add.graphics().setDepth(812).setScrollFactor(0);
     this.frame.scoreNow = () => this.score();
-    this.frame.intro(`${this.cityName}. Lionfish are eating the reef.`, () => this.startDive(), { height: 356, extra: (s, add) => {
-      const top = H / 2 - 178; const lines: [string, number][] = [[`Spear all ${this.total} lionfish on this reef`, PAL.white], ['HOLD: swim toward your finger and aim', PAL.neon], ['RELEASE: fire the spear (short range)', PAL.neon], ['Shoot LEVEL at the body; spines deflect', PAL.sun2], ['Touch a spine: -15 and a nasty recoil', PAL.pink], ['Map and arrow find the nearest. SURFACE ends the dive.', PAL.gray2]];
-      lines.forEach(([ln, c], i) => add(txt(s, W / 2, top + 96 + i * 22, ln, i === 0 ? 12 : i === 5 ? 9 : 10, c)));
+    this.frame.intro(`${this.cityName}. Lionfish are eating the reef.`, () => this.startDive(), { height: 356, hero: { key: 'sc_lion0', scale: 3 }, extra: (s, add) => {
+      /* the rules, stacked by measuring (each wraps inside the card), so a long one never runs into the next */
+      const lines: [string, number, number][] = [[`Spear all ${this.total} lionfish on this reef`, PAL.white, 12], ['HOLD: swim toward your finger and aim', PAL.neon, 8], ['RELEASE: fire the spear (short range)', PAL.neon, 8], ['Shoot LEVEL at the body; spines deflect', PAL.sun2, 8], ['Touch a spine: -15 and a nasty recoil', PAL.pink, 8], ['Map and arrow find the nearest. SURFACE ends the dive.', PAL.gray2, 8]];
+      let y = H / 2 - 178 + 96; lines.forEach(([ln, c, sz], i) => { const l = txt(s, W / 2, y, ln, sz, c) as unknown as Label; l.setOrigin(0.5, 0); setLabelWrap(l, W - 60); (l as any).setCenterAlign?.(); add(l as any); y += Math.ceil(labelHeight(l)) + (i === 0 ? 8 : 4); });
     } });
     this.pinScreen(800);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tick?.remove());
@@ -83,7 +88,7 @@ export class ScubaScene extends Phaser.Scene {
 
   private startDive() {
     this.time.delayedCall(60, () => {
-      this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.y > HUD_H + 40 || p.x < W - 110) this.press(p.worldX, p.worldY); });
+      this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.y > HUD_H + 54 || p.x < W - 110) this.press(p.worldX, p.worldY); });   /* the SURFACE button is not a swim target */
       this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (this.held) { this.targetX = p.worldX; this.targetY = p.worldY; } });
       this.input.on('pointerup', () => this.release());
       const kb = this.input.keyboard; if (kb) {
@@ -114,12 +119,16 @@ export class ScubaScene extends Phaser.Scene {
   /** Harness: where things are (world coordinates). */
   hint() { return { x: this.dx, y: this.dy, speared: this.speared, touches: this.touches, bycatch: this.bycatch, total: this.total, spear: !!this.spear, fish: this.lions.filter(l => l.alive).map(l => ({ x: l.x, y: l.y, hiding: l.hiding, r: this.spineR() })) }; }
   private spineR() { return 25; }
-  private say(s: string, c: number = PAL.white) { this.msg.setText(s).setColor(Phaser.Display.Color.IntegerToColor(c).rgba).setAlpha(1); this.msgT = 1.1; }
+  /** A short call-out under the HUD on its own plate (never straight on the busy reef). */
+  private say(s: string, c: number = PAL.white) {
+    const l = this.msg as unknown as Label; this.msg.setText(s).setColor('#' + c.toString(16).padStart(6, '0')).setAlpha(1); const ih = Math.ceil(inkH(l)), w = Math.ceil(labelWidth(l)) + 20, h = ih + 20, x = Math.round(W / 2 - 52 - w / 2), y = HUD_H + 8;
+    this.msg.setX(x + w / 2); vmid(this.msg, y + h / 2);   /* caps centred on the plate */ const g = this.msgG.clear().setAlpha(1); drawFrame(g, x, y, w, h, { fill: PAL.night0, border: c, rivets: false }); tagRect(g, x, y, w, h); this.msgT = 1.1;
+  }
 
   update(_t: number, dt: number) { this.frame.update(dt); }
   private step(dt: number) {
     if (!this.frame.active || this.ended) return; this.t += dt; this.cooldown = Math.max(0, this.cooldown - dt); if (this.invuln > 0) this.invuln -= dt;
-    drawRays(this.rays, this.t, this.murky);
+    drawRays(this.rays, this.t);
     /* diver: swim toward the finger, stop short, drift otherwise */
     if (this.held) { this.updateAim(); const ax = this.targetX - this.dx, ay = this.targetY - this.dy; const l = Math.hypot(ax, ay); if (l > KEEP) { this.dvx += (ax / l * SWIM_V - this.dvx) * Math.min(1, dt * 4); this.dvy += (ay / l * SWIM_V - this.dvy) * Math.min(1, dt * 4); } else { this.dvx *= 0.9; this.dvy *= 0.9; } }
     else { this.dvx *= 1 - Math.min(1, dt * 2.2); this.dvy *= 1 - Math.min(1, dt * 2.2); }
@@ -159,7 +168,7 @@ export class ScubaScene extends Phaser.Scene {
     if (this.spearFade > 0) this.spearFade -= dt;
     for (const b of this.bubbles) { b.y -= b.vy * dt; b.x += Math.sin(this.t * 3 + b.wob) * 0.3; } this.bubbles = this.bubbles.filter(b => b.y > HUD_H + 4);
     for (const s of this.sparks) { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 60 * dt; } this.sparks = this.sparks.filter(s => s.t > 0);
-    if (this.msgT > 0) { this.msgT -= dt; if (this.msgT < 0.3) this.msg.setAlpha(Math.max(0, this.msgT / 0.3)); }
+    if (this.msgT > 0) { this.msgT -= dt; if (this.msgT < 0.3) { const a = Math.max(0, this.msgT / 0.3); this.msg.setAlpha(a); this.msgG.setAlpha(a); } }
     this.draw(); this.drawMini();
     if (this.speared >= this.total && !this.ended) { this.ended = true; this.say('REEF CLEARED', PAL.neon); this.time.delayedCall(900, () => { this.ended = false; this.end(); }); }
   }
@@ -176,25 +185,25 @@ export class ScubaScene extends Phaser.Scene {
   private spark(x: number, y: number, c: number, n: number) { for (let i = 0; i < n; i++) { const a = this.rand() * 6.3, v = 40 + this.rand() * 60; this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.3 + this.rand() * 0.3, c }); } }
   private draw() {
     const g = this.g; g.clear(); const fx = this.fx; fx.clear(); const cam = this.cameras.main;
-    for (const L of this.lions) { if (!L.alive) continue; if (Math.abs(L.x - cam.midPoint.x) > 260 || Math.abs(L.y - cam.midPoint.y) > 400) continue; const a = L.hiding ? 0.05 : 0.12 + 0.06 * Math.sin(this.t * 4 + L.t); fx.fillStyle(PAL.red, a).fillCircle(L.x, L.y, this.spineR()); fx.lineStyle(1, PAL.red, L.hiding ? 0.15 : 0.35 + L.flare * 0.4).strokeCircle(L.x, L.y, this.spineR()); }
+    for (const L of this.lions) { if (!L.alive) continue; if (Math.abs(L.x - cam.midPoint.x) > 260 || Math.abs(L.y - cam.midPoint.y) > 400) continue; const a = L.hiding ? 0.05 : 0.12 + 0.06 * Math.sin(this.t * 4 + L.t); fx.fillStyle(PAL.red, a); disc(fx, L.x, L.y, this.spineR()); fx.fillStyle(PAL.red, L.hiding ? 0.2 : 0.5 + L.flare * 0.4); ring(fx, L.x, L.y, this.spineR(), 2); }
     const { x: gx, y: gy } = this.gunTip();
     if (this.held && !this.spear) {
       this.updateAim(); const len = Math.min(RANGE, Math.hypot(this.targetX - gx, this.targetY - gy));
       let good = false; for (const L of this.lions) { if (!L.alive || L.hiding) continue; const px = L.x - gx, py = L.y - gy; const along = px * this.aimX + py * this.aimY; if (along > 0 && along < len + 10) { const off = Math.abs(px * this.aimY - py * this.aimX); if (off < 16 && Math.abs(this.aimY) < 0.6) good = true; } }
       const c = good ? PAL.sun2 : PAL.neon; for (let d = 10; d < len; d += 9) g.fillStyle(c, 0.85).fillRect(gx + this.aimX * d - 1, gy + this.aimY * d - 1, 2, 2);
-      g.lineStyle(1, c, 0.5).strokeCircle(gx + this.aimX * len, gy + this.aimY * len, 4);
-      g.fillStyle(PAL.white, 0.25).fillCircle(this.targetX, this.targetY, 6);
+      g.fillStyle(c, 0.8); ring(g, gx + this.aimX * len, gy + this.aimY * len, 4);
+      g.fillStyle(PAL.white, 0.25); disc(g, this.targetX, this.targetY, 6);
     }
-    if (this.spear) { const S = this.spear; g.lineStyle(2, PAL.gray2, 1).lineBetween(S.sx, S.sy, S.x, S.y); g.fillStyle(PAL.white).fillCircle(S.x, S.y, 2); }
-    else if (this.spearFade > 0 && this.lastSpear) { const l = this.lastSpear; g.lineStyle(1, PAL.gray2, this.spearFade * 3).lineBetween(l.x0, l.y0, l.x1, l.y1); }
-    for (const b of this.bubbles) fx.lineStyle(1, PAL.sky3, 0.7).strokeCircle(b.x, b.y, b.r);
+    if (this.spear) { const S = this.spear; g.fillStyle(PAL.gray1); pline(g, S.sx, S.sy + 1, S.x, S.y + 1, 2); g.fillStyle(PAL.gray2); pline(g, S.sx, S.sy, S.x, S.y, 1); g.fillStyle(PAL.white).fillRect(Math.round(S.x) - 2, Math.round(S.y) - 1, 4, 3); }
+    else if (this.spearFade > 0 && this.lastSpear) { const l = this.lastSpear; g.fillStyle(PAL.gray2, Math.min(1, this.spearFade * 3)); pline(g, l.x0, l.y0, l.x1, l.y1, 1); }
+    for (const b of this.bubbles) { const r = Math.round(b.r); fx.fillStyle(PAL.sky3, 0.75); if (r <= 1) fx.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); else { ring(fx, b.x, b.y, r); fx.fillStyle(PAL.white, 0.9).fillRect(Math.round(b.x - r / 2), Math.round(b.y - r / 2), 1, 1); } }
     for (const s of this.sparks) fx.fillStyle(s.c, Math.min(1, s.t * 3)).fillRect(s.x - 1, s.y - 1, 3, 3);
   }
   /** Minimap (top right, under SURFACE) plus an arrow at the screen edge toward the nearest remaining lionfish when it is off screen. */
   private drawMini() {
-    const m = this.mini; m.clear(); const mw = 72, mh = 80, mx = W - 8 - mw, my = HUD_H + 40; const sx = mw / WW, sy = mh / WH; const cam = this.cameras.main;
-    m.fillStyle(PAL.night0, 0.7).fillRect(mx, my, mw, mh); m.lineStyle(1, PAL.gray1, 0.9).strokeRect(mx, my, mw, mh);
-    m.lineStyle(1, PAL.sky3, 0.5).strokeRect(mx + cam.scrollX * sx, my + cam.scrollY * sy, W * sx, H * sy);
+    const m = this.mini; m.clear(); const mw = 72, mh = 80, mx = W - 8 - mw, my = HUD_H + 60; const sx = mw / WW, sy = mh / WH; const cam = this.cameras.main;
+    drawFrame(m, mx - 3, my - 3, mw + 6, mh + 6, { fill: PAL.night0, border: PAL.gray1, alpha: 0.8, rivets: false, shadow: false });
+    m.lineStyle(1, PAL.sky3, 0.6).strokeRect(Math.round(mx + cam.scrollX * sx) + 0.5, Math.round(my + cam.scrollY * sy) + 0.5, Math.round(W * sx), Math.round(H * sy));
     let nearest: Lion | undefined, nd = 1e9;
     for (const L of this.lions) { if (!L.alive) continue; const d = Math.hypot(L.x - this.dx, L.y - this.dy); if (d < nd) { nd = d; nearest = L; } m.fillStyle(PAL.red, L.hiding ? 0.5 : 1).fillRect(mx + L.x * sx - 1, my + L.y * sy - 1, 3, 3); }
     m.fillStyle(PAL.neon).fillRect(mx + this.dx * sx - 1, my + this.dy * sy - 1, 3, 3);

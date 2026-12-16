@@ -5,6 +5,10 @@ import { MINIGAME_KEYS, type MinigameLaunch, type City } from '../core/types';
 import { MinigameFrame, W, H, clamp, normalizeLaunch, txt, pixTexture } from './_shared';
 import { SETS, pickSet, terrainH, farH, propAt, h32, type DroneSet, type PropKind, type HazardKind } from './drone/sets';
 import { makeHazard, boxes, cableY, plumeUp, plumeWarn, kiteSwing, balloonY, MOVER_SPEED, ZONES, type Hazard } from './drone/hazards';
+import { buildDroneArt, skyBands, crispRing, droneKey, pixLine } from './drone/art';
+import { darker as darkerOf } from '../art/pixel';
+import { lighter as lighterOf } from '../art/pixel';
+import { drawFrame, tagRect, labelWidth, labelHeight, setLabelWrap, type Label } from '../ui/theme';
 import { pickBoss, makeBoss, BOSSES, dragonSkin, stepBoss, stepProj, bossBox, drawBoss, drawBossBeam, beamLineY, drawProj, type BossState, type Proj, type DragonSkin } from './drone/boss';
 
 /**
@@ -30,14 +34,14 @@ interface Shot { x: number; y: number; vy: number; }
 
 export class DroneScene extends Phaser.Scene {
   private frame!: MinigameFrame; private launch!: MinigameLaunch; private set!: DroneSet; private city?: Partial<City>; private cityName = ''; private seed = 7; private level = 1;
-  private g!: Phaser.GameObjects.Graphics; private drone!: Phaser.GameObjects.Sprite; private toastT?: Phaser.GameObjects.Text;
+  private g!: Phaser.GameObjects.Graphics; private drone!: Phaser.GameObjects.Sprite; private toastT?: Phaser.GameObjects.Text; private toastG?: Phaser.GameObjects.Graphics;
   private scroll = 0; private v = 60; private t = 0; private tick?: Phaser.Time.TimerEvent;
   x = 120; y = 260; vy = 0; held = false;
   private rings: Ring[] = []; private hazards: Hazard[] = []; private pickups: Pickup[] = []; private shots: Shot[] = []; private spawnT = 0; private puT = 0; private lastStaticWx = -1e9; private rng!: () => number;
   hits = 0; collisions = 0; hearts = 3; bombs = 2; private shield = 0; private doubleT = 0; private fireT = 0; private iframes = 0; private padWx = 3000; private ended = false; private puffed = false; private landing = false; private anim = 0; private landT = 0;
   private keyUp = false; private mistK = 0; private toastUntil = 0; private btnG!: Phaser.GameObjects.Graphics; private btnT?: Phaser.GameObjects.Text; private btnFlash = 0;
   /** the thing at the end of the course: the world stops, the drone keeps its climb and its camera, and it has to be put down */
-  private boss?: BossState; private projs: Proj[] = []; private skin!: DragonSkin; private bossBeaten = false; private bossNameT?: Phaser.GameObjects.Text;
+  private boss?: BossState; private projs: Proj[] = []; private skin!: DragonSkin; private bossBeaten = false; private bossNameT?: Phaser.GameObjects.Container;
   constructor() { super(MINIGAME_KEYS.drone); }
 
   init(data: any) {
@@ -60,38 +64,30 @@ export class DroneScene extends Phaser.Scene {
     this.skin = dragonSkin(this.set.id, this.city?.region);
     this.cameras.main.setBackgroundColor(this.set.sky[0]);
     this.textures_();
-    const N = 10; for (let i = 0; i < N; i++) { const c = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(this.set.sky[0]), Phaser.Display.Color.ValueToColor(this.set.sky[1]), N - 1, i); const bh = (BASE - 26) / N; this.add.rectangle(W / 2, 26 + i * bh + bh / 2, W, bh + 1, Phaser.Display.Color.GetColor(c.r, c.g, c.b)).setDepth(0); }   // ten sky bands
+    skyBands(this.add.graphics().setDepth(0), this.set.sky[0], this.set.sky[1], 26, BASE, W);   // palette bands with dithered seams
     this.g = this.add.graphics().setDepth(2);
     this.drone = this.add.sprite(this.x, this.y, 'dr_drone0').setScale(2).setDepth(5);
     const first = 420, gap = Math.max(150, (this.padWx - 300 - first) / (this.ringCount - 1)); for (let i = 0; i < this.ringCount; i++) { const wx = Math.round(first + i * gap); const gy = BASE - terrainH(this.set.terrain, wx, this.seed); this.rings.push({ wx, y: 80 + this.rng() * (gy - 140), state: 'open', flash: 0 }); }
     this.frame.hud(); this.frame.setProgress(`0/${this.ringCount} shots`); this.frame.setTimer(`${this.metersLeft()} m to the pad`);
-    this.toastT = txt(this, W / 2, 62, '', 12, PAL.sun2).setDepth(20).setAlpha(0);
-    this.btnG = this.add.graphics().setDepth(30); this.btnT = txt(this, BTN_X, BTN_Y + 14, '', 9, PAL.white).setDepth(31); this.drawBombButton();
+    this.toastG = this.add.graphics().setDepth(20).setAlpha(0); this.toastT = txt(this, W / 2, 62, '', 12, PAL.sun2).setDepth(20).setAlpha(0); setLabelWrap(this.toastT as unknown as Label, W - 48);
+    this.btnG = this.add.graphics().setDepth(30); this.btnT = txt(this, BTN_X - BTN_R - 8, BTN_Y, '', 8, PAL.white, 'right').setDepth(31); this.drawBombButton();
     this.frame.scoreNow = () => this.score();
     /* the card says how to fly and nothing else: the pick-ups and the landing pad explain themselves on sight, and what
-       is waiting at the end of the course is better met than described */
+       is waiting at the end of the course is better met than described. The rows are stacked by measuring: icon tile left,
+       the line wrapped to the rest of the card, each row as tall as its text needs. */
     this.frame.intro(`${this.cityName.toUpperCase()} · ${this.set.name}. Fly through ${this.ringCount} photo rings. ${this.set.tagline}.`, () => this.startRun(),
-      { height: 400, title: `Drone flight · level ${this.level}`, extra: (s, add) => {
-        const top = H / 2 - 200; add(s.add.sprite(W / 2, top + 112, 'dr_drone0').setScale(3));
-        const ic = s.add.graphics(); add(ic);
-        const row = (y: number, draw: () => void, label: string) => { ic.fillStyle(PAL.night3).fillRect(34, y - 16, 36, 32); draw(); add(txt(s, 80, y, label, 9, PAL.white, 'left')); };
-        row(top + 164, () => { ic.fillStyle(PAL.neon).fillCircle(52, top + 164, 7); ic.fillStyle(PAL.night3).fillCircle(52, top + 164, 3); ic.fillStyle(PAL.neon).fillTriangle(52, top + 151, 47, top + 158, 57, top + 158); }, 'HOLD to climb · RELEASE to sink');
-        row(top + 204, () => { ic.fillStyle(PAL.white).fillRect(44, top + 202, 8, 2).fillRect(56, top + 202, 8, 2); ic.fillStyle(PAL.sun2).fillRect(48, top + 210, 4, 4).fillRect(56, top + 210, 4, 4); }, 'auto shots · BOMB button = battery bomb (2)');
-        row(top + 244, () => { for (let i = 0; i < 3; i++) { ic.fillStyle(PAL.red).fillRect(40 + i * 9, top + 241, 6, 5).fillRect(41 + i * 9, top + 246, 4, 2).fillRect(42 + i * 9, top + 248, 2, 1); } }, '3 hearts · a hit = -1 heart, -10 points');
-        add(txt(s, W / 2, top + 284, `ring = 1 shot · hearts at 0 = crash`, 9, PAL.sun1));
+      { height: 400, title: `Drone flight · level ${this.level}`, hero: { key: 'dr_drone0', scale: 3 }, extra: (s, add) => {
+        let y = H / 2 - 200 + 150; const ic = s.add.graphics(); add(ic); const TX = 80, TW = W - 30 - TX;
+        const row = (draw: (cy: number) => void, label: string) => { const l = txt(s, TX, 0, label, 8, PAL.white, 'left') as unknown as Label; l.setOrigin(0, 0); setLabelWrap(l, TW); const rh = Math.max(40, Math.ceil(labelHeight(l)) + 8), cy = Math.round(y + rh / 2);
+          drawFrame(ic, 36, cy - 18, 38, 36, { fill: PAL.night3, border: PAL.gray1, shadow: false, rivets: false }); draw(cy); l.setPosition(TX, Math.round(cy - labelHeight(l) / 2)); add(l as any); y += rh + 6; };
+        row(cy => { ic.fillStyle(PAL.neon).fillRect(51, cy - 2, 8, 10).fillRect(49, cy, 12, 6); ic.fillStyle(PAL.night3).fillRect(53, cy + 1, 4, 4); ic.fillStyle(PAL.neon).fillTriangle(55, cy - 12, 49, cy - 5, 61, cy - 5); }, 'HOLD to climb · RELEASE to sink');
+        row(cy => { ic.fillStyle(PAL.white).fillRect(44, cy - 6, 8, 2).fillRect(57, cy - 6, 8, 2); ic.fillStyle(PAL.sun2).fillRect(48, cy + 2, 4, 4).fillRect(57, cy + 2, 4, 4); }, 'auto shots · BOMB button = battery bomb (2)');
+        row(cy => { for (let i = 0; i < 3; i++) { ic.fillStyle(PAL.red).fillRect(42 + i * 9, cy - 3, 6, 5).fillRect(43 + i * 9, cy + 2, 4, 2).fillRect(44 + i * 9, cy + 4, 2, 1); } }, '3 hearts · a hit = -1 heart, -10 points');
+        const last = txt(s, W / 2, y + 4, `ring = 1 shot · hearts at 0 = crash`, 8, PAL.sun1) as unknown as Label; last.setOrigin(0.5, 0); setLabelWrap(last, W - 60); add(last as any);
       } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tick?.remove());
   }
-  private textures_() {
-    pixTexture(this, 'dr_drone0', ['.AAA......AAA.', 'AAAAA....AAAAA', '...B......B...', '..BBBBBBBBBB..', '.BBCCCCCCCCBB.', '..BBBBRBBBBB..', '....D....D....', '...DD....DD...'], { A: PAL.gray2, B: PAL.gray1, C: PAL.gray0, R: PAL.red, D: PAL.ink });
-    pixTexture(this, 'dr_drone1', ['AAAAA....AAAAA', '.AAA......AAA.', '...B......B...', '..BBBBBBBBBB..', '.BBCCCCCCCCBB.', '..BBBBRBBBBB..', '....D....D....', '...DD....DD...'], { A: PAL.white, B: PAL.gray1, C: PAL.gray0, R: PAL.red, D: PAL.ink });
-    pixTexture(this, 'dr_gull0', ['B......B..', '.BB..BB...', '..BBBBB...', '...WWWW.Y.', '....WW....'], { B: PAL.gray2, W: PAL.white, Y: PAL.sun2 });
-    pixTexture(this, 'dr_gull1', ['..........', '...WWWW.Y.', 'BBBBWWBBBB', 'B..BWWB..B', '..........'], { B: PAL.gray2, W: PAL.white, Y: PAL.sun2 });
-    pixTexture(this, 'dr_eagle0', ['EE..........EE', '.EEE......EEE.', '..EEEWWWWEEE..', '....EWWWWY....', '.....EEE......'], { E: PAL.earth0, W: PAL.earth2, Y: PAL.sun2 });
-    pixTexture(this, 'dr_eagle1', ['..............', '....EWWWWY....', 'EEEEEWWWWEEEEE', 'EE..EEEEEE..EE', '..............'], { E: PAL.earth0, W: PAL.earth2, Y: PAL.sun2 });
-    pixTexture(this, 'dr_toucan0', ['......KK......', '....KKKKKK....', 'YYYYKKWKKKK...', '..YYKKKKKKKK..', '......KKKK....', '.......KK.....'], { K: PAL.ink, W: PAL.white, Y: PAL.sun1 });
-    pixTexture(this, 'dr_toucan1', ['..............', '....KKKKKK....', 'YYYYKKWKKKKKK.', '..YYKKKKKKKKKK', '......KKKK....', '..............'], { K: PAL.ink, W: PAL.white, Y: PAL.sun1 });
-  }
+  private textures_() { buildDroneArt(this); }
 
   /** Dismiss the card and fly (harness calls this through frame.ready()). */
   private startRun() {
@@ -118,7 +114,12 @@ export class DroneScene extends Phaser.Scene {
   private bossDef() { const kind = pickBoss(this.city, this.set.id); const def = BOSSES[kind]; return kind === 'dragon' ? { ...def, name: this.skin.name } : def; }
   private groundY(sx: number) { return BASE - terrainH(this.set.terrain, sx + this.scroll, this.seed); }
   private waterAt(wx: number) { return !!this.set.water && this.set.terrain !== 'hills' && h32(Math.floor(wx / 90), this.seed + 5) > 0.66; }
-  private toast(msg: string, color: number = PAL.sun2) { if (!this.toastT) return; this.toastT.setText(msg).setColor('#' + color.toString(16).padStart(6, '0')).setAlpha(1).setY(62); this.toastUntil = this.t + 1.3; }
+  /** A call-out under the HUD on its own plate (never straight on the sky or a bird). */
+  private toast(msg: string, color: number = PAL.sun2) {
+    if (!this.toastT || !this.toastG) return; const l = this.toastT as unknown as Label; this.toastT.setText(msg).setColor('#' + color.toString(16).padStart(6, '0')).setAlpha(1);
+    const w = Math.ceil(labelWidth(l)) + 20, h = Math.ceil(labelHeight(l)) + 10, top = 50; this.toastT.setPosition(W / 2, top + h / 2);
+    this.toastG.clear().setAlpha(1); drawFrame(this.toastG, Math.round(W / 2 - w / 2), top, w, h, { fill: PAL.night0, border: color, rivets: false }); tagRect(this.toastG, Math.round(W / 2 - w / 2), top, w, h); this.toastUntil = this.t + 1.3;
+  }
   private isBird(k: HazardKind) { return k === 'gull' || k === 'pigeon' || k === 'eagle' || k === 'toucan' || k === 'steam'; }
 
   private step(dt: number) {
@@ -126,7 +127,7 @@ export class DroneScene extends Phaser.Scene {
     // scroll: the course is a fixed length; the landing pad scrolls in at the end and the drone sets down on it
     if (!this.landing && !this.boss) this.scroll += this.v * dt;   /* the course stops dead when the boss arrives: the drone holds its x and fights */
     if (this.shield > 0) this.shield -= dt; if (this.doubleT > 0) this.doubleT -= dt;
-    if (this.toastT && this.toastUntil > 0 && this.t > this.toastUntil - 0.4) { this.toastT.setAlpha(Math.max(0, (this.toastUntil - this.t) / 0.4)); }
+    if (this.toastT && this.toastUntil > 0 && this.t > this.toastUntil - 0.4) { const a = Math.max(0, (this.toastUntil - this.t) / 0.4); this.toastT.setAlpha(a); this.toastG?.setAlpha(a); }
     if (this.btnFlash > 0) { this.btnFlash = Math.max(0, this.btnFlash - dt * 3); this.drawBombButton(); }
     // physics
     const sluggish = this.mistK > 0 ? 0.55 : 1;
@@ -137,7 +138,7 @@ export class DroneScene extends Phaser.Scene {
     if (this.y < 40) { this.y = 40; this.vy = Math.max(0, this.vy); }
     const gy = this.groundY(this.x) - 8; const water = this.waterAt(this.x + this.scroll) ? BASE - 10 : Infinity; const floor = Math.min(gy, water);
     if (this.y > floor) { this.y = floor; this.vy = -150; this.hurt(); }   // ground / water contact is a hit
-    this.drone.setPosition(Math.round(this.x), Math.round(this.y)); this.anim += dt * 24; this.drone.setTexture(Math.floor(this.anim) % 2 ? 'dr_drone1' : 'dr_drone0'); this.drone.setAngle(clamp(this.vy / 12, -12, 12));
+    this.drone.setPosition(Math.round(this.x), Math.round(this.y)); this.anim += dt * 24; this.drone.setTexture(droneKey(Math.floor(this.anim) % 2, Math.round(clamp(this.vy / 12, -12, 12) / 8)));   // pre-sheared tilt frames, never a rotated texture
     // the camera fires forward by itself; double shot spreads two
     this.fireT -= dt; if (this.fireT <= 0 && !this.landing) { this.fireT = 0.55; if (this.doubleT > 0) this.shots.push({ x: this.x + 12, y: this.y - 4, vy: -18 }, { x: this.x + 12, y: this.y + 4, vy: 18 }); else this.shots.push({ x: this.x + 12, y: this.y, vy: 0 }); }
     for (const sh of this.shots) { sh.x += 270 * dt; sh.y += sh.vy * dt; } this.shots = this.shots.filter(sh => sh.x < W + 10);
@@ -192,7 +193,9 @@ export class DroneScene extends Phaser.Scene {
     for (const h of this.hazards) this.kill(h); this.hazards = [];   /* the sky clears for the fight */
     Audio.playSfx('crash'); this.frame.shake(320, 0.012); this.frame.flash(PAL.red, 90);
     const name = this.bossDef().name;
-    this.bossNameT = txt(this, W / 2, 110, name, 20, this.boss.def.tint).setDepth(22).setAlpha(0);
+    const nl = txt(this, 0, 0, name, 20, this.boss.def.tint) as unknown as Label; setLabelWrap(nl, W - 60); nl.setOrigin(0.5, 0.5); const nw = Math.ceil(labelWidth(nl)) + 24, nh = Math.ceil(labelHeight(nl)) + 14;
+    const ng = this.add.graphics(); drawFrame(ng, -nw / 2, -nh / 2, nw, nh, { fill: PAL.night0, border: this.boss.def.tint }); tagRect(ng, -nw / 2, -nh / 2, nw, nh);
+    this.bossNameT = this.add.container(W / 2, 128, [ng, nl as any]).setDepth(22).setAlpha(0) as any;
     this.tweens.add({ targets: this.bossNameT, alpha: 1, scale: { from: 1.6, to: 1 }, duration: 320, ease: 'Back.Out' });
     this.tweens.add({ targets: this.bossNameT, alpha: 0, delay: 1800, duration: 500, onComplete: () => { this.bossNameT?.destroy(); this.bossNameT = undefined; } });
     this.toast(this.boss.def.blurb, this.boss.def.tint);
@@ -249,6 +252,7 @@ export class DroneScene extends Phaser.Scene {
     const c = on ? PAL.sun2 : PAL.gray0; g.fillStyle(c).fillRect(BTN_X - 9, BTN_Y - 13, 18, 22); g.fillRect(BTN_X - 4, BTN_Y - 17, 8, 4); g.fillStyle(PAL.ink).fillRect(BTN_X - 7, BTN_Y - 11, 14, 18);
     for (let i = 0; i < this.bombs; i++) g.fillStyle(PAL.sun2).fillRect(BTN_X - 5, BTN_Y + 3 - i * 8, 10, 6);
     this.btnT?.setText(on ? `BOMB ${this.bombs}` : 'BOMB 0').setColor(on ? '#f4f1ea' : '#6e7484');
+    if (this.btnT) { const l = this.btnT as unknown as Label, w = Math.ceil(labelWidth(l)) + 12, h = 22; const x = Math.round(BTN_X - BTN_R - 8 - w + 6), y = BTN_Y - h / 2; drawFrame(g, x, y, w, h, { fill: PAL.night0, border: on ? PAL.sun2 : PAL.gray0, rivets: false }); tagRect(g, x, y, w, h); }   /* the count on its own tag, left of the button */
   }
   private bomb() { if (this.bombs <= 0 || this.landing || this.ended || !this.frame.active) return; this.bombs--; this.btnFlash = 1; this.drawBombButton(); Audio.playSfx('bomb'); this.frame.shake(200, 0.01); this.toast(`BATTERY BOMB · ${this.bombs} left`, PAL.white);
     for (const h of this.hazards) if (h.alive && this.isBird(h.kind)) { const sx = h.wx - this.scroll; if (sx > -20 && sx < W + 20) { this.poof(sx, h.y); this.kill(h); } } this.hazards = this.hazards.filter(h => h.alive);
@@ -303,6 +307,9 @@ export class DroneScene extends Phaser.Scene {
   // ---------- drawing ----------
   private draw() {
     const g = this.g; g.clear(); const S = this.set; const seed = this.seed;
+    // a few pixel clouds drifting at a slow parallax (stepped puffs, a lit top, a shaded base)
+    const cl = lighterOf(S.sky[1]), cd = S.sky[1]; for (let i = 0; i < 4; i++) { const span = W + 160, cx = Math.round(((i * 137 + 40 - this.scroll * 0.15) % span + span) % span - 80), cy = 70 + ((i * 53) % 140), k = 2 + (i % 2);
+      g.fillStyle(cd).fillRect(cx - 10 * k, cy, 22 * k, 3 * k).fillRect(cx - 6 * k, cy - 3 * k, 12 * k, 3 * k); g.fillStyle(cl).fillRect(cx - 9 * k, cy, 20 * k, k).fillRect(cx - 5 * k, cy - 3 * k, 10 * k, k).fillRect(cx - 2 * k, cy - 5 * k, 6 * k, 2 * k); }
     g.fillStyle(S.farDark); for (let sx = 0; sx < W; sx += 6) { const h = farH(S.terrain, sx + this.scroll * 0.35, seed); g.fillRect(sx, BASE - 22 - h, 6, h + 30); }
     g.fillStyle(S.far, 0.5); for (let sx = 0; sx < W; sx += 6) { const h = farH(S.terrain, sx + this.scroll * 0.35, seed); g.fillRect(sx, BASE - 22 - h, 6, 3); }
     if (S.water) { g.fillStyle(S.water).fillRect(0, BASE - 6, W, H - BASE + 6); g.fillStyle(PAL.white, 0.5); for (let sx = 0; sx < W; sx += 14) g.fillRect(sx + ((this.t * 30) % 14), BASE - 5 + Math.round(Math.sin(sx / 20 + this.t * 3)), 6, 1); }
@@ -310,9 +317,9 @@ export class DroneScene extends Phaser.Scene {
     const slot0 = Math.floor(this.scroll / 72) - 1; for (let s = slot0; s < slot0 + 8; s++) { const kind = propAt(S, s, seed); if (!kind) continue; const wx = s * 72 + 36; if (this.waterAt(wx)) continue; this.prop(kind, wx - this.scroll, BASE - terrainH(S.terrain, wx, seed), s); }
     for (const h of this.hazards) this.hazard(h, h.wx - this.scroll);
     // rings
-    for (const r of this.rings) { const sx = r.wx - this.scroll; if (sx < -40 || sx > W + 40) continue; const R = 16 * this.frame.window + 12; const col = r.state === 'hit' ? PAL.sun2 : r.state === 'miss' ? PAL.gray1 : PAL.neon; g.lineStyle(3, col, r.state === 'open' ? 1 : 0.6).strokeCircle(sx, r.y, R + (r.flash > 0 ? r.flash * 10 : 0)); if (r.state === 'open') g.fillStyle(col, 0.35).fillRect(sx - 3, r.y - R - 8, 6, 4); }
+    for (const r of this.rings) { const sx = r.wx - this.scroll; if (sx < -40 || sx > W + 40) continue; const R = 16 * this.frame.window + 12; const col = r.state === 'hit' ? PAL.sun2 : r.state === 'miss' ? PAL.gray1 : PAL.neon; const rr = R + (r.flash > 0 ? r.flash * 10 : 0); g.fillStyle(PAL.ink, r.state === 'open' ? 0.6 : 0.3); crispRing(g, sx + 1, r.y + 1, rr, 3); g.fillStyle(col, r.state === 'open' ? 1 : 0.6); crispRing(g, sx, r.y, rr, 3); if (r.state === 'open') { g.fillStyle(lighterOf(col)); crispRing(g, sx - 1, r.y - 1, rr, 1); g.fillStyle(col, 0.5).fillRect(Math.round(sx) - 3, Math.round(r.y - rr - 9), 6, 4); } }
     // pickups
-    for (const p of this.pickups) { const sx = p.wx - this.scroll; if (sx < -30 || sx > W + 30) continue; const py = p.y + Math.sin(p.t * 3) * 6; g.lineStyle(1, PAL.white, 0.6).strokeCircle(sx, py, 13 + Math.sin(p.t * 5) * 1.5);
+    for (const p of this.pickups) { const sx = p.wx - this.scroll; if (sx < -30 || sx > W + 30) continue; const py = Math.round(p.y + Math.sin(p.t * 3) * 6); g.fillStyle(PAL.ink); crispRing(g, Math.round(sx) + 1, py + 1, 13 + (Math.sin(p.t * 5) > 0 ? 1 : 0), 1); g.fillStyle(PAL.white); crispRing(g, Math.round(sx), py, 13 + (Math.sin(p.t * 5) > 0 ? 1 : 0), 1);   // a crisp bubble with a 1px ink shadow
       if (p.kind === 'heart') { g.fillStyle(PAL.red).fillRect(sx - 7, py - 6, 5, 5).fillRect(sx + 2, py - 6, 5, 5).fillRect(sx - 8, py - 3, 16, 5).fillRect(sx - 5, py + 2, 10, 3).fillRect(sx - 2, py + 5, 4, 2); }
       else if (p.kind === 'double') { g.fillStyle(PAL.sun2).fillRect(sx - 8, py - 5, 16, 3).fillRect(sx - 8, py + 2, 16, 3); g.fillStyle(PAL.white).fillRect(sx + 4, py - 5, 4, 3).fillRect(sx + 4, py + 2, 4, 3); }
       else { g.fillStyle(PAL.sky2).fillRect(sx - 7, py - 8, 14, 10).fillTriangle(sx - 7, py + 2, sx + 7, py + 2, sx, py + 9); g.fillStyle(PAL.sky3).fillRect(sx - 5, py - 6, 4, 6); } }
@@ -356,11 +363,11 @@ export class DroneScene extends Phaser.Scene {
         const hgt = 38 + r * 18; const lean = (r > 0.5 ? 1 : -1) * (3 + r * 4); const sway = Math.sin(this.t * 1.2 + slot) * 0.05;
         g.fillStyle(PAL.earth1); for (let k = 0; k < hgt; k += 3) { const lx = x + lean * (k / hgt) * (k / hgt); g.fillRect(lx - 3, y - k - 3, 6, 3); }   // thick trunk, curving into the lean
         g.fillStyle(PAL.earth0); for (let k = 6; k < hgt; k += 9) { const lx = x + lean * (k / hgt) * (k / hgt); g.fillRect(lx - 3, y - k, 6, 1); }         // rings
-        const cx = x + lean, cy = y - hgt - 2; const n = 7;
+        const cx = Math.round(x + lean), cy = Math.round(y - hgt - 2); const n = 7;
         for (let i = 0; i < n; i++) {
           const a = Math.PI + (i + 0.5) * (Math.PI / n) + sway;              // 7 directions across the upper half circle, left to right
-          const len = 20 + (i % 2) * 5; const tipX = cx + Math.cos(a) * len, tipY = cy + Math.sin(a) * len * 0.55 + 10;   // fronds arch out then droop
-          const midX = cx + Math.cos(a) * len * 0.5, midY = cy + Math.sin(a) * len * 0.5 * 0.55 - 4;
+          const len = 20 + (i % 2) * 5; const tipX = Math.round(cx + Math.cos(a) * len), tipY = Math.round(cy + Math.sin(a) * len * 0.55 + 10);   // fronds arch out then droop
+          const midX = Math.round(cx + Math.cos(a) * len * 0.5), midY = Math.round(cy + Math.sin(a) * len * 0.5 * 0.55 - 4);   /* whole-pixel vertices: crisp frond edges */
           g.fillStyle(i % 2 ? PAL.grass0 : PAL.grass1).fillTriangle(cx, cy - 2, midX + Math.sin(a) * 4, midY, tipX, tipY).fillTriangle(cx, cy + 2, midX - Math.sin(a) * 4, midY, tipX, tipY);
           g.fillStyle(PAL.grass2).fillTriangle(cx, cy, midX, midY - 2, tipX, tipY - 1);
         }
@@ -384,12 +391,12 @@ export class DroneScene extends Phaser.Scene {
     switch (h.kind) {
       case 'kiteline': {   // the kite sweeps back and forth across its line and leans into the turn, like a real one working the window
         const sw = kiteSwing(h); const kx = x + sw.dx, ky = h.a, tilt = sw.lean * 7;
-        g.lineStyle(1, PAL.gray2, 0.9).lineBetween(x, h.y, kx, ky + 4);
+        g.fillStyle(PAL.gray2); pixLine(g, x, h.y, kx, ky + 4);
         const c = h.phase > 3 ? PAL.red : PAL.sun1, c2 = h.phase > 3 ? PAL.sun3 : PAL.sky2;
         g.fillStyle(c).fillTriangle(kx - 11 + tilt, ky - 4, kx + 11 + tilt, ky - 4, kx + tilt * 1.6, ky - 17);
         g.fillStyle(c2).fillTriangle(kx - 11 + tilt, ky - 4, kx + 11 + tilt, ky - 4, kx + tilt * 1.4, ky + 5);
-        g.lineStyle(1, PAL.white, 0.7).lineBetween(kx - 11 + tilt, ky - 4, kx + 11 + tilt, ky - 4);
-        g.lineStyle(1, PAL.gray2, 0.8).lineBetween(kx + tilt * 1.4, ky + 5, kx + sw.dx * 0.15, ky + 16);   // tail streamer trailing the swing
+        g.fillStyle(PAL.white); pixLine(g, kx - 11 + tilt, ky - 4, kx + 11 + tilt, ky - 4);
+        g.fillStyle(PAL.gray2); pixLine(g, kx + tilt * 1.4, ky + 5, kx + sw.dx * 0.15, ky + 16);   // tail streamer trailing the swing
         break; }
       case 'balloon': {   // a hot-air balloon: too big and too full of people to shoot, so it is dodged
         const by = balloonY(h), rx = h.a * 0.78, ry = h.a * 0.95, hot = Math.sin(h.t * 3 + h.phase) > 0.6;
@@ -401,13 +408,12 @@ export class DroneScene extends Phaser.Scene {
           if (w < 0.5) continue;
           const yy = Math.round(by + dy), n = gores.length;
           for (let i = 0; i < n; i++) { const x0 = x - w + (2 * w * i) / n, x1 = x - w + (2 * w * (i + 1)) / n;
-            g.fillStyle(gores[i]).fillRect(Math.round(x0), yy, Math.max(1, Math.round(x1) - Math.round(x0)), 1); }
-          g.fillStyle(PAL.ink, 0.9).fillRect(Math.round(x - w), yy, 1, 1).fillRect(Math.round(x + w) - 1, yy, 1, 1);
+            g.fillStyle(dy > ry * 0.5 ? darkerOf(gores[i]) : gores[i]).fillRect(Math.round(x0), yy, Math.max(1, Math.round(x1) - Math.round(x0)), 1); }   // the lower third in the shade step
+          g.fillStyle(PAL.ink).fillRect(Math.round(x - w), yy, 1, 1).fillRect(Math.round(x + w) - 1, yy, 1, 1);
         }
-        g.fillStyle(PAL.ink, 0.3).fillEllipse(x, by + ry * 0.72, rx * 1.5, ry * 0.5);               // the shaded underside of the envelope
-        g.lineStyle(1, PAL.ink, 0.9).lineBetween(x - rx * 0.55, by + ry * 0.8, x - 5, by + ry * 1.25).lineBetween(x + rx * 0.55, by + ry * 0.8, x + 5, by + ry * 1.25);
+        g.fillStyle(PAL.ink); pixLine(g, x - rx * 0.55, by + ry * 0.8, x - 5, by + ry * 1.25); pixLine(g, x + rx * 0.55, by + ry * 0.8, x + 5, by + ry * 1.25);   // rigging
         g.fillStyle(PAL.earth1).fillRect(x - 7, by + ry * 1.25, 14, 9); g.fillStyle(PAL.earth0).fillRect(x - 7, by + ry * 1.25, 14, 2);
-        if (hot) g.fillStyle(PAL.sun0, 0.85).fillTriangle(x - 4, by + ry * 1.25, x + 4, by + ry * 1.25, x, by + ry * 0.72);   // the burner catching
+        if (hot) g.fillStyle(PAL.sun0).fillTriangle(x - 4, by + ry * 1.25, x + 4, by + ry * 1.25, x, by + ry * 0.72);   // the burner catching
         break; }
       case 'crane': g.fillStyle(PAL.sun1).fillRect(x - 3, h.a, 6, h.y - h.a); g.fillRect(h.b < 0 ? x - 72 : x, h.a - 3, 72, 5); g.fillStyle(PAL.ink).fillRect(x - 3, h.a - 8, 6, 5); g.lineStyle(1, PAL.gray2).lineBetween(x + h.b * 50, h.a + 2, x + h.b * 50, h.a + 30); g.fillStyle(PAL.earth2).fillRect(x + h.b * 50 - 5, h.a + 30, 10, 8); break;
       case 'laundry': g.fillStyle(PAL.gray2).fillRect(x - 31, h.y - h.a - 8, 2, h.a + 8).fillRect(x + 29, h.y - h.a - 8, 2, h.a + 8); g.lineStyle(1, PAL.white).lineBetween(x - 30, h.y - h.a, x + 30, h.y - h.a); for (let i = 0; i < 5; i++) g.fillStyle([PAL.sky2, PAL.pink, PAL.sun3, PAL.grass3, PAL.white][i]).fillRect(x - 26 + i * 12, h.y - h.a + 1 + Math.sin(h.t * 3 + i) * 1, 7, 8); break;

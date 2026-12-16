@@ -112,5 +112,6 @@ export class CityRun extends Micro {
     arrow(0, -52); arrow(0, 52); arrow(-52, 0); arrow(52, 0);
   }
   protected scoreNow() { return clamp((this.crossings ? 70 + this.lives * 10 : this.lives * 10) / 100, 0, 1); }
-  destroy() { const inp = this.ctx.scene.input; for (const [ev, fn] of this.handlers) inp.off(ev, fn); this.handlers = []; this.ctx.athlete.sprite.setAlpha(1).setDepth(5).setScale(1).setFlipX(false); this.ctx.athlete.pose(0); super.destroy(); }
+  halt() { const inp = this.ctx.scene.input; for (const [ev, fn] of this.handlers) inp.off(ev, fn); this.handlers = []; super.halt(); }
+  destroy() { this.ctx.athlete.sprite.setAlpha(1).setDepth(5).setScale(1).setFlipX(false); this.ctx.athlete.pose(0); super.destroy(); }
 }

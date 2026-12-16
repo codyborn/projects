@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Audio, cityLoop } from '../audio/synth';
 import type { CityAction, MinigameLaunch, MinigameResult, RunState } from '../core/types';
-import { PAL, txt, rect, type Label, drawFrame, fitLabel, labelHeight, labelWidth, measureText, tagRect, PAD, GAME_H } from '../ui/theme';
+import { PAL, txt, rect, type Label, drawFrame, fitLabel, labelHeight, labelWidth, measureText, wrapLines, tagRect, PAD, GAME_H } from '../ui/theme';
 import { px, P, R, rng, seedOf } from '../art/pixel';
 import { fitText } from '../art/font';
 import { glyphWord } from './TitleScene';
@@ -32,17 +32,19 @@ function buildStamp(scene: Phaser.Scene, key: string, name: string, day: number,
   const words = fitText(name.toUpperCase(), 'pix7').split(' '); const lines: string[] = []; let cur = '';
   for (const w of words) { const cand = cur ? cur + ' ' + w : w; if (cand.length <= 10 || !cur) cur = cand; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur);
   const dayS = `DAY ${day}`; const maxC = Math.max(...lines.map(l => l.length), dayS.length);
-  const W = maxC * 8 + 16, H = lines.length * 12 + 12 + 16; const r = rng(seedOf(name) + day);
+  const W = maxC * 8 + 20, ly = 7 + lines.length * 12, H = ly + 4 + 11 + 6;   /* 7 px of air inside the inner rule on every side */ const r = rng(seedOf(name) + day);
   return px(scene, key, W, H, ctx => {
     const ring = (x: number, y: number, w: number, h: number) => { R(ctx, x + 1, y, w - 2, 1, color); R(ctx, x + 1, y + h - 1, w - 2, 1, color); R(ctx, x, y + 1, 1, h - 2, color); R(ctx, x + w - 1, y + 1, 1, h - 2, color); };
     ring(0, 0, W, H); ring(2, 2, W - 4, H - 4);
-    lines.forEach((l, i) => glyphWord(ctx, l, Math.round((W - (l.length * 8 - 1)) / 2), 5 + i * 12, 1, () => color));
-    const ly = 5 + lines.length * 12; R(ctx, 6, ly + 1, W - 12, 1, color);
-    glyphWord(ctx, dayS, Math.round((W - (dayS.length * 8 - 1)) / 2), ly + 3, 1, () => color);
+    lines.forEach((l, i) => glyphWord(ctx, l, Math.round((W - (l.length * 8 - 1)) / 2), 7 + i * 12, 1, () => color));
+    R(ctx, 7, ly + 1, W - 14, 1, color);
+    glyphWord(ctx, dayS, Math.round((W - (dayS.length * 8 - 1)) / 2), ly + 4, 1, () => color);
     const img = ctx.getImageData(0, 0, W, H); for (let i = 0; i < W * H; i++) if (img.data[i * 4 + 3] && r.chance(0.12)) img.data[i * 4 + 3] = 0;   /* worn ink */
     ctx.putImageData(img, 0, 0);
   });
 }
+/** Travel log text box (inside the TRAVEL LOG panel): top, bottom and wrap width; the scroll thumb sits right of the text. */
+const LOG_Y = 276, LOG_B = 362, LOG_W = 308;
 const ACTIONS: { a: CityAction | 'map'; label: string; tip: string }[] = [
   { a: 'work', label: 'WORK WEEK', tip: 'a remote day' }, { a: 'explore', label: 'EXPLORE', tip: 'mood up, mild risk' },
   { a: 'train', label: 'WORK OUT', tip: 'stay fit' }, { a: 'cook', label: 'COOK', tip: 'local dish' },
@@ -67,7 +69,10 @@ export class CityScene extends Phaser.Scene {
     Audio.playLoop(cityLoop(city?.id, city?.region));
     this.hud = new Hud(this); this.hud.refresh(run);
     this.time.delayedCall(0, () => this.refreshButtons());
-    new Panel(this, 12, 244, 336, 124, { fill: PAL.night1, border: PAL.night3, title: 'TRAVEL LOG', titleColor: PAL.gray2 }).setDepth(5); this.logLbl = txt(this, 22, 276, '', 8, PAL.gray2, { wrap: 316 }).setDepth(6); this.refreshLog();
+    new Panel(this, 12, 244, 336, 124, { fill: PAL.night1, border: PAL.night3, title: 'TRAVEL LOG', titleColor: PAL.gray2 }).setDepth(5); this.logLbl = txt(this, 22, LOG_Y, '', 8, PAL.gray2).setDepth(6); this.logBar = undefined; this.refreshLog();
+    { const z = this.add.zone(180, (LOG_Y + LOG_B) / 2, 336, LOG_B - LOG_Y + 8).setInteractive().setDepth(6); let y0 = -1, o0 = 0;   /* drag the log a line at a time */
+      z.on('pointerdown', (p: Phaser.Input.Pointer) => { y0 = p.y; o0 = this.logOff; }); z.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown && y0 >= 0) this.scrollLog(o0 + (y0 - p.y) / 14); });
+      z.on('pointerup', () => { y0 = -1; }); z.on('pointerout', () => { y0 = -1; }); z.on('wheel', (_p: unknown, _dx: number, dy: number) => this.scrollLog(this.logOff + Math.sign(dy))); }
     /* slot 6 (where MAP lives) belongs to the evening's diversions: the drone and the handheld if they are packed, and the
        casino in the towns that have one. One gets the full slot with its label; two or three share it as icons. */
     const side: { a: CityAction; label: string; key: string; alt: string; scale?: number }[] = [];
@@ -108,10 +113,18 @@ export class CityScene extends Phaser.Scene {
     const g = this.add.graphics(); const rnd = new Phaser.Math.RandomDataGenerator([cityId]); g.fillStyle(PAL.night2, 1); let x = 0; while (x < 360) { const w = 14 + rnd.between(0, 30), h = climate === 'alpine' ? 40 + rnd.between(0, 80) : 20 + rnd.between(0, 60); if (climate === 'alpine') { g.fillTriangle(x, 236, x + w / 2, 236 - h, x + w, 236); } else g.fillRect(x, 236 - h, w, h); x += w + 2; }
     rect(this, 0, 232, 360, 6, PAL.earth0);
   }
-  /** The newest log lines that fit the panel, oldest first, each wrapped in full (no more cutting at 78 characters). */
-  private refreshLog() { const run = getRun(this); const maxH = 368 - 276 - 6; const out: string[] = []; let h = 0;
-    for (const l of run.log.slice(-6).reverse()) { const t = `d${l.day} ${l.text}`; const lh = measureText(t, 8, 316).h; if (h + lh > maxH) break; out.unshift(t); h += lh; }
-    this.logLbl.setText(out.join('\n')); }
+  /** The log as whole wrapped lines, oldest first; the panel shows a window of them that ends on the newest line and
+   *  scrolls a line at a time (drag or wheel), with a thumb when there is more. Long entries are never dropped. */
+  private logLines: string[] = []; private logOff = 0; private logN = 1; private logBar?: Phaser.GameObjects.Graphics;
+  private refreshLog() { const run = getRun(this); const maxH = LOG_B - LOG_Y;
+    this.logLines = run.log.slice(-10).flatMap(l => wrapLines(fitText(`d${l.day} ${l.text}`, 'pix7'), 8, LOG_W));
+    this.logN = 1; while (this.logN < this.logLines.length && measureText(this.logLines.slice(0, this.logN + 1).join('\n'), 8).h <= maxH) this.logN++;
+    this.scrollLog(this.logLines.length); }
+  private scrollLog(off: number) { const max = Math.max(0, this.logLines.length - this.logN); this.logOff = Phaser.Math.Clamp(Math.round(off), 0, max);
+    this.logLbl.setText(this.logLines.slice(this.logOff, this.logOff + this.logN).join('\n'));
+    const g = this.logBar ??= this.add.graphics().setDepth(6); g.clear(); if (!max) return;
+    const x = 22 + LOG_W + 3, H = LOG_B - LOG_Y, th = Math.max(8, Math.round(H * this.logN / this.logLines.length)), ty = LOG_Y + Math.round((H - th) * this.logOff / max);
+    g.fillStyle(PAL.ink, 1).fillRect(x, LOG_Y, 4, H); g.fillStyle(PAL.night2, 1).fillRect(x + 1, LOG_Y + 1, 2, H - 2); g.fillStyle(PAL.sun1, 1).fillRect(x + 1, ty + 1, 2, th - 2); }
   private nameLbl!: Label; private subLbl!: Label; private plateG!: Phaser.GameObjects.Graphics;
   private subText(run: RunState) { const city = Data.city(run.cityId); const st = Sim.settleLabel(run); return `${city?.country ?? ''} · day ${run.stayDays + 1} · ${st.word}${st.drop ? ` -${st.drop}%` : ''}${Sim.dullKnives(run) ? ' · dull knife' : ''}`; }
   /** The name plate: a dialog-box frame sized to the name and the (wrapped) status line, a gold tab on its left edge. */
@@ -125,7 +138,7 @@ export class CityScene extends Phaser.Scene {
   private arrivalCard() {
     const run = getRun(this); const city = Data.city(run.cityId); const PW = 312, IW = PW - 6 - 2 * (PAD + 6);
     const gold = run.stamps[run.cityId] === 'gold'; const sk = buildStamp(this, 'stamp_' + run.cityId + '_' + run.day, city?.name ?? run.cityId, run.day, gold ? PAL.sun2 : PAL.red);
-    const st = this.textures.get(sk).getSourceImage() as HTMLCanvasElement; const stampH = Math.ceil(st.height * 2 * 1.05 + st.width * 2 * 0.17);   /* rotated by 6 degrees */
+    const st = this.textures.get(sk).getSourceImage() as HTMLCanvasElement; const stampH = st.height * 2;   /* square pixels: shown at 2x, never rotated */
     const nameS = (city?.name ?? run.cityId).toUpperCase(); const nameH = measureText(nameS, 16, IW).h, ctyH = measureText(city?.country ?? '', 8, IW).h, blurbH = measureText(city?.blurb ?? '', 8, IW).h;
     const body = nameH + 4 + ctyH + 12 + blurbH + 12 + stampH + 12 + 46;
     const dim = dimmer(this, 0.6); const PH = Math.ceil(measureText('WELCOME TO', 8).h) + 6 + 5 + 8 + body + 10;   /* Panel's strip is its title's height + 6 */
@@ -134,8 +147,8 @@ export class CityScene extends Phaser.Scene {
     const name = txt(this, 180, y, nameS, 16, PAL.white, { align: 'center', wrap: IW }).setOrigin(0.5, 0); parts.push(name as any); y += Math.ceil(labelHeight(name)) + 4;
     const cty = txt(this, 180, y, city?.country ?? '', 8, PAL.gray2, { align: 'center', wrap: IW }).setOrigin(0.5, 0); parts.push(cty as any); y += Math.ceil(labelHeight(cty)) + 12;
     const blurb = txt(this, 180, y, city?.blurb ?? '', 8, PAL.sun3, { align: 'center', wrap: IW }).setOrigin(0.5, 0); parts.push(blurb as any); y += Math.ceil(labelHeight(blurb)) + 12;
-    // stamp animation: thumps down from 3x to 2x
-    const stamp = this.add.image(180, y + stampH / 2, sk).setScale(3).setAlpha(0).setAngle(-6); parts.push(stamp); y += stampH + 12;
+    // stamp animation: thumps down from 3x to 2x (upright: a rotated pixel texture breaks the grid)
+    const stamp = this.add.image(180, y + stampH / 2, sk).setScale(3).setAlpha(0); parts.push(stamp); y += stampH + 12;
     this.tweens.add({ targets: stamp, scaleX: 2, scaleY: 2, alpha: 1, duration: 260, ease: 'Quad.In', onComplete: () => { Audio.playSfx('stamp'); this.cameras.main.shake(60, 0.004) } });
     parts.push(new Button(this, 180, y + 22, 'SETTLE IN', () => parts.forEach(x => x.destroy()), { w: 200, fill: PAL.sea1 }));
     parts.forEach((x, i) => (x as any).setDepth?.(20 + i));   // above the skyline (depth 1) and the HUD (50 is fine to sit under)

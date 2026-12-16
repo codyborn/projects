@@ -6,14 +6,14 @@ import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { Hud } from '../ui/hud';
 import { toast } from '../ui/Toast';
-import { Sim, Data, getRun, putRun } from '../ui/simBridge';
+import { Sim, Data, getRun, putRun, packParts } from '../ui/simBridge';
 /** Route: pixel globe centered on the current city, cards for the available next legs. */
 export class RouteScene extends Phaser.Scene {
   static KEY = 'Route'; private pulse?: Phaser.GameObjects.Arc; private hud!: Hud;
   constructor() { super(RouteScene.KEY); }
   private preview = false;
   create(data: { preview?: boolean } = {}) {
-    this.preview = !!data.preview;
+    this.preview = !!data.preview; this.moreUp = this.moreDown = false; this.arrows = undefined;
     rect(this, 0, 0, 360, 640, PAL.night0); this.cameras.main.fadeIn(250);
     const run = getRun(this); if (!this.preview) { run.phase = 'route'; putRun(this, run); }
     this.hud = new Hud(this); this.hud.refresh(run);
@@ -47,11 +47,12 @@ export class RouteScene extends Phaser.Scene {
        so nothing is ever half under the heading or the button band (and Phaser 4 masks do not clip containers in WebGL). */
     const listC = this.add.container(0, 0); (listC as any).__scroll = true;
     const cards = legs.map(leg => { const c = this.card(leg, 12, 0); listC.add(c); return c; });
-    const fitFrom = (s: number) => { let y = LIST_Y + 2, n = 0; for (let i = s; i < cards.length && y + cards[i].h <= LIST_B; i++) { y += cards[i].h + 5; n++; } return n; };
+    const fitFrom = (s: number) => { let y = LIST_Y + 2, n = 0; for (let i = s; i < cards.length && y + cards[i].h <= LIST_B; i++) { y += cards[i].h + 4; n++; } return n; };
     let maxStart = 0; while (maxStart < cards.length && fitFrom(maxStart) < cards.length - maxStart) maxStart++;
     const g = this.add.graphics().setDepth(6); let start = 0;
-    const layout = (s0: number) => { start = Phaser.Math.Clamp(s0, 0, maxStart); let y = LIST_Y + 2; const n = fitFrom(start);
-      cards.forEach((c, i) => { const on = i >= start && i < start + n; c.setVisible(on); if (on) { c.y = y; y += c.h + 5; } });
+    const layout = (s0: number) => { start = Phaser.Math.Clamp(s0, 0, maxStart); this.moreUp = this.moreDown = false;   /* class fields: a short list must not inherit the last visit's arrows */
+      let y = LIST_Y + 2; const n = fitFrom(start);
+      cards.forEach((c, i) => { const on = i >= start && i < start + n; c.setVisible(on); if (on) { c.y = y; y += c.h + 4; } });
       g.clear(); if (!maxStart) return;
       // scrollbar (thumb = the window's share of the list) and a blinking "more" arrow at either end
       g.fillStyle(PAL.ink, 1).fillRect(351, LIST_Y, 5, LIST_H); g.fillStyle(PAL.night2, 1).fillRect(352, LIST_Y + 1, 3, LIST_H - 2);
@@ -97,14 +98,15 @@ export class RouteScene extends Phaser.Scene {
   /** One leg: [transport sprite + direction tag] [city name, wrapped detail line] [fare, LONG HAUL, GO]. The row grows to its text. */
   private card(leg: Leg, x: number, y: number) {
     const c = Data.city(leg.to); const fare = Sim.legCost(getRun(this), leg);
-    const TX = 68, TW = 176, RX = 250, RW = 78;   // text column and right column, in row coords
+    const TX = 68, TW = 176, RX = 250, RW = 78, SW = RX + RW - 58 - 6 - TX;   // text column, right column; the detail line runs to the GO plate
     const nameL = txt(this, TX, 7, `${c?.name ?? leg.to}${c?.hero ? ' ★' : ''}`, 12, PAL.white); fitLabel(nameL, TW, 20);
     const bits = [c?.country ?? '', `${leg.days}d`, `energy -${leg.energy}`];   /* ASCII minus: the font has no U+2212 and dropped the sign */
     if (leg.timezones) bits.push(`${Math.abs(leg.timezones)}h lag`);
     if (leg.months) bits.push('in season');
     const ny = 7 + Math.ceil(labelHeight(nameL)) + 3;
-    const sub = txt(this, TX, ny, bits.filter(Boolean).join(' · '), 8, PAL.gray2, { wrap: TW });
-    const h = Math.max(56, Math.ceil(ny + labelHeight(sub) + 7));
+    const sub = txt(this, TX, ny, packParts(bits.filter(Boolean), 8, SW), 8, PAL.gray2, { wrap: SW });   /* breaks between pairs, never inside "energy -38" */
+    const h = Math.max((leg as any).longHaul ? 62 : this.firstPick ? 56 : 48,   /* room for LONG HAUL above GO, or the EAST / WEST tag under the well */
+      Math.ceil(ny + labelHeight(sub) + 7));
     const p = new Panel(this, x, y, 336, h, { fill: PAL.night1, border: PAL.night3, rivets: false });
     // transport in a recessed well, the direction tag under it on the first pick
     const g = p.g; g.fillStyle(PAL.ink, 1).fillRect(7, 7, 56, 28); g.fillStyle(PAL.night0, 1).fillRect(8, 8, 54, 26); g.fillStyle(PAL.night2, 1).fillRect(8, 30, 54, 4); g.fillStyle(PAL.night3, 1).fillRect(8, 30, 54, 1);

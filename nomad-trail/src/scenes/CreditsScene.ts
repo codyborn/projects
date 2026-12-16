@@ -18,7 +18,7 @@ export class CreditsScene extends Phaser.Scene {
   init(d?: { next?: string; back?: string; onClose?: () => void }) { this.nextKey = d?.next ?? d?.back; this.onClose = d?.onClose; this.done = false; }
   create() {
     this.cameras.main.setBackgroundColor(PAL.night0); Audio.playLoop('credits');
-    { const g = this.add.graphics(); let r = 9; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 60; i++) { g.fillStyle(rnd() < 0.2 ? PAL.gray2 : PAL.night3, 1).fillRect(Math.floor(rnd() * 180) * 2, Math.floor(rnd() * 300) * 2, 2, 2); } }   /* a still starfield behind the roll */
+    { const g = this.add.graphics(); let r = 9; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 44; i++) { const c = rnd() < 0.2 ? PAL.gray2 : PAL.night3, side = rnd() < 0.5, x = side ? Math.floor(rnd() * 11) * 2 : 338 + Math.floor(rnd() * 11) * 2; g.fillStyle(c, 1).fillRect(x, Math.floor(rnd() * 300) * 2, 2, 2); } }   /* a still starfield in the side margins only: in the text column a star read as stray punctuation */
     const run = getRun(this);
     const fired = run?.eventsFired ?? [];
     /* fall back to the log titles for saves made before eventsFired existed */
@@ -52,7 +52,7 @@ export class CreditsScene extends Phaser.Scene {
     y += 26;
     this.endY = y;   /* scroll until the last line has passed the middle of the screen */
     { const g = this.add.graphics().setDepth(4); g.fillStyle(PAL.night0, 1).fillRect(0, H - 30, W, 30); g.fillStyle(PAL.night2, 1).fillRect(0, H - 30, W, 1); }   /* the band the hint sits on */
-    const hint = txt(this, W / 2, H - 14, 'tap to skip', 8, PAL.gray0).setOrigin(0.5).setDepth(5); this.tweens.add({ targets: hint, alpha: 0.3, yoyo: true, repeat: -1, duration: 800 });
+    const hint = txt(this, W / 2, H - 14, 'tap to skip', 8, PAL.gray2).setOrigin(0.5).setDepth(5); this.tweens.add({ targets: hint, alpha: 0.6, yoyo: true, repeat: -1, duration: 800 });
     this.input.once('pointerdown', () => this.finish());
     this.input.keyboard?.once('keydown-SPACE', () => this.finish()); this.input.keyboard?.once('keydown-ENTER', () => this.finish());
     this.cameras.main.fadeIn(250, 0, 0, 0);

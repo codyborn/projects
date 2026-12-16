@@ -25,7 +25,7 @@ const settle = async (max = 14) => { for (let i = 0; i < max; i++) { const st = 
   if (st === 'idle') return; await sleep(st === 'travel' ? 1200 : 700); } };
 await settle(); await sleep(500); await shot('08-city');
 // city arrival card and a few cities with long names
-for (const city of ['tokyo', 'highlands', 'innsbruck', 'capetown', 'riodejaneiro']) {
+for (const city of ['tokyo', 'highlands', 'innsbruck', 'buenosaires', 'casablanca']) {
   await ev(c => { const n = window.__nomad; const s = n.state(); if (!n.review.cities.find(x => x.id === c)) return; s.cityId = c; s.phase = 'city'; s.stayDays = 3; n.game.registry.set('run', s); n.goto('City', { arrived: true }); }, city);
   await sleep(900); await shot(`09-city-${city}`);
 }

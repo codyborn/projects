@@ -45,17 +45,18 @@ function box(ctx: Ctx, x: number, y: number, w: number, h: number, fill: number,
 }
 export async function renderShareCard(state: RunState, cities: City[], settings?: Settings): Promise<HTMLCanvasElement> {
   const W = 270, H = 480; // x4 = 1080x1920
-  const M = 18, COLS = Math.floor((W - 2 * M - 8) / 8), LH = 12;   // body text: 'pix7' 8px advance, 12px lines
+  const M = 18, COLS = Math.floor((W - 2 * M - 8) / 8), LH = 12, SLH = 15;   // body text: 'pix7' 8px advance, 12px lines; the stat rows get 3px more leading
   const win = state.ending?.kind === 'win';
   const cause = wrapLines(causeOf(state), COLS), ending = wrapLines(ENDING_TEXT[state.ending?.kind || 'quit'] || '', COLS);
   const statLines = [`DAY ${state.day} / 365`, `HEALTH ${Math.max(0, Math.round(state.health))}   MOOD ${Math.max(0, Math.round(state.mood))}`, typeof (state as any).money === 'number' ? `${state.visited.length} CITIES   $${Math.max(0, Math.round((state as any).money)).toLocaleString('en-US')} LEFT` : `${state.visited.length} CITIES   ${Object.values(state.stamps).filter(s => s === 'gold').length} GOLD STAMPS`, `${state.lostItems.length} ITEMS LOST   ${state.coffeeMornings} COFFEES`].flatMap(l => l.length <= COLS ? [l] : wrapLines(l, COLS));
   // measure the text block so the globe takes whatever height is left (the footer is pinned to the bottom)
-  const footTop = H - 84, textH = (statLines.length + ending.length + cause.length + 1) * LH + 30;
+  const footTop = H - 84, textH = statLines.length * SLH + (ending.length + cause.length + 1) * LH + 30;
   const stripH = 40, globeTop = 46, globeBot = footTop - 10 - textH - stripH - 18;
   const gr = Math.max(36, Math.min(74, Math.floor((globeBot - globeTop) / 2) - 3));
   const small = makeCanvas(W, H, ctx => {
     bands(ctx, 0, 0, W, H, [PAL.night0, PAL.night1, PAL.night1, PAL.night2, PAL.dusk0, PAL.dusk0, PAL.night1]);
-    const r = rng(state.seed || 1); for (let i = 0; i < 120; i++) { const x = r.int(0, W - 1), y = r.int(0, H - 1); P(ctx, x, y, r.chance(0.3) ? PAL.white : PAL.gray1); if (r.chance(0.08)) { P(ctx, x - 1, y, PAL.gray1); P(ctx, x + 1, y, PAL.gray1); P(ctx, x, y - 1, PAL.gray1); P(ctx, x, y + 1, PAL.gray1); } }
+    const r = rng(state.seed || 1); for (let i = 0; i < 120; i++) { const x = r.int(0, W - 1), y = r.int(0, H - 1); if ((y >= 8 && y <= 46) || y >= footTop - 6) continue;   /* no stars in the title / subtitle band or the footer text */
+      P(ctx, x, y, r.chance(0.3) ? PAL.white : PAL.gray1); if (r.chance(0.08)) { P(ctx, x - 1, y, PAL.gray1); P(ctx, x + 1, y, PAL.gray1); P(ctx, x, y - 1, PAL.gray1); P(ctx, x, y + 1, PAL.gray1); } }
     // outer frame
     const rim = win ? PAL.sun1 : PAL.dusk2;
     R(ctx, 0, 0, W, 3, PAL.ink); R(ctx, 0, H - 3, W, 3, PAL.ink); R(ctx, 0, 0, 3, H, PAL.ink); R(ctx, W - 3, 0, 3, H, PAL.ink);
@@ -76,7 +77,7 @@ export async function renderShareCard(state: RunState, cities: City[], settings?
     y += stripH + 10;
     // stats + verdict + cause + score, in one dialog box sized to its lines
     box(ctx, M - 4, y, W - 2 * M + 8, textH, PAL.night1, rim);
-    let ty = y + 8; statLines.forEach(l => { body(ctx, l, M + 4, ty, PAL.gray2); ty += LH; }); ty += 4;
+    let ty = y + 8; statLines.forEach(l => { body(ctx, l, M + 4, ty, PAL.gray2); ty += SLH; }); ty += 1;
     R(ctx, M + 2, ty - 3, W - 2 * M - 4, 1, PAL.night3);
     ending.forEach(l => { body(ctx, l, M + 4, ty, win ? PAL.sun2 : PAL.red); ty += LH; });
     cause.forEach(l => { body(ctx, l, M + 4, ty, PAL.white); ty += LH; }); ty += 4;

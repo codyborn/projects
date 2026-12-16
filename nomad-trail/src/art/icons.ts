@@ -30,23 +30,27 @@ function chip(scene: Phaser.Scene) {
 }
 
 export function buildIcons(scene: Phaser.Scene) {
-  // speaker: ink outline, lit cone, sound waves in sky blue
+  // speaker (12x9): ink-ringed box + cone lit top-left, two sound arcs (a chevron and a wide bow) in sky blue; off = gray cone, red X
   tex(scene, 'ico_sound_on', [
-    '...KK..S.',
-    '..KWK...S',
-    'KKWWK.S.S',
-    'KWWGK.S.S',
-    'KKGGK.S.S',
-    '..KGK...S',
-    '...KK..S.'], { K: PAL.ink, W: PAL.white, G: PAL.gray2, S: PAL.sky2 });
+    '....KK......',
+    '...KWK...S..',
+    'KKKWWK....S.',
+    'KWWWGK..S..S',
+    'KWWGGK...S.S',
+    'KGGGBK..S..S',
+    'KKKGBK....S.',
+    '...KBK...S..',
+    '....KK......'], { K: PAL.ink, W: PAL.white, G: PAL.gray2, B: PAL.gray1, S: PAL.sky2 });
   tex(scene, 'ico_sound_off', [
-    '...KK....',
-    '..KGK....',
-    'KKGGK.R.R',
-    'KGGBK..R.',
-    'KKBBK.R.R',
-    '..KBK....',
-    '...KK....'], { K: PAL.ink, G: PAL.gray2, B: PAL.gray1, R: PAL.red });
+    '....KK......',
+    '...KGK......',
+    'KKKGGK.R...R',
+    'KGGGBK..R.R.',
+    'KGGBBK...R..',
+    'KBBBBK..R.R.',
+    'KKKBBK.R...R',
+    '...KBK......',
+    '....KK......'], { K: PAL.ink, G: PAL.gray2, B: PAL.gray1, R: PAL.red });
   tex(scene, 'ico_drone', [
     'KKKKK..KKKKK..',
     'KWWGK..KWWGK..',

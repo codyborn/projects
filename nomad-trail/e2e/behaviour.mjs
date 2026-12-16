@@ -43,7 +43,10 @@ check('the craft does not loop back', after.xs.slice(-6).every(x => x > 380), af
 
 await page.evaluate(() => window.__nomad.minigame('Workout', { activity: 'bands', city: 'Lisbon', day: 3 })); await sleep(1200);
 const geom = await page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; });
-await page.touchscreen.tap(geom.x + (88 / 360) * geom.w, geom.y + (446 / 640) * geom.h); await sleep(800);
+/* the READY card is sized to its content, so find BACK by its label (fallback: the old fixed spot) */
+const bk = await page.evaluate(() => { const sc = window.__nomad.game.scene.getScene('Workout'); const walk = l => { for (const o of l) { if (o.visible !== false && typeof o.text === 'string' && o.text.trim() === 'BACK') return o; if (o.list) { const r = walk(o.list); if (r) return r; } } return null; };
+  const t = walk(sc.children.list); if (!t) return null; const b = t.getBounds(); return { x: b.centerX, y: b.centerY }; }) ?? { x: 88, y: 446 };
+await page.touchscreen.tap(geom.x + (bk.x / 360) * geom.w, geom.y + (bk.y / 640) * geom.h); await sleep(800);
 const backed = await page.evaluate(() => ({ scenes: window.__nomad.activeScenes(), last: window.__nomad.lastResult }));
 check('BACK cancels the workout', !backed.scenes.includes('Workout') && backed.last?.cancelled === true, JSON.stringify(backed.last));
 

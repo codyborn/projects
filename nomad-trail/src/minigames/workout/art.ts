@@ -65,6 +65,17 @@ export const ATH_POSES: string[][] = [
   ['....hhhh....', '...hHHhhh...', '...hoooOh...', '....eoeO....', '.....OO.....', '..LLsssSSS..', '.LLLsssSSSS.', 'oo.LssssS.OO', '...LssssS...', '...ppppPP...', '..ppp..PPP..', '.oo......OO.', 'oo........OO', 'ww........ww', 'kkK......kkK', '............'],
 ];
 
+/** Extra poses for the READY-card heroes only (the in-game Athlete keeps its four): side-on plank and push-up (head right),
+ *  a side-on running stride, a climber seen from behind, a dyno jump and a standing side stretch. Same map as ATH_MAP. */
+export const HERO_POSES: Record<string, string[]> = {
+  plank: ['................hhh...', '...............hHHhh..', '..ppPPPSsssssLLLhoooe.', 'kwppPPPSSsssssLLL.ooO.', 'k...............o.....', 'kk..............ooooo.'],
+  pushup: ['................hhh...', '...............hHHhh..', '..ppPPPSsssssLLLhoooe.', 'kwppPPPSSsssssLLL.ooO.', 'k...............oO....', 'k...............oO....', 'kk.............ooOO...'],
+  run: ['.....hhh....', '....hHHhh...', '....hooeo...', '....hoooO...', '.....oO.....', '...LLssS..o.', '..oLsssS.o..', '.o..sssSoo..', 'o...sssS....', '....ppPP....', '...ppp.PP...', '..pp....PP..', '..oo.....oO.', '.oo.......ow', '.w........kk', 'kk..........'],
+  climb: ['........OO..', '........oO..', '...hhhh.oO..', '..hHHhhhoO..', '..hhhhhhS...', '...hhhhSS...', '.LLLsssSS...', 'oLLsssssSS..', 'o..ssssSS...', '...ssssSS...', '...ppppPP...', '..ppp..PPP..', '..oo....PPo.', '..oO.....oO.', '..ww.....ww.', '.kkK....kkK.'],
+  dyno: ['.oo......OO.', '.oo......OO.', '..o.hhhh.O..', '..oohHHhhO..', '...LhoooOS..', '...LLeoeSS..', '....LoooSS..', '...LLsssSS..', '...LssssSS..', '...ppppPPP..', '..ppp..PPP..', '..oO....oO..', '..oo...oO...', '...ww..ww...', '..kkK.kkK...'],
+  stretch: ['.........oo.', '........ooO.', '....hhhhoO..', '...hHHhhO...', '...hoooOh...', '....eoeOS...', '....oooSS...', '..LLsssSS...', '.oLLsssS....', '.o.LssssS...', '...ppppPP...', '..ppp..PPP..', '.pp......PP.', '.oo.......oO', '.ww.......ww', 'kkK.......kkK'],
+};
+
 /* ---------------- static backdrops for the workout micro-games (one image at depth 1; the games draw on top) ---------------- */
 /** Hotel room: striped wallpaper, a dado rail over wainscot panels, a skirting board and a plank floor from `floorY`. */
 export function roomTex(scene: Phaser.Scene, floorY = 372) {
@@ -101,22 +112,29 @@ export function seaTex(scene: Phaser.Scene) {
     for (let y = 14; y < 320; y += 6) { R(ctx, 8, y, 2, 3, (y / 6) % 2 ? PAL.red : PAL.white); R(ctx, 170, y, 2, 3, (y / 6) % 2 ? PAL.white : PAL.red); }   // lane ropes
   }, 2);
 }
-/** Ferrata rock: a 32 x 32 tile (scaled 2x) of fractured limestone for a scrolling tileSprite. */
+/** Ferrata rock: a 64 x 64 tile (scaled 2x) of fractured mountain limestone for a scrolling tileSprite: slanted lit facets over
+ *  shadowed recesses, wavy bedding seams, branching cracks with a lit lip, and specks of lichen. Every mark wraps, so it tiles. */
 export function rockTex(scene: Phaser.Scene) {
-  return canvasTex(scene, 'wo_rock2', 48, 48, ctx => {
-    R(ctx, 0, 0, 48, 48, PAL.night2); const r = rng(3);
-    /* courses of limestone slabs with a lit top-left edge and a shaded bottom-right edge; the joints wrap so the tile repeats */
-    for (let y = 0, row = 0; y < 48; y += 12, row++) for (let x = -(row * 13) % 48, k = 0; x < 48; k++) { const w = 14 + r.int(0, 10);
-      for (const ox of [0, 48, -48]) { const X = x + ox; R(ctx, X + 1, y + 1, w - 1, 11, PAL.gray0); R(ctx, X + 1, y + 1, w - 1, 1, PAL.gray1); R(ctx, X + 1, y + 1, 1, 11, PAL.gray1); R(ctx, X + 1, y + 11, w - 1, 1, PAL.night3); R(ctx, X + w - 1, y + 2, 1, 10, PAL.night3); if (k % 2) checker(ctx, X + 3, y + 4, w - 6, 5, PAL.night3, row & 1); }
-      x += w; }
+  const S = 64;
+  return canvasTex(scene, 'wo_rock4', S, S, ctx => {
+    const T = (x: number, y: number, w: number, h: number, c: number) => { for (const ox of [0, S, -S]) for (const oy of [0, S, -S]) R(ctx, x + ox, y + oy, w, h, c); };
+    R(ctx, 0, 0, S, S, PAL.gray0); const r = rng(7);
+    for (let k = 0; k < 6; k++) { const x = r.int(0, S - 1), y = r.int(0, S - 1), w = r.int(12, 22), h = r.int(5, 10);                 // facets: lit planes stepping down to the right (dithered body), a dark lip under each
+      for (let j = 0; j < h; j++) { const ww = Math.max(1, w - j); if (!j) T(x, y, ww, 1, PAL.gray1); else for (let i = (j + x) & 1; i < ww; i += 2) T(x + j + i, y + j, 1, 1, PAL.gray1); }
+      T(x + h, y + h, w, 1, PAL.night3); }
+    for (const y0 of [14, 44]) for (let x = 0; x < S; x++) { const y = y0 + Math.round(Math.sin((x / S) * Math.PI * 2 + y0) * 2); T(x, y, 1, 1, PAL.night3); if (x % 3) T(x, y - 1, 1, 1, PAL.gray1); }   // bedding seams
+    for (let k = 0; k < 3; k++) { let x = r.int(0, S - 1), y = r.int(0, S - 1); const n = r.int(12, 24);                                // cracks: a random walk downward with a lit lip
+      for (let i = 0; i < n; i++) { T(x, y, 1, 1, PAL.night2); T(x - 1, y, 1, 1, PAL.gray1); y++; x += r.int(-1, 1); } }
+    for (let k = 0; k < 8; k++) { const x = r.int(0, S - 2), y = r.int(0, S - 1); T(x, y, 2, 1, k % 3 ? PAL.grass0 : PAL.earth1); }       // lichen
   }, 2);
 }
 /* ---------------- READY-card hero vignettes: a 48 x 36 scene with the athlete in the game's pose, shown at 4x ---------------- */
 type Scenery = 'room' | 'gym' | 'river' | 'sea' | 'trail' | 'street' | 'snow' | 'rock' | 'yard' | 'yoga';
-const HERO: Record<string, [Scenery, number]> = {
-  pushup: ['room', 2], plank: ['room', 3], curls: ['room', 0], burpee: ['room', 1], squat: ['room', 1], sprint: ['room', 3], stretch: ['room', 3],
-  boulderbeta: ['gym', 2], dyno: ['gym', 2], riverstones: ['river', 3], swimbreath: ['sea', 2], balance: ['yoga', 0], pose: ['yoga', 3],
-  cityrun: ['street', 3], runner: ['trail', 3], woodchop: ['yard', 2], slalom: ['snow', 1], pinnacle: ['rock', 0], ferrata: ['rock', 2],
+/** id -> [scenery, pose]: a number is one of the in-game ATH_POSES, a string a HERO_POSES entry, 'swim' the top-down swimmer. */
+const HERO: Record<string, [Scenery, number | string]> = {
+  pushup: ['room', 'pushup'], plank: ['room', 'plank'], curls: ['room', 0], burpee: ['room', 1], squat: ['room', 1], sprint: ['room', 'run'], stretch: ['room', 'stretch'],
+  boulderbeta: ['gym', 'climb'], dyno: ['gym', 'dyno'], riverstones: ['river', 'run'], swimbreath: ['sea', 'swim'], balance: ['yoga', 0], pose: ['yoga', 3],
+  cityrun: ['street', 'run'], runner: ['trail', 'run'], woodchop: ['yard', 2], slalom: ['snow', 1], pinnacle: ['rock', 0], ferrata: ['rock', 'climb'],
 };
 function scenery(ctx: CanvasRenderingContext2D, k: Scenery) {
   const r = rng(k.length * 31);
@@ -139,20 +157,30 @@ function scenery(ctx: CanvasRenderingContext2D, k: Scenery) {
       R(ctx, 0, 24, 48, 12, PAL.gray0); for (let x = 2; x < 48; x += 6) R(ctx, x, 30, 4, 2, PAL.white); R(ctx, 0, 24, 48, 1, PAL.gray1); break;
     case 'snow': sky([PAL.sky1, PAL.sky2, PAL.sky3]); for (let x = 0; x < 48; x++) { const h = 6 + Math.round((1 - Math.abs(x - 24) / 24) * 12); R(ctx, x, 22 - h, 1, h, PAL.gray2); P(ctx, x, 22 - h, PAL.white); }
       R(ctx, 0, 22, 48, 14, PAL.white); checker(ctx, 0, 30, 48, 6, PAL.sky3, 0); for (const x of [6, 40]) { R(ctx, x, 18, 1, 12, PAL.ink); R(ctx, x - 2, 18, 3, 3, x < 20 ? PAL.red : PAL.sky0); } break;
-    case 'rock': sky([PAL.sky0, PAL.sky1]); R(ctx, 0, 0, 16, 36, PAL.gray0); checker(ctx, 0, 0, 16, 36, PAL.night3, 0); R(ctx, 16, 0, 1, 36, PAL.gray1);
-      for (let x = 32; x < 48; x++) { const h = 20 + Math.round(Math.sin(x) * 2); R(ctx, x, 36 - h, 1, h, PAL.gray0); } R(ctx, 0, 30, 48, 6, PAL.gray1); R(ctx, 0, 30, 48, 1, PAL.gray2);
-      for (let k2 = 0; k2 < 6; k2++) P(ctx, 18 + k2 * 2, 10 + k2, PAL.gray2); break;
+    case 'rock': sky([PAL.sky0, PAL.sky1, PAL.sky2]);                                                              // a via ferrata: far snowy peaks, a pine valley, and a limestone face with a steel cable and rungs
+      for (let x = 0; x < 48; x++) { const h = 10 + Math.round(Math.abs(((x + 6) % 24) - 12) * 0.9); R(ctx, x, 24 - h, 1, h, PAL.gray1); if (h > 17) R(ctx, x, 24 - h, 1, 3, PAL.white); else P(ctx, x, 24 - h, PAL.gray2); }
+      R(ctx, 0, 24, 48, 12, PAL.grass0); for (let x = 1; x < 48; x += 4) { R(ctx, x + 1, 21, 1, 3, PAL.grass0); R(ctx, x, 23, 3, 2, PAL.grass0); P(ctx, x + 1, 21, PAL.grass1); }
+      for (let y = 0; y < 36; y++) { const e = 30 + Math.round(Math.sin(y * 0.4) * 2) - Math.floor(y / 9); R(ctx, 0, y, e, 1, PAL.gray0); R(ctx, e, y, 1, 1, PAL.ink); R(ctx, e - 2, y, 2, 1, PAL.night3); }
+      for (let k2 = 0; k2 < 7; k2++) { const x = 2 + r.int(0, 20), y = 2 + k2 * 5; R(ctx, x, y, 6, 1, PAL.gray2); R(ctx, x + 1, y + 1, 5, 1, PAL.gray1); R(ctx, x + 2, y + 2, 4, 1, PAL.night3); }   // lit ledges
+      for (let k2 = 0; k2 < 3; k2++) { let x = 6 + k2 * 8; for (let y = 0; y < 36; y += 2) { P(ctx, x, y, PAL.night2); x += r.int(-1, 1); } }
+      for (let x = 0; x < 30; x++) P(ctx, x, 30 - Math.round(x * 0.7), PAL.gray2);                                     // the cable, rising to the right
+      for (const [x, y] of [[4, 24], [12, 18], [20, 13]] as const) { R(ctx, x, y, 4, 1, PAL.ink); R(ctx, x, y - 1, 4, 1, PAL.gray2); P(ctx, x, y + 1, PAL.ink); P(ctx, x + 3, y + 1, PAL.ink); }   // iron rungs
+      break;
     case 'yard': sky([PAL.sky1, PAL.sky2]); for (let x = 0; x < 48; x += 8) { R(ctx, x + 2, 8, 4, 18, PAL.grass0); R(ctx, x, 6, 8, 8, PAL.grass1); R(ctx, x + 1, 6, 3, 2, PAL.grass2); }
       R(ctx, 0, 26, 48, 10, PAL.grass1); R(ctx, 0, 26, 48, 1, PAL.grass2); R(ctx, 32, 24, 10, 7, PAL.ink); R(ctx, 33, 24, 8, 5, PAL.earth2); R(ctx, 33, 24, 8, 1, PAL.earth3); break;
   }
 }
-/** Hero vignette texture for a micro-game id (or 'ferrata'): 50 x 38 with its ink frame, for frame.intro's hero slot at scale 4. */
+/** Hero vignette texture for a micro-game id (or 'ferrata'): 50 x 38 with its ink frame, for frame.intro's hero slot at scale 3. */
 export function heroTex(scene: Phaser.Scene, id: string) {
   const [k, pose] = HERO[id] ?? HERO.curls; const key = `wo_hero_${id}`;
   return canvasTex(scene, key, 50, 38, ctx => {
     R(ctx, 0, 0, 50, 38, PAL.ink); ctx.save(); ctx.translate(1, 1); ctx.beginPath(); ctx.rect(0, 0, 48, 36); ctx.clip(); scenery(ctx, k);
-    const fig = sprCanvas(ATH_POSES[pose], ATH_MAP, 1); const fy = k === 'sea' ? 14 : 36 - fig.height - (k === 'room' || k === 'yoga' ? 2 : 3);
-    ctx.drawImage(fig, 24 - Math.floor(fig.width / 2), fy); if (k === 'sea') { bands(ctx, 0, 26, 48, 10, [PAL.sea1, PAL.sea0]); R(ctx, 14, 26, 20, 1, PAL.sea3); }
+    if (pose === 'swim') { const sw = sprCanvas(SWIM_A, SWIM_MAP, 1, { shade: true }); ctx.drawImage(sw, 24 - Math.floor(sw.width / 2), 9); for (let k2 = 0; k2 < 5; k2++) R(ctx, 13 + k2 * 5, 31 + (k2 % 2), 3, 1, PAL.sea3); }   // freestyle from above
+    else {
+      const fig = sprCanvas(typeof pose === 'number' ? ATH_POSES[pose] : HERO_POSES[pose], ATH_MAP, 1, { shade: typeof pose === 'string' });
+      const fy = pose === 'climb' ? (k === 'rock' ? 8 : 6) : 36 - fig.height - (k === 'room' || k === 'yoga' ? 2 : 3), fx = pose === 'climb' && k === 'rock' ? 4 : 24 - Math.floor(fig.width / 2);
+      ctx.drawImage(fig, fx, fy); if (k === 'sea') { bands(ctx, 0, 26, 48, 10, [PAL.sea1, PAL.sea0]); R(ctx, 14, 26, 20, 1, PAL.sea3); }
+    }
     ctx.restore(); R(ctx, 1, 1, 48, 1, PAL.gray1); R(ctx, 1, 1, 1, 36, PAL.gray1);   /* a lit inner edge, like the card frame */
   });
 }
@@ -180,7 +208,7 @@ export function kitchenTex(scene: Phaser.Scene) {
 /** Give a label a dialog plate behind it that follows setText / setPosition (the plate is a Graphics one depth below, tagged for the audit). */
 export function plate<T extends Phaser.GameObjects.GameObject>(scene: Phaser.Scene, t: T, fill: number = PAL.night1, padX = 8, padY = 5): T {
   const l = t as any, g = scene.add.graphics().setDepth((l.depth ?? 0) - 0.1);
-  const redraw = () => { g.clear(); g.setPosition(l.x, l.y).setAlpha(l.alpha).setVisible(l.visible); if (!String(l.text ?? '').trim()) { (g as any).__rect = undefined; return; } const b = l.getBounds(), rx = Math.floor(b.x - l.x) - padX, ry = Math.floor(b.y - l.y) - padY, rw = Math.ceil(b.width) + 2 * padX, rh = Math.ceil(b.height) + 2 * padY;
+  const redraw = () => { g.clear(); g.setPosition(l.x, l.y).setAlpha(l.alpha).setVisible(l.visible).setScrollFactor(l.scrollFactorX ?? 1, l.scrollFactorY ?? 1); if (!String(l.text ?? '').trim()) { (g as any).__rect = undefined; return; } const b = l.getBounds(), rx = Math.floor(b.x - l.x) - padX, ry = Math.floor(b.y - l.y) - padY, rw = Math.ceil(b.width) + 2 * padX, rh = Math.ceil(b.height) + 2 * padY;
     g.fillStyle(PAL.ink, 0.9).fillRect(rx + 2, ry + 2, rw, rh); g.fillStyle(PAL.ink).fillRect(rx, ry, rw, rh); g.fillStyle(fill).fillRect(rx + 1, ry + 1, rw - 2, rh - 2); g.fillStyle(PAL.night3).fillRect(rx + 2, ry + 1, rw - 4, 1); (g as any).__rect = { x: rx, y: ry, w: rw, h: rh }; };
   for (const k of ['setText', 'setPosition', 'setAlpha', 'setVisible']) { const f = l[k].bind(l); l[k] = (...a: any[]) => { f(...a); redraw(); return l; }; }
   scene.events.on('prerender', redraw); l.once('destroy', () => { scene.events.off('prerender', redraw); g.destroy(); }); redraw(); l.__plate = g; return t;

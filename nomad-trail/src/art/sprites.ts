@@ -2,13 +2,21 @@
 import Phaser from 'phaser';
 import { PAL } from '../core/palette';
 import type { Item, City, ItemTag } from '../core/types';
-import { px, pxSheet, P, R, circle, line, glyph, rng, seedOf, outline, shadeRect, lighter, darker, Ctx } from './pixel';
+import { px, makeCanvas, P, R, circle, line, glyph, rng, seedOf, outline, shadeRect, lighter, darker, Ctx } from './pixel';
 
 export const NOMAD_W = 24, NOMAD_H = 32;
 export type NomadVariant = 'base' | 'suitcase' | 'brokenwheel' | 'limp' | 'shell' | 'shell_suitcase';
 /** Frame layout per nomad sheet: 0-1 idle, 2-5 walk. */
 export const NOMAD_FRAMES = { idle: [0, 1], walk: [2, 3, 4, 5] };
 
+/** A spritesheet whose frames are each drawn on their own canvas, then laid side by side. pixel.ts pxSheet() draws through
+ *  ctx.translate(), which getImageData()/putImageData() ignore, so outline()/autoShade() there only ever touched frame 0. */
+export function pxFrames(scene: Phaser.Scene, key: string, fw: number, fh: number, frames: number, draw: (ctx: Ctx, frame: number) => void): string {
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const c = makeCanvas(fw * frames, fh, ctx => { for (let f = 0; f < frames; f++) ctx.drawImage(makeCanvas(fw, fh, fc => draw(fc, f)), f * fw, 0); });
+  scene.textures.addSpriteSheet(key, c as any, { frameWidth: fw, frameHeight: fh });
+  return key;
+}
 /** 3-tone auto shading for flat pixel fills: pixels with an empty neighbour up/left get the lighter ramp step, down/right
  *  the darker one (light from the top-left). Palette colors only; run before outline(). */
 export function autoShade(ctx: Ctx, w: number, h: number) {
@@ -67,7 +75,7 @@ function drawNomad(ctx: Ctx, f: number, v: NomadVariant) {
 export function buildNomadSheets(scene: Phaser.Scene) {
   const vs: NomadVariant[] = ['base', 'suitcase', 'brokenwheel', 'limp', 'shell', 'shell_suitcase'];
   for (const v of vs) {
-    pxSheet(scene, 'nomad_' + v, NOMAD_W, NOMAD_H, 6, (ctx, f) => { drawNomad(ctx, f, v); outline(ctx, NOMAD_W, NOMAD_H, PAL.ink); });
+    pxFrames(scene, 'nomad_' + v, NOMAD_W, NOMAD_H, 6, (ctx, f) => { drawNomad(ctx, f, v); outline(ctx, NOMAD_W, NOMAD_H, PAL.ink); });
     if (!scene.anims.exists('nomad_' + v + '_idle')) {
       scene.anims.create({ key: 'nomad_' + v + '_idle', frames: scene.anims.generateFrameNumbers('nomad_' + v, { frames: NOMAD_FRAMES.idle }), frameRate: 2, repeat: -1 });
       scene.anims.create({ key: 'nomad_' + v + '_walk', frames: scene.anims.generateFrameNumbers('nomad_' + v, { frames: NOMAD_FRAMES.walk }), frameRate: v === 'limp' ? 4 : 8, repeat: -1 });
@@ -296,26 +304,28 @@ export function drawStampGlyph(ctx: Ctx, icon: string, cx: number, cy: number, c
 }
 /** Coffee kit sprites: 'cf_grinder' (2-frame sheet), 'cf_kettle', 'cf_dripper', 'cf_cup' (5 fill frames), 'cf_steam'. */
 export function buildCoffeeKit(scene: Phaser.Scene) {
-  pxSheet(scene, 'cf_grinder', 20, 40, 2, (ctx, f) => {   // hand grinder: crank turns between frames
+  pxFrames(scene, 'cf_grinder', 20, 40, 2, (ctx, f) => {   // hand grinder: crank turns between frames
     R(ctx, 9, 3, 2, 6, PAL.gray1); if (f) { R(ctx, 10, 2, 8, 2, PAL.gray2); R(ctx, 16, 0, 3, 3, PAL.earth1); } else { R(ctx, 2, 2, 8, 2, PAL.gray2); R(ctx, 1, 0, 3, 3, PAL.earth1); }
     R(ctx, 5, 7, 10, 3, PAL.gray2); R(ctx, 5, 7, 10, 1, PAL.white);                                         // lid
     R(ctx, 4, 10, 12, 27, PAL.gray1); R(ctx, 5, 10, 2, 27, PAL.gray2); P(ctx, 5, 11, PAL.white); R(ctx, 13, 10, 3, 27, PAL.gray0);   // steel body
     R(ctx, 4, 16, 12, 2, PAL.earth1); R(ctx, 4, 16, 12, 1, PAL.earth2); R(ctx, 4, 29, 12, 2, PAL.earth1); R(ctx, 4, 29, 12, 1, PAL.earth2);   // wooden bands
     R(ctx, 3, 37, 14, 2, PAL.gray0); R(ctx, 3, 37, 14, 1, PAL.gray1);
     outline(ctx, 20, 40, PAL.ink); });
-  px(scene, 'cf_kettle', 36, 30, ctx => {   // gooseneck pour-over kettle
+  px(scene, 'cf_kettle', 38, 31, ctx => {   // gooseneck pour-over kettle (drawn 1px in so the spout tip gets its outline too)
+    ctx.translate(1, 1);
     R(ctx, 16, 2, 4, 2, PAL.ink); R(ctx, 12, 4, 12, 3, PAL.gray1); R(ctx, 12, 4, 12, 1, PAL.gray2);
     R(ctx, 9, 7, 18, 19, PAL.gray1); R(ctx, 10, 7, 4, 19, PAL.gray2); R(ctx, 11, 8, 1, 14, PAL.white); R(ctx, 23, 8, 4, 18, PAL.gray0);   // body, lit left, dark right
     R(ctx, 8, 26, 20, 2, PAL.night2); line(ctx, 9, 22, 4, 16, PAL.gray1); line(ctx, 8, 22, 3, 16, PAL.gray1); line(ctx, 4, 16, 1, 8, PAL.gray1); line(ctx, 3, 16, 0, 9, PAL.gray2); P(ctx, 1, 7, PAL.gray2);   // gooseneck
     R(ctx, 27, 9, 2, 2, PAL.ink); R(ctx, 29, 9, 3, 14, PAL.earth0); R(ctx, 29, 9, 1, 14, PAL.earth1); R(ctx, 27, 21, 2, 2, PAL.ink);      // handle
     R(ctx, 13, 14, 6, 4, PAL.night3); R(ctx, 14, 15, 2, 1, PAL.neon);                                                                   // thermometer dial
-    outline(ctx, 36, 30, PAL.ink); });
-  px(scene, 'cf_dripper', 24, 20, ctx => {   // ceramic cone on a stand
+    ctx.setTransform(1, 0, 0, 1, 0, 0); outline(ctx, 38, 31, PAL.ink); });
+  px(scene, 'cf_dripper', 24, 21, ctx => {   // ceramic cone on a stand (1px headroom for the rim's outline)
+    ctx.translate(0, 1);
     for (let y = 0; y < 12; y++) { const w = 20 - Math.round(y * 1.1), x = 12 - w / 2; R(ctx, x, y, w, 1, PAL.white); P(ctx, x, y, PAL.white); R(ctx, x + w - 3, y, 3, 1, PAL.gray2); }
     R(ctx, 2, 0, 20, 1, PAL.gray2); for (const x of [7, 11, 15]) for (let y = 2; y < 10; y += 2) P(ctx, x + (y > 5 ? (x < 12 ? 1 : x > 12 ? -1 : 0) : 0), y, PAL.gray2);   // ribs
     R(ctx, 3, 12, 18, 2, PAL.gray1); R(ctx, 3, 12, 18, 1, PAL.gray2); R(ctx, 9, 14, 6, 4, PAL.earth1); R(ctx, 9, 14, 2, 4, PAL.earth2); R(ctx, 5, 18, 14, 2, PAL.earth0);
-    outline(ctx, 24, 20, PAL.ink); });
-  pxSheet(scene, 'cf_cup', 24, 20, 5, (ctx, f) => {   // glass mug on a saucer, filling up frame by frame
+    ctx.setTransform(1, 0, 0, 1, 0, 0); outline(ctx, 24, 21, PAL.ink); });
+  pxFrames(scene, 'cf_cup', 24, 20, 5, (ctx, f) => {   // glass mug on a saucer, filling up frame by frame
     R(ctx, 4, 5, 14, 13, PAL.sky3); R(ctx, 5, 6, 12, 11, PAL.sea3); R(ctx, 18, 8, 3, 7, PAL.sky3); R(ctx, 19, 9, 1, 5, PAL.night0);
     const fill = Math.round((f / 4) * 9); if (fill) { R(ctx, 5, 17 - fill, 12, fill, PAL.earth0); R(ctx, 5, 17 - fill, 12, 1, PAL.earth2); if (fill > 2) R(ctx, 14, 18 - fill, 2, fill - 2, PAL.earth1); }
     R(ctx, 5, 6, 1, 10, PAL.white); P(ctx, 7, 6, PAL.white);                                                       // glass glint

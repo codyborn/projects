@@ -16,6 +16,7 @@ import { Micro } from './micro';
 import { META } from './pools';
 import { TiltReader } from '../motion';
 import { makeCanvas, ditherGradient, R, speckle, rng as pxRng } from '../../art/pixel';
+import { labelHeight, type Label } from '../../ui/theme';
 
 const TELEGRAPH = 0.7, FALL_HOLD = 0.6, EDGE = 100, RED = 68, WALK_SEC = 14, TAP_MS = 180;
 const VX = W / 2, VY = 214, ATH_Y = 486, LANE_NEAR_Y = H;
@@ -101,13 +102,15 @@ export class Pinnacle extends Micro {
   private showCard() {
     if (this.phase !== 'intro') return; this.phase = 'card'; this.introObjs.forEach(o => o.destroy()); this.introObjs = [];
     const extra = (s: Phaser.Scene, add: (o: Phaser.GameObjects.GameObject) => void) => {
-      const top = H / 2 - 210; const ic = s.add.graphics(); add(ic);
-      const row = (y: number, color: number, draw: () => void, label: string) => { ic.fillStyle(PAL.night3).fillRect(34, y - 16, 36, 32); draw(); add(txt(s, 80, y, label, 9, color, 'left')); };
-      row(top + 86, PAL.neon, () => { ic.fillStyle(PAL.neon).fillCircle(52, top + 86, 8); ic.fillStyle(PAL.night3).fillCircle(52, top + 86, 4); }, 'HOLD anywhere to walk');
-      row(top + 126, PAL.sky3, () => { ic.lineStyle(3, PAL.sky3).lineBetween(40, top + 132, 64, top + 120); ic.fillStyle(PAL.sky3).fillRect(50, top + 118, 4, 4); }, 'TILT the phone left / right to balance\n(desktop: LEFT / RIGHT keys or tap the halves)');
-      row(top + 166, PAL.red, () => { ic.fillStyle(PAL.white).fillTriangle(62, top + 166, 44, top + 156, 44, top + 176); ic.fillStyle(PAL.red).fillRect(40, top + 180, 26, 3); }, 'When the fog streaks and arrow appear: STOP');
-      row(top + 206, PAL.sun2, () => { ic.lineStyle(1, PAL.white); for (let k = 0; k < 4; k++) ic.lineBetween(38, top + 198 + k * 5, 66, top + 200 + k * 5); }, 'Wind while walking = almost\nimpossible to balance');
-      row(top + 246, PAL.gray2, () => { ic.fillStyle(PAL.gray0).fillRect(50, top + 234, 2, 22); ic.fillStyle(PAL.red).fillTriangle(52, top + 234, 66, top + 239, 52, top + 244); }, 'Reach the end of the ridge. Or fall.');
+      /* rows laid out from the MEASURED text height (the TILT line wraps to several lines), each label centred on its icon box */
+      const top = H / 2 - 210; const ic = s.add.graphics(); add(ic); let y = top + 70;
+      const row = (color: number, draw: (c: number) => void, label: string) => { const t = txt(s, 80, 0, label, 9, color, 'left'); (t as any).setWordWrapWidth(244);
+        const h = Math.max(32, Math.ceil(labelHeight(t as unknown as Label))), c = Math.round(y + h / 2); t.setY(c); ic.fillStyle(PAL.ink).fillRect(33, c - 17, 38, 34); ic.fillStyle(PAL.night3).fillRect(34, c - 16, 36, 32); ic.fillStyle(PAL.night1).fillRect(34, c + 14, 36, 2); draw(c); add(t); y += h + 10; };
+      row(PAL.neon, c => { ic.fillStyle(PAL.ink).fillCircle(52, c, 9); ic.fillStyle(PAL.neon).fillCircle(52, c, 8); ic.fillStyle(PAL.night3).fillCircle(52, c, 4); }, 'HOLD anywhere to walk');
+      row(PAL.sky3, c => { ic.lineStyle(3, PAL.sky3).lineBetween(40, c + 6, 64, c - 6); ic.fillStyle(PAL.sky3).fillRect(50, c - 8, 4, 4); }, 'TILT the phone left / right to balance\n(desktop: LEFT / RIGHT keys or tap the halves)');
+      row(PAL.red, c => { ic.fillStyle(PAL.white).fillTriangle(62, c - 2, 44, c - 12, 44, c + 8); ic.fillStyle(PAL.red).fillRect(40, c + 10, 26, 3); }, 'When the fog streaks and arrow appear: STOP');
+      row(PAL.sun2, c => { ic.lineStyle(1, PAL.white); for (let k = 0; k < 4; k++) ic.lineBetween(38, c - 8 + k * 5, 66, c - 6 + k * 5); }, 'Wind while walking = almost\nimpossible to balance');
+      row(PAL.gray2, c => { ic.fillStyle(PAL.gray0).fillRect(50, c - 11, 2, 22); ic.fillStyle(PAL.red).fillTriangle(52, c - 11, 66, c - 6, 52, c - 1); }, 'Reach the end of the ridge. Or fall.');
     };
     this.ctx.frame.card('', () => this.startClimb(), { height: 420, title: 'The In Pinn', extra });
   }
