@@ -2,9 +2,7 @@
 """App icons for The Nomad Trail, drawn as Game Boy era pixel art on a 64x64 grid (palette colors only, no
 anti-aliasing) and nearest-upscaled to every size the PWA/iOS needs.
 
-Key art: the nomad (black swept-up hair, maroon neck gaiter, headphones round the neck, olive top, big pack and
-rolled mat) standing on top of a shaded pixel globe with real continent outlines (Africa/Europe face) and dithered
-sand deserts, one dashed elliptical orbit (the travel trail) round the globe with a small jet riding its front
+Key art: a shaded pixel globe with real continent outlines (Africa/Europe face) and dithered sand deserts, one dashed elliptical orbit (the travel trail) round the globe with a small jet riding its front
 arc, all against a banded twilight sky with a sunset halo behind the planet.
 
 Writes (all full-bleed, opaque):
@@ -114,60 +112,6 @@ def desert(lat, lon):
 
 
 # ---------------------------------------------------------------- sprites
-NOMAD = [  # 20 x 25, facing the viewer: black hair swept up and back with a side part (no hat), short faded
-    # sides, dark brows, slight closed-mouth smile, maroon neck gaiter, black headphones round the neck, olive
-    # long-sleeve top with pack straps. Drawn over PACK (big trekking pack + rolled mat behind him).
-    '....kkkk............',
-    '...krrmmkkkk........',
-    '...krmmrrmmmkkk.....',
-    '...kmmmmmrHmmmmkk...',
-    '....khmmmmmmrkhk....',
-    '....kfhhhhssssfk....',
-    '....kfssssssssfk....',
-    '....ksbbbssbbbsk....',
-    '...kSssssssssssSk...',
-    '...kSssessssessSk...',
-    '....kssessssessk....',
-    '....kssswsswsssk....',
-    '....kSssswwsssSk....',
-    '.....kSssssssSk.....',
-    '....ppkgGggGkpp.....',
-    '..kpqppggggggpqppk..',
-    '..kpppQGGGGGGQpppk..',
-    '..kOppooooooooppOk..',
-    '..kOtloooooooootOk..',
-    '..kstooooooooootsk..',
-    '..ksOOOOOOOOOOOOsk..',
-    '....kdddddddddDk....',
-    '....kddDk..kddDk....',
-    '...kBBBBk..kBBBBk...',
-    '...kkkkkk..kkkkkk...',
-]
-PACK = [  # 20 wide, drawn first at the same origin (rows counted from the top of NOMAD)
-    *([''] * 8),
-    '.kkk................',
-    'kyYyk...............',
-    'kyYyk...............',
-    'kyYyk...............',
-    'kyYykkkkkkkkkkkkkk..',
-    'kyYyaaaaaaaaaaaaaak.',
-    'kyYyaaaaaaaaaaaaaaak',
-    'kkkkAAAAAAAAAAAAAAAk',
-    'kaAAAAAAAAAAAAAAAAAk',
-    'kaAAAAAAAAAAAAAAAAAk',
-    'kaAAAAAAAAAAAAAAAAAk',
-    'kaAAAAAAAAAAAAAAAAAk',
-    'kAAAAAAAAAAAAAAAAAAk',
-    '.kkkkkkkkkkkkkkkkkk.',
-]
-NOMAD_COL = dict(k='ink', h='night0', m='night1', r='night3', H='gray0', f='gray0',  # black hair: ramp, rim, sheen, faded sides
-                 s='earth3', S='earth2', e='ink', b='ink', w='earth1',  # face: dark brows, slight smile
-                 g='dusk2', G='dusk1',  # maroon neck gaiter
-                 p='gray0', q='gray1', Q='ink',  # black over-ear headphones (gray0 body so they read against the ink outline) round the neck
-                 o='grass1', O='grass0', l='grass2', t='earth0',  # olive long-sleeve top, pack straps
-                 d='night3', D='night2', B='earth0',  # trousers, boots
-                 y='sun2', Y='sun1', a='earth2', A='earth1')  # rolled mat, pack
-assert all(len(r) == 20 for r in NOMAD + PACK if r)
 
 PLANE = [  # top-down jet, nose right (its direction of travel along the orbit): swept wings, tail fins.
     # The ink outline is added by outlined().
@@ -225,7 +169,7 @@ def ring(d, x, y, edges):
 
 def draw_scene(N=64, off=0, favicon=False):
     """Render the key art. N = canvas size in art pixels; the 64-grid art is placed at (off, off).
-    favicon=True draws a simplified 32-grid version (globe + halo, no figure)."""
+    favicon=True draws a simplified 32-grid version (globe + halo, no trail)."""
     im = Image.new('RGB', (N, N), PAL['night1'])
     px = im.load()
     sc = 0.5 if favicon else 1.0
@@ -254,7 +198,7 @@ def draw_scene(N=64, off=0, favicon=False):
     if favicon:
         cx, cy, R = 16, 16, 13
     else:
-        cx, cy, R = 32 + off, 42 + off, 17
+        cx, cy, R = 32 + off, 31 + off, 20
     # sunset halo behind the planet: clean concentric bands
     halo = [(R + 3, 'sun3'), (R + 5.5, 'sun2'), (R + 8, 'sun1')] if not favicon else [(R + 2, 'sun3'), (R + 3.5, 'sun2')]
     for y in range(N):
@@ -266,7 +210,7 @@ def draw_scene(N=64, off=0, favicon=False):
     # orbit trail (the "trail"): one tilted ellipse traced as a pixel-perfect 1px line (no L-corners) and
     # dashed by pixel count so the dashes are even all the way round. Front arc: white dashes with an ink
     # underside; back arc (behind the globe): thinner, darker dusk0 dashes.
-    ra, rb, tilt = (R + 10, 9.0, -0.2) if not favicon else (R + 3, 3.0, -0.2)
+    ra, rb, tilt = (R + 9, 9.0, -0.2) if not favicon else (R + 3, 3.0, -0.2)
     tcy = cy + (3 if not favicon else 1)
 
     def tpt(a):
@@ -365,10 +309,6 @@ def draw_scene(N=64, off=0, favicon=False):
     plane = outlined(PLANE)
     blit(px, plane, int(round(fx)) - len(plane[0]) // 2, int(round(fy)) - len(plane) // 2,
          dict(k='ink', w='white', g='gray2'))
-    # the nomad standing on the north pole, big pack + rolled mat behind him
-    ox, oy = cx - 10, cy - R - len(NOMAD) + 1
-    blit(px, PACK, ox, oy, NOMAD_COL)
-    blit(px, NOMAD, ox, oy, NOMAD_COL)
     return im
 
 
@@ -388,8 +328,8 @@ def main():
     art = draw_scene(64)
     save(art, 512, 'icon-512.png')
     save(art, 192, 'icon-192.png')
-    # 3x = 192: crop 1 sky art row at the top (keeps the hair outline), 3 halo rows at the bottom, 2 per side
-    save(art, 180, 'apple-touch-icon.png', top=3)
+    # 3x = 192, center-cropped to 180
+    save(art, 180, 'apple-touch-icon.png')
     # maskable: the 64-grid art at 6x (384px = 75% of 512, inside the 80% safe zone) on an 86-grid canvas
     # with the sky extended into the bleed; 86*6 = 516 is center-cropped to 512
     save(draw_scene(86, off=11), 512, 'icon-maskable-512.png')
