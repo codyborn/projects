@@ -2,7 +2,7 @@
 // Usage: node e2e/smoke.mjs [baseUrl]   (default: http://localhost:4173/trail/ from `npm run preview`)
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const base = process.argv[2] || 'http://localhost:4173/trail/';
 const out = 'e2e/shots'; fs.mkdirSync(out, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });

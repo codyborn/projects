@@ -1,7 +1,7 @@
 // Deterministic repro against the dev server (unminified stacks). Usage: node e2e/repro.mjs <seed>
 import puppeteer from 'puppeteer-core';
 const seed = Number(process.argv[2] || 87539);
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), headless: 'new', args: ['--no-sandbox'] });
 const page = await b.newPage(); await page.setViewport({ width: 360, height: 640 });
 const errors = []; page.on('pageerror', e => errors.push(e.message + '\n' + String(e.stack || '').split('\n').slice(1, 7).join('\n')));
 const sleep = ms => new Promise(r => setTimeout(r, ms));

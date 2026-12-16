@@ -7,7 +7,7 @@
 //   - a fresh title screen has no PASSPORT / RECIPES
 //   - the casino has its own button where there is a casino, sharing the slot with the drone and the handheld
 import puppeteer from 'puppeteer-core';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const base = process.argv[2] || 'http://localhost:4173/trail/';
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage();

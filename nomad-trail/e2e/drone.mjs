@@ -1,7 +1,7 @@
 // The drone flight end to end: balloons are dodged not shot, the kite swings, and every region's boss
 // shows up at the end of the course, takes camera fire, throws things back, and drops the landing pad when it dies.
 import puppeteer from 'puppeteer-core';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const base = process.argv[2] || 'http://localhost:4173/trail/';
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 const pg = await b.newPage(); await pg.setViewport({ width: 360, height: 640, deviceScaleFactor: 1, isMobile: true, hasTouch: true });

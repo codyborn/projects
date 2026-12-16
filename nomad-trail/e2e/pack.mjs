@@ -1,6 +1,6 @@
 // Pack flow: tap a card -> tile appears; tap tile -> removed; swipe tray vertically -> category changes; SURPRISE ME fills; DEPART edges tap.
 import puppeteer from 'puppeteer-core';
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), headless: 'new', args: ['--no-sandbox'] });
 const pg = await b.newPage(); await pg.setViewport({ width: 360, height: 640, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const fails = [];

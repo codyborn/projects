@@ -3,7 +3,7 @@
 //   (b) the panel behind it, when that panel tagged itself with __rect (Panel, panel(), the city plate).
 // Scenes are visited with the longest content the game can produce (the longest city name, a long dish, etc).
 import puppeteer from 'puppeteer-core';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const base = process.argv[2] || 'http://localhost:4173/trail/';
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 const pg = await b.newPage(); await pg.setViewport({ width: 360, height: 640, deviceScaleFactor: 1, isMobile: true, hasTouch: true });

@@ -7,7 +7,7 @@ const PORT = 4179; const server = spawn('npx', ['vite', 'preview', '--port', Str
 const waitFor = async (url, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const r = await fetch(url); if (r.ok) return; } catch {} await new Promise(r => setTimeout(r, 300)); } throw new Error('preview did not start'); };
 await waitFor(`http://localhost:${PORT}/trail/`);
 const OUT = path.resolve('../trail/review'); const IMG = path.join(OUT, 'img'); fs.mkdirSync(IMG, { recursive: true });
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), headless: 'new', args: ['--no-sandbox'] });
 const pg = await b.newPage(); await pg.setViewport({ width: 360, height: 640, deviceScaleFactor: 2 });
 const errs = []; pg.on('pageerror', e => errs.push(e.message)); const sleep = ms => new Promise(r => setTimeout(r, ms));
 await pg.goto(`http://localhost:${PORT}/trail/`, { waitUntil: 'networkidle0' }); await pg.waitForFunction(() => window.__nomad?.ready && window.__nomad.review); await sleep(800);

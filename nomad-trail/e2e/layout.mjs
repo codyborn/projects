@@ -1,6 +1,6 @@
 // Layout check at exactly 360x640 @1x so screenshot pixels == game pixels.
 import puppeteer from 'puppeteer-core'; import fs from 'node:fs';
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), headless: 'new', args: ['--no-sandbox'] });
 const pg = await b.newPage(); await pg.setViewport({ width: 360, height: 640, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 fs.mkdirSync('e2e/layout', { recursive: true }); const sleep = ms => new Promise(r => setTimeout(r, ms));

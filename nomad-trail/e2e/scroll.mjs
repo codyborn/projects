@@ -1,7 +1,7 @@
 // How the recipe grid scrolls. Input rate varies by device and the harness cannot reproduce a real finger exactly,
 // so this measures the parts that are input-independent: the throw curve, the end stops, and the response to one step.
 import puppeteer from 'puppeteer-core';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const base = process.argv[2] || 'http://localhost:4173/trail/';
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
 const pg = await b.newPage(); await pg.setViewport({ width: 360, height: 640, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
