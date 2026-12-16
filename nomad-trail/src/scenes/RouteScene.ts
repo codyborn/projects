@@ -1,15 +1,16 @@
 import Phaser from 'phaser';
 import { Audio, cityLoop } from '../audio/synth';
-import type { City, Leg } from '../core/types';
+import type { Leg } from '../core/types';
 import { PAL, txt, rect, MONTHS, fitLabel, labelHeight, labelWidth, notchRect, tagRect } from '../ui/theme';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { Hud } from '../ui/hud';
 import { toast } from '../ui/Toast';
 import { Sim, Data, getRun, putRun, packParts } from '../ui/simBridge';
+import { drawGlobe, DEFAULT_TILT, type GlobeApi } from '../art/globe';
 /** Route: pixel globe centered on the current city, cards for the available next legs. */
 export class RouteScene extends Phaser.Scene {
-  static KEY = 'Route'; private pulse?: Phaser.GameObjects.Arc; private hud!: Hud;
+  static KEY = 'Route'; private hud!: Hud;
   constructor() { super(RouteScene.KEY); }
   private preview = false;
   create(data: { preview?: boolean } = {}) {
@@ -18,8 +19,10 @@ export class RouteScene extends Phaser.Scene {
     const run = getRun(this); if (!this.preview) { run.phase = 'route'; putRun(this, run); }
     this.hud = new Hud(this); this.hud.refresh(run);
     const cur = Data.city(run.cityId); const cx = 180, cy = 200, R = 72;
-    const hook = (window as any).__nomadArt?.globe; let drewCustom = false; if (hook) { try { hook(this, cx, cy, R, run); drewCustom = true; } catch {} }
-    if (!drewCustom) this.drawGlobe(cx, cy, R, run.route, cur);
+    const hook = (window as any).__nomadArt?.globe; let globe: GlobeApi | undefined; if (hook) { try { globe = hook(this, cx, cy, R, run); } catch {} }
+    if (!globe) globe = drawGlobe(this, cx, cy, R, Data.cities, run.visited, run.cityId, run.route, cur ? -cur.lon : 0);
+    (this as any).__globe = globe;   /* e2e reads the view (rotation, tilt) from here */
+    this.spinner(globe, cx, cy, R, cur ? -cur.lon : 0);
     { const name = txt(this, 180, 90, `${cur?.name ?? run.cityId}, ${cur?.country ?? ''}`, 12, PAL.white, { align: 'center' }).setOrigin(0.5, 0); fitLabel(name, 340, 20);
       const home = Data.city(run.startCity)?.name ?? 'Orange County';
       txt(this, 180, 90 + Math.ceil(labelHeight(name)) + 2, run.route.length <= 1 ? 'your first stop sets east or west' : `${run.direction === 'east' ? 'heading east →' : '← heading west'} · home: ${home}`, 8, PAL.gray2, { align: 'center', wrap: 340 }).setOrigin(0.5, 0); }
@@ -71,24 +74,44 @@ export class RouteScene extends Phaser.Scene {
     new Button(this, 72, 612, this.preview ? '← BACK' : '← STAY', () => this.scene.start('City'), { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
     if (this.scene.get('Passport')) new Button(this, 288, 612, 'PASSPORT', () => this.scene.start('Passport', { back: 'Route' }), { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
   }
-  private project(lat: number, lon: number, lon0: number, cx: number, cy: number, R: number) {
-    const la = Phaser.Math.DegToRad(lat), lo = Phaser.Math.DegToRad(lon - lon0), la0 = Phaser.Math.DegToRad(18);
-    const cosc = Math.sin(la0) * Math.sin(la) + Math.cos(la0) * Math.cos(la) * Math.cos(lo); if (cosc < 0) return null;
-    return { x: cx + R * Math.cos(la) * Math.sin(lo), y: cy - R * (Math.cos(la0) * Math.sin(la) - Math.sin(la0) * Math.cos(la) * Math.cos(lo)) };
+  /** Finger-drag spin for the globe: horizontal drag turns longitude, vertical drag tilts a little (clamped); release
+   *  keeps the spin going with inertia, the tilt eases back; a short tap re-centers on the current city. The drag only
+   *  starts on the disc, which sits above the leg list and the button band, so their taps and the list scroll are untouched. */
+  private spinner(globe: GlobeApi, cx: number, cy: number, R: number, home: number) {
+    const DEG = 180 / Math.PI / R, T0 = globe.tilt ?? DEFAULT_TILT, TMIN = T0 - 0.45, TMAX = T0 + 0.45;
+    let rot = globe.rotation ?? home, tilt = T0, vel = 0, drag = false, pid = -1, lx = 0, ly = 0, lt = 0, sx = 0, sy = 0, st = 0, moved = false, homing = false;
+    const show = () => { if (globe.setView) globe.setView(rot, tilt); else globe.redraw?.(rot); };
+    /* the hint shows until the player has spun the globe once in this session, not on every Route visit */
+    const hint = txt(this, 348, cy - R + 6, 'drag to spin', 8, PAL.gray1, { align: 'right', wrap: 84 }).setOrigin(1, 0).setVisible(!RouteScene.spun);
+    /* two pointers are active (main.ts): only the finger that started the drag steers it, a second finger is ignored */
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (drag || (p.x - cx) ** 2 + (p.y - cy) ** 2 > (R + 4) ** 2) return;
+      drag = true; pid = p.id; moved = false; homing = false; vel = 0; lx = sx = p.x; ly = sy = p.y; lt = st = p.time || this.time.now;
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!drag || p.id !== pid || !p.isDown) return; const t = p.time || this.time.now, dx = p.x - lx, dy = p.y - ly, dt = Math.max(1, t - lt);
+      if (!moved && Math.hypot(p.x - sx, p.y - sy) < 4) return; moved = true;
+      rot += dx * DEG; tilt = Phaser.Math.Clamp(tilt + dy / R, TMIN, TMAX);
+      vel = vel * 0.5 + (dx * DEG / dt) * 0.5; lx = p.x; ly = p.y; lt = t; show();
+      RouteScene.spun = true; if (hint.visible && hint.alpha === 1) this.tweens.add({ targets: hint, alpha: 0, duration: 300, onComplete: () => hint.setVisible(false) });
+    });
+    const up = (p: Phaser.Input.Pointer) => { if (!drag || p.id !== pid) return; drag = false; pid = -1;
+      const t = p.time || this.time.now;
+      if (!moved && t - st < 350) { homing = true; vel = 0; return; }   // a tap: glide back to the current city
+      if (t - lt > 80) vel = 0;                                            // held still before letting go: no fling
+      vel = Phaser.Math.Clamp(vel, -0.6, 0.6); };
+    this.input.on('pointerup', up); this.input.on('pointerupoutside', up);
+    const tick = (_t: number, dt: number) => {
+      if (drag) return; let ch = false;
+      if (Math.abs(vel) > 0.0008) { rot += vel * dt; vel *= Math.exp(-dt / 600); ch = true; } else vel = 0;   // inertia
+      if (Math.abs(tilt - T0) > 0.002) { tilt += (T0 - tilt) * (1 - Math.exp(-dt / 250)); ch = true; } else if (tilt !== T0) { tilt = T0; ch = true; }
+      if (homing) { const d = ((((home - rot) % 360) + 540) % 360) - 180; if (Math.abs(d) < 0.3) { rot = home; homing = false; } else rot += d * (1 - Math.exp(-dt / 220)); ch = true; }
+      if (ch) show();
+    };
+    this.events.on('update', tick); this.events.once('shutdown', () => this.events.off('update', tick));
   }
-  private drawGlobe(cx: number, cy: number, R: number, route: string[], cur?: City) {
-    const g = this.add.graphics(); const lon0 = cur?.lon ?? 0;
-    g.fillStyle(PAL.ink, 1); g.fillCircle(cx + 3, cy + 4, R); g.fillStyle(PAL.sea0, 1); g.fillCircle(cx, cy, R); g.fillStyle(PAL.sea1, 1); g.fillCircle(cx - 12, cy - 14, R - 22);
-    g.lineStyle(1, PAL.sea2, 0.25); for (let lo = -180; lo < 180; lo += 30) { let prev: any = null; for (let la = -80; la <= 80; la += 5) { const p = this.project(la, lo, lon0, cx, cy, R); if (p && prev) g.lineBetween(prev.x, prev.y, p.x, p.y); prev = p; } }
-    for (let la = -60; la <= 60; la += 30) { let prev: any = null; for (let lo = -180; lo <= 180; lo += 5) { const p = this.project(la, lo, lon0, cx, cy, R); if (p && prev) g.lineBetween(prev.x, prev.y, p.x, p.y); prev = p; } }
-    // crude continents: blobs around city clusters
-    g.fillStyle(PAL.grass1, 0.9); for (const c of Data.cities) { const p = this.project(c.lat, c.lon, lon0, cx, cy, R); if (p) g.fillRect(Math.round(p.x) - 7, Math.round(p.y) - 5, 14, 10); }
-    g.lineStyle(1, PAL.white, 0.5); g.strokeCircle(cx, cy, R);
-    // route
-    g.lineStyle(2, PAL.sun2, 0.9); let prev: any = null; for (const id of route) { const c = Data.city(id); const p = c ? this.project(c.lat, c.lon, lon0, cx, cy, R) : null; if (p && prev) g.lineBetween(prev.x, prev.y, p.x, p.y); prev = p ?? prev; }
-    for (const c of Data.cities) { const p = this.project(c.lat, c.lon, lon0, cx, cy, R); if (!p) continue; const v = route.includes(c.id); g.fillStyle(v ? PAL.sun2 : PAL.gray2, 1); g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); }
-    if (cur) { const p = this.project(cur.lat, cur.lon, lon0, cx, cy, R)!; this.pulse = this.add.circle(p.x, p.y, 4, PAL.white).setStrokeStyle(1, PAL.ink); this.tweens.add({ targets: this.pulse, scaleX: 1.8, scaleY: 1.8, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 }); }
-  }
+  /** set by the first globe drag; the "drag to spin" hint stays hidden after that for the rest of the session */
+  private static spun = false;
   private firstPick = false; private moreUp = false; private moreDown = false; private arrows?: Phaser.GameObjects.Graphics; private listY = 0; private listB = 0;
   update(t: number) {
     const g = this.arrows; if (!g) return; g.clear(); if (Math.floor(t / 400) % 2) return;   /* blinking, two frames */
