@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { Audio } from '../audio/synth';
 import type { City } from '../core/types';
-import { PAL, txt, rect } from '../ui/theme';
+import { PAL, txt, rect, drawFrame, tagRect } from '../ui/theme';
+import { checker, px } from '../art/pixel';
 import { Button } from '../ui/Button';
 import { toast } from '../ui/Toast';
 import { Sim, Data, getRun, getSettings, putSettings, putRun } from '../ui/simBridge';
@@ -18,6 +19,8 @@ export class EndScene extends Phaser.Scene {
     const settings = getSettings(this); const recorded = (run as any).__recorded;
     if (!recorded) { settings.runs += 1; settings.bestScore = Math.max(settings.bestScore, end.score); settings.history.push({ ending: end.kind, day: run.day, score: end.score }); putSettings(this, settings); (run as any).__recorded = true; putRun(this, run); }
     rect(this, 0, 0, 360, 640, PAL.night0); this.cameras.main.fadeIn(400);
+    /* a dithered floor under the buttons, like the bottom of a handheld menu */
+    this.add.image(0, 528, px(this, 'end_floor', 180, 56, ctx => { checker(ctx, 0, 0, 180, 2, PAL.night1); checker(ctx, 0, 4, 180, 1, PAL.night1); })).setOrigin(0).setScale(2);
     const cities = ((this.registry.get('cities') as City[]) || Data.cities);
     const wait = txt(this, 180, 280, 'stamping the last page…', 9, PAL.gray1).setOrigin(0.5);
     let canvas: HTMLCanvasElement | null = null;
@@ -26,16 +29,19 @@ export class EndScene extends Phaser.Scene {
     if (canvas) {
       if (this.textures.exists('endcard')) this.textures.remove('endcard');
       this.textures.addCanvas('endcard', canvas);
-      const s = Math.min(300 / canvas.width, 533 / canvas.height); const img = this.add.image(180, 16 + (canvas.height * s) / 2, 'endcard').setScale(s * 1.04).setAlpha(0);
+      /* the card sits in a dialog frame above the two button rows, never under them */
+      const s = Math.min(296 / canvas.width, 504 / canvas.height), cw = Math.round(canvas.width * s), ch = Math.round(canvas.height * s);
+      const fg = this.add.graphics(); drawFrame(fg, 180 - cw / 2 - 6, 10, cw + 12, ch + 12, { fill: PAL.night1, border: PAL.sun1 }); tagRect(fg, 180 - cw / 2 - 6, 10, cw + 12, ch + 12);
+      const img = this.add.image(180, 16 + ch / 2, 'endcard').setScale(s * 1.04).setAlpha(0);
       this.tweens.add({ targets: img, alpha: 1, scaleX: s, scaleY: s, duration: 400, ease: 'Quad.Out' });
     } else {
-      txt(this, 180, 120, end.text, 10, PAL.white, { align: 'center', wrap: 300 }).setOrigin(0.5);
-      txt(this, 180, 200, `SCORE ${Math.round(end.score)}`, 16, PAL.sun2).setOrigin(0.5);
+      const t = txt(this, 180, 100, end.text, 8, PAL.white, { align: 'center', wrap: 300 }).setOrigin(0.5, 0);
+      txt(this, 180, 100 + t.height + 20, `SCORE ${Math.round(end.score)}`, 16, PAL.sun2).setOrigin(0.5, 0);
     }
     const cv = canvas;
-    new Button(this, 96, 574, 'SHARE', async () => { if (!cv) return toast(this, 'card not ready', PAL.red); const r = await shareOrDownload(cv); if (r === 'failed') toast(this, 'could not export', PAL.red); }, { w: 160, h: 44, fill: PAL.sea1, size: 12 });
-    new Button(this, 264, 574, 'PASSPORT', () => { if (this.scene.get('Passport')) this.scene.start('Passport', { back: 'End' }); }, { w: 160, h: 44, fill: PAL.dusk0, size: 12, disabled: !this.scene.get('Passport') });
-    new Button(this, 180, 618, 'NEW RUN', () => { Sim.clearSave(); this.scene.start('Title'); }, { w: 336, h: 44, fill: PAL.sun0, size: 12 });
+    new Button(this, 96, 560, 'SHARE', async () => { if (!cv) return toast(this, 'card not ready', PAL.red); const r = await shareOrDownload(cv); if (r === 'failed') toast(this, 'could not export', PAL.red); }, { w: 160, h: 44, fill: PAL.sea1, size: 12 });
+    new Button(this, 264, 560, 'PASSPORT', () => { if (this.scene.get('Passport')) this.scene.start('Passport', { back: 'End' }); }, { w: 160, h: 44, fill: PAL.dusk0, size: 12, disabled: !this.scene.get('Passport') });
+    new Button(this, 180, 610, 'NEW RUN', () => { Sim.clearSave(); this.scene.start('Title'); }, { w: 336, h: 44, fill: PAL.sun0, size: 12 });
   }
 }
 export default EndScene;

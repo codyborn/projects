@@ -100,18 +100,28 @@ export class PackScene extends Phaser.Scene {
 
   // ---- category row ----
   private buildCatRow() {
-    const y = TRAY_Y + 4;
-    const left = txt(this, 14, y + 4, '▲', 10, PAL.gray1); const right = txt(this, 346, y + 4, '▼', 10, PAL.gray1).setOrigin(1, 0);
-    (left as any).setText?.('^'); (right as any).setText?.('v');
-    this.catLabel = txt(this, 180, y + 4, CATS[0], 10, PAL.sun2, { align: 'center' }).setOrigin(0.5, 0);
-    this.dots = CATS.map((_, i) => this.add.rectangle(180 - (CATS.length - 1) * 5 + i * 10, y + 20, 5, 3, i === 0 ? PAL.sun2 : PAL.night3).setOrigin(0.5, 0));
-    txt(this, 180, TRAY_Y + TRAY_H - 10, 'up / down: category · left / right: browse', 8, PAL.gray0, { align: 'center', wrap: 340 }).setOrigin(0.5, 1).setDepth(5);
+    const y = TRAY_Y + 6, tw = 84, x0 = (360 - CATS.length * tw - (CATS.length - 1) * 4) / 2;
+    this.tabG = this.add.graphics();
+    this.tabs = CATS.map((c, i) => txt(this, x0 + i * (tw + 4) + tw / 2, y + 6, c, 8, PAL.gray1, { align: 'center' }).setOrigin(0.5, 0));
+    this.tabX = CATS.map((_, i) => x0 + i * (tw + 4)); this.drawTabs();
+    this.catLabel = this.tabs[0]; this.dots = [];
+    txt(this, 180, 640 - 6, 'up / down: category · left / right: browse', 8, PAL.gray1, { align: 'center', wrap: 344 }).setOrigin(0.5, 1).setDepth(5);
+  }
+  private tabG!: Phaser.GameObjects.Graphics; private tabs: Label[] = []; private tabX: number[] = [];
+  /** Category tabs: the current one is a raised gold-edged tab joined to the tray, the rest sit recessed. */
+  private drawTabs() {
+    const g = this.tabG; g.clear(); const y = TRAY_Y + 6, tw = 84, th = 24;
+    this.tabX.forEach((x, i) => { const on = i === this.cat;
+      notchRect(g, x, y, tw, th, PAL.ink, 1, 2); notchRect(g, x + 1, y + 1, tw - 2, th - 2, on ? PAL.sun1 : PAL.night3, 1, 1);
+      g.fillStyle(on ? PAL.night3 : PAL.night1, 1).fillRect(x + 2, y + 2, tw - 4, th - 4); if (on) g.fillStyle(PAL.night2, 1).fillRect(x + 2, y + th - 6, tw - 4, 4);
+      this.tabs[i]?.setTint?.(on ? PAL.sun2 : PAL.gray1); });
+    tagRect(g, this.tabX[0], y, this.tabX[this.tabX.length - 1] + tw - this.tabX[0], th);
   }
   /** Category change: the old page slides a little and fades inside the tray band, the new one slides in from the other side. No clipping needed. */
   private setCat(i: number, animate = true) {
     i = clamp(i, 0, CATS.length - 1); const from = this.cat; const out = this.pages[from];
     if (i === from) { if (out) this.tweens.add({ targets: out, y: 0, alpha: 1, duration: 110, ease: 'Cubic.Out' }); return; }
-    const dir = i > from ? 1 : -1; this.cat = i; this.catLabel.setText(CATS[i]); this.dots.forEach((d, k) => d.setFillStyle(k === i ? PAL.sun2 : PAL.night3));
+    const dir = i > from ? 1 : -1; this.cat = i; this.drawTabs();
     const inn = this.pages[i]; if (!inn) return;
     if (!animate) { if (out) { out.setVisible(false); out.y = 0; out.alpha = 1; } inn.setVisible(true); inn.y = 0; inn.alpha = 1; return; }
     if (out) this.tweens.add({ targets: out, y: -dir * 40, alpha: 0, duration: 100, ease: 'Cubic.In', onComplete: () => { out.setVisible(false); out.y = 0; out.alpha = 1; } });
@@ -136,15 +146,24 @@ export class PackScene extends Phaser.Scene {
     });
   }
   private card(it: Item, x: number, y: number) {
-    const c = this.add.container(x, y); const bg = this.add.graphics();
-    bg.fillStyle(PAL.ink, 1); bg.fillRect(2, 3, CARD_W, CARD_H); bg.fillStyle(PAL.night2, 1); bg.fillRect(0, 0, CARD_W, CARD_H); bg.lineStyle(1, PAL.night3, 1); bg.strokeRect(0.5, 0.5, CARD_W - 1, CARD_H - 1); c.add(bg);
-    const left = this.stackLeft(it); if (left > 1) c.add(txt(this, CARD_W - 6, 4, `x${left}`, 8, PAL.sun2).setOrigin(1, 0) as any);
-    const cell = Math.max(8, Math.min(14, Math.floor(110 / Math.max(it.w, it.h))));
-    const mini = this.itemBox(it, it.w, it.h, cell); mini.setPosition((CARD_W - it.w * cell) / 2, 14 + Math.max(0, (64 - it.h * cell) / 2)); c.add(mini);
-    c.add(txt(this, CARD_W / 2, 86, it.name, 10, PAL.white, { align: 'center', wrap: CARD_W - 8 }).setOrigin(0.5, 0) as any);
-    c.add(txt(this, CARD_W / 2, 114, `${it.weightLb.toFixed(1)} lb · ${it.w}x${it.h}`, 8, PAL.sun2, { align: 'center' }).setOrigin(0.5, 0) as any);
-    const lines = benefitsOf(it); let by = 132;
-    for (const l of lines) { if (by > CARD_H - 16) break;   /* the card ends at the benefits now; the TAP TO PACK line that used to sit here covered them */ c.add(this.add.rectangle(8, by + 3, 3, 3, PAL.neon).setOrigin(0, 0)); const t = txt(this, 14, by, l, 8, PAL.gray2, { wrap: CARD_W - 22 }).setOrigin(0, 0); c.add(t as any); by += Math.max(11, Math.round(((t as any).height ?? 8) + 3)); }
+    const c = this.add.container(x, y); const bg = this.add.graphics(); c.add(bg);
+    const inner = drawFrame(bg, 0, 0, CARD_W, CARD_H, { fill: PAL.night2, border: PAL.night3, rivets: false }); tagRect(c, 0, 0, CARD_W, CARD_H);
+    // the item sits in a recessed display window with a dithered floor
+    const winH = 66; bg.fillStyle(PAL.ink, 1).fillRect(inner.x + 4, inner.y + 4, inner.w - 8, winH); bg.fillStyle(PAL.night1, 1).fillRect(inner.x + 5, inner.y + 5, inner.w - 10, winH - 2);
+    bg.fillStyle(PAL.night0, 1); for (let yy = inner.y + winH - 12; yy < inner.y + winH + 3; yy += 2) for (let xx = inner.x + 5 + (yy & 2 ? 1 : 0); xx < inner.x + inner.w - 5; xx += 4) bg.fillRect(xx, yy, 2, 1);
+    bg.fillStyle(PAL.night3, 1).fillRect(inner.x + 5, inner.y + winH + 3, inner.w - 10, 1);
+    const left = this.stackLeft(it);
+    const cell = Math.max(6, Math.min(24, Math.floor(Math.min(110 / it.w, 54 / it.h))));
+    const mini = this.itemBox(it, it.w, it.h, cell, false); mini.setPosition(Math.round((CARD_W - it.w * cell) / 2), Math.round(inner.y + 4 + (winH - it.h * cell) / 2)); c.add(mini);
+    if (left > 1) { const bx = inner.x + inner.w - 30, by = inner.y + 7; notchRect(bg, bx, by, 24, 14, PAL.ink, 1, 1); notchRect(bg, bx + 1, by + 1, 22, 12, PAL.sun0, 1, 1); c.add(txt(this, bx + 12, by + 2, `x${left}`, 8, PAL.white, { align: 'center' }).setOrigin(0.5, 0).setDepth(1) as any); }
+    let by = inner.y + winH + 9; const tw = inner.w - 2 * PAD;
+    const name = txt(this, CARD_W / 2, by, it.name, 8, PAL.white, { align: 'center', wrap: tw }).setOrigin(0.5, 0); c.add(name as any); by += Math.ceil(labelHeight(name)) + 3;
+    const wt = txt(this, CARD_W / 2, by, `${it.weightLb.toFixed(1)} lb · ${it.w}x${it.h}`, 8, PAL.sun2, { align: 'center', wrap: tw }).setOrigin(0.5, 0); c.add(wt as any); by += Math.ceil(labelHeight(wt)) + 4;
+    bg.fillStyle(PAL.night3, 1).fillRect(inner.x + 6, by - 3, inner.w - 12, 1);
+    const lines = benefitsOf(it); const bw = inner.w - 2 * PAD - 10;
+    for (const l of lines) { if (by + 12 > CARD_H - 6) break;   /* the measured worst case fits; this only guards future copy */
+      bg.fillStyle(PAL.sea1, 1).fillRect(inner.x + PAD, by + 4, 4, 4); bg.fillStyle(PAL.neon, 1).fillRect(inner.x + PAD, by + 4, 3, 3);
+      const t = txt(this, inner.x + PAD + 9, by, l, 8, PAL.gray2, { wrap: bw, maxH: CARD_H - 6 - by }).setOrigin(0, 0); c.add(t as any); by += Math.ceil(labelHeight(t)) + 3; }
     (c as any).item = it; return c;
   }
   private setupTrayInput(zone: Phaser.GameObjects.Zone) {
@@ -165,7 +184,9 @@ export class PackScene extends Phaser.Scene {
     zone.on('dragend', release); zone.on('pointerup', release);
   }
   private tapTray(p: Phaser.Input.Pointer) {
-    if (this.animating) return; const page = this.pages[this.cat]; if (!page) return;
+    if (this.animating) return;
+    if (p.y < CARD_Y) { const i = this.tabX.findIndex(x => p.x >= x && p.x < x + 88); if (i >= 0) { Audio.playSfx('tap'); this.setCat(i); } return; }   /* the tabs are a shortcut for the swipe */
+    const page = this.pages[this.cat]; if (!page) return;
     for (const c of page.list as Phaser.GameObjects.Container[]) {
       const it = (c as any).item as Item | undefined; if (!it) continue;
       const sx = c.x + page.x, sy = c.y + page.y;
@@ -195,15 +216,37 @@ export class PackScene extends Phaser.Scene {
     for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) if (this.occ[r][c]) return false; return true;
   }
   private mark(p: Placed, v: boolean) { const it = Data.item(p.id)!; const [w, h] = this.dimsArr(it, p.rot); for (let r = p.y; r < p.y + h; r++) for (let c = p.x; c < p.x + w; c++) this.occ[r][c] = v; }
-  private itemBox(it: Item, w: number, h: number, cell: number) {
-    const c = this.add.container(0, 0); const g = this.add.graphics();
-    g.fillStyle(PAL.ink, 1); g.fillRect(2, 3, w * cell - 2, h * cell - 2); g.fillStyle(it.color, 1); g.fillRect(1, 1, w * cell - 3, h * cell - 3);
-    g.fillStyle(PAL.white, 0.22); g.fillRect(2, 2, w * cell - 5, 2); g.lineStyle(1, PAL.ink, 1); g.strokeRect(1.5, 1.5, w * cell - 4, h * cell - 4);
+  /** A packed tile: ink outline, lit top-left bevel, shaded base, a stitched inset; the icon centred, the label (big tiles) below it. */
+  private itemBox(it: Item, w: number, h: number, cell: number, label = true) {
+    const c = this.add.container(0, 0); const g = this.add.graphics(); const W = w * cell, H = h * cell, col = it.color;
+    notchRect(g, 0, 0, W, H, PAL.ink, 1, 1); g.fillStyle(col, 1).fillRect(1, 1, W - 2, H - 2);
+    g.fillStyle(lighter(col), 1).fillRect(1, 1, W - 2, 2).fillRect(1, 1, 2, H - 2);
+    g.fillStyle(darker(col), 1).fillRect(1, H - 3, W - 2, 2).fillRect(W - 3, 3, 2, H - 4);
+    if (W >= 20 && H >= 20) { g.fillStyle(darker(col), 1); for (let xx = 5; xx < W - 5; xx += 3) { g.fillRect(xx, 4, 1, 1); g.fillRect(xx, H - 6, 1, 1); } }   /* stitching */
+    if (W >= 12 && H >= 12) g.fillStyle(PAL.white, 1).fillRect(2, 2, 2, 1);   /* glint */
     c.add(g);
-    const big = w * cell >= 66 && h * cell >= 62;
-    try { const key = itemIcon(this, it); const ic = this.add.image((w * cell) / 2, big ? (h * cell) / 2 - 8 : (h * cell) / 2, key).setOrigin(0.5); if (!big && (w * cell < 20 || h * cell < 20)) ic.setScale(0.75); c.add(ic); } catch { /* icon optional */ }
-    if (big) c.add(txt(this, (w * cell) / 2, (h * cell) / 2 + 8, it.label, 8, PAL.white, { align: 'center', wrap: w * cell - 4 }).setOrigin(0.5, 0) as any);
-    c.setSize(w * cell, h * cell); return c;
+    const big = label && W >= 66 && H >= 62;
+    try { const key = itemIcon(this, it); const ic = this.add.image(Math.round(W / 2), Math.round(big ? H / 2 - 10 : H / 2), key).setOrigin(0.5); if (!big && (W < 20 || H < 20)) ic.setScale(0.5); else if (Math.min(W, H) >= 46 && !big) ic.setScale(2); c.add(ic); } catch { /* icon optional */ }
+    if (big) { const t = txt(this, Math.round(W / 2), Math.round(H / 2) + 2, it.label, 8, LIGHT.has(col) ? PAL.ink : PAL.white, { align: 'center', wrap: W - 2 * PAD - 4 }).setOrigin(0.5, 0); tagRect(c, 2, 2, W - 4, H - 4);
+      if (labelHeight(t) > H / 2 - 6) t.setVisible(false); c.add(t as any); }
+    c.setSize(W, H); return c;
+  }
+  /** The case: a dusk shell with a lit rim, metal corner guards, a handle, and a quilted lining under the grid. */
+  private drawSuitcase(w: number, h: number) {
+    const g = this.add.graphics(); const x = GRID_X - 5, y = GRID_Y - 5, W = w + 10, H = h + 10;
+    // handle
+    const hx = GRID_X + w / 2; notchRect(g, hx - 24, GRID_Y - 14, 48, 11, PAL.ink, 1, 2); g.fillStyle(PAL.gray1, 1).fillRect(hx - 23, GRID_Y - 13, 46, 3).fillRect(hx - 23, GRID_Y - 13, 4, 9).fillRect(hx + 19, GRID_Y - 13, 4, 9);
+    g.fillStyle(PAL.gray2, 1).fillRect(hx - 22, GRID_Y - 13, 44, 1); g.fillStyle(PAL.ink, 1).fillRect(hx - 19, GRID_Y - 10, 38, 5);
+    // shell
+    g.fillStyle(PAL.ink, 1).fillRect(x + 3, y + 4, W, H);
+    notchRect(g, x, y, W, H, PAL.ink, 1, 2); g.fillStyle(PAL.dusk2, 1).fillRect(x + 1, y + 1, W - 2, H - 2);
+    g.fillStyle(PAL.dusk3, 1).fillRect(x + 1, y + 1, W - 2, 1).fillRect(x + 1, y + 1, 1, H - 2); g.fillStyle(PAL.dusk1, 1).fillRect(x + 1, y + H - 2, W - 2, 1).fillRect(x + W - 2, y + 2, 1, H - 3);
+    // lining
+    g.fillStyle(PAL.ink, 1).fillRect(GRID_X - 1, GRID_Y - 1, w + 2, h + 2); g.fillStyle(PAL.night1, 1).fillRect(GRID_X, GRID_Y, w, h);
+    g.fillStyle(PAL.night2, 1); for (let r = 0; r < this.rows; r++) for (let cc = 0; cc < this.cols; cc++) { const cx = GRID_X + cc * CELL, cy = GRID_Y + r * CELL; g.fillRect(cx + 11, cy + 11, 2, 2); }
+    g.fillStyle(PAL.night2, 1); for (let cc = 1; cc < this.cols; cc++) g.fillRect(GRID_X + cc * CELL, GRID_Y, 1, h); for (let r = 1; r < this.rows; r++) g.fillRect(GRID_X, GRID_Y + r * CELL, w, 1);
+    // corner guards
+    for (const [cx, cy] of [[x - 1, y - 1], [x + W - 8, y - 1], [x - 1, y + H - 8], [x + W - 8, y + H - 8]]) { notchRect(g, cx, cy, 9, 9, PAL.ink, 1, 1); g.fillStyle(PAL.gray1, 1).fillRect(cx + 1, cy + 1, 7, 7); g.fillStyle(PAL.gray2, 1).fillRect(cx + 1, cy + 1, 7, 1).fillRect(cx + 1, cy + 1, 1, 7); g.fillStyle(PAL.ink, 1).fillRect(cx + 4, cy + 4, 1, 1); }
   }
   private place(it: Item, x: number, y: number, rot: boolean, animate = true): Placed {
     const [w, h] = this.dimsArr(it, rot); const obj = this.itemBox(it, w, h, CELL); obj.setPosition(GRID_X + x * CELL, GRID_Y + y * CELL);
@@ -253,8 +296,11 @@ export class PackScene extends Phaser.Scene {
   private refreshWeights() {
     let lb = 0; const tags = new Set<string>(); let clothes = 0;
     for (const p of this.placed) { const it = Data.item(p.id); if (!it) continue; lb += it.weightLb; it.tags.forEach(t => tags.add(t)); clothes += it.clothesDays ?? 0; }
-    const pct = lb / this.maxLb; const gw = this.cols * CELL, by = GRID_Y + this.rows * CELL + 6;
-    this.wBar.clear(); this.wBar.fillStyle(PAL.ink, 1); this.wBar.fillRect(GRID_X, by, gw, 6); this.wBar.fillStyle(pct > 1 ? PAL.red : pct >= 0.9 ? PAL.sun1 : PAL.sea2, 1); this.wBar.fillRect(GRID_X, by, Math.min(1, pct) * gw, 6);
+    const pct = lb / this.maxLb; const gw = this.cols * CELL + 10, bx = GRID_X - 5, by = GRID_Y + this.rows * CELL + 8; const fill = pct > 1 ? PAL.red : pct >= 0.9 ? PAL.sun1 : PAL.sea2;
+    /* the luggage scale: an ink tray with tick marks, a banded fill and a lit top */
+    const b = this.wBar; b.clear(); notchRect(b, bx, by, gw, 7, PAL.ink, 1, 1); b.fillStyle(PAL.night1, 1).fillRect(bx + 1, by + 1, gw - 2, 5);
+    const fw = Math.round(Math.min(1, pct) * (gw - 2)); if (fw > 0) { b.fillStyle(fill, 1).fillRect(bx + 1, by + 1, fw, 5); b.fillStyle(lighter(fill), 1).fillRect(bx + 1, by + 1, fw, 1); b.fillStyle(darker(fill), 1).fillRect(bx + 1, by + 5, fw, 1); }
+    b.fillStyle(PAL.ink, 1); for (let k = 1; k < 10; k++) b.fillRect(bx + Math.round(k * gw / 10), by + 1, 1, 2);
     this.wLabel.setText(`${lb.toFixed(1)} / ${this.maxLb} lb${pct > 1 ? ' · OVER THE LIMIT' : pct >= 0.9 ? ' · heavy' : ''}`); this.wLabel.setTint?.(pct > 1 ? PAL.red : pct >= 0.9 ? PAL.sun1 : PAL.gray2);
     const h: string[] = [];
     // one line each, max 40 chars (8 px per char at size 8 on a 340 px screen)

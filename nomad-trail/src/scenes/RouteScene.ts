@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Audio, cityLoop } from '../audio/synth';
 import type { City, Leg } from '../core/types';
-import { PAL, txt, rect, TRANSPORT_GLYPH, MONTHS } from '../ui/theme';
+import { PAL, txt, rect, MONTHS, fitLabel, labelHeight, labelWidth, notchRect, tagRect } from '../ui/theme';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { Hud } from '../ui/hud';
@@ -17,38 +17,58 @@ export class RouteScene extends Phaser.Scene {
     rect(this, 0, 0, 360, 640, PAL.night0); this.cameras.main.fadeIn(250);
     const run = getRun(this); if (!this.preview) { run.phase = 'route'; putRun(this, run); }
     this.hud = new Hud(this); this.hud.refresh(run);
-    const cur = Data.city(run.cityId); const cx = 180, cy = 208, R = 80;
+    const cur = Data.city(run.cityId); const cx = 180, cy = 200, R = 72;
     const hook = (window as any).__nomadArt?.globe; let drewCustom = false; if (hook) { try { hook(this, cx, cy, R, run); drewCustom = true; } catch {} }
     if (!drewCustom) this.drawGlobe(cx, cy, R, run.route, cur);
-    txt(this, 180, 96, `${cur?.name ?? run.cityId}, ${cur?.country ?? ''}`, 12, PAL.white, { align: 'center', wrap: 340 }).setOrigin(0.5);
-    const home = Data.city(run.startCity)?.name ?? 'Orange County';
-    txt(this, 180, 112, run.route.length <= 1 ? 'your first stop sets east or west' : `${run.direction === 'east' ? 'heading east →' : '← heading west'} · home: ${home}`, 8, PAL.gray2, { align: 'center', wrap: 340 }).setOrigin(0.5);
+    { const name = txt(this, 180, 90, `${cur?.name ?? run.cityId}, ${cur?.country ?? ''}`, 12, PAL.white, { align: 'center' }).setOrigin(0.5, 0); fitLabel(name, 340, 20);
+      const home = Data.city(run.startCity)?.name ?? 'Orange County';
+      txt(this, 180, 90 + Math.ceil(labelHeight(name)) + 2, run.route.length <= 1 ? 'your first stop sets east or west' : `${run.direction === 'east' ? 'heading east →' : '← heading west'} · home: ${home}`, 8, PAL.gray2, { align: 'center', wrap: 340 }).setOrigin(0.5, 0); }
     // continents strip: the second goal (hit all five) lights up here
     const visited = new Set(Sim.continentsVisited(run)); const ALL = Sim.CONTINENTS_ALL; const short: Record<string, string> = { 'North America': 'N.AM', 'South America': 'S.AM', Europe: 'EUR', Africa: 'AFR', Asia: 'ASIA' };
-    txt(this, 12, 296, 'CONTINENTS', 8, PAL.gray2); const cw = (360 - 116) / ALL.length;
-    ALL.forEach((name, i) => { const lit = visited.has(name); const x0 = 116 + i * cw; rect(this, x0, 292, cw - 4, 16, lit ? PAL.night3 : PAL.night1, lit ? PAL.neon : PAL.night3); txt(this, x0 + (cw - 4) / 2, 300, short[name] ?? name.slice(0, 4).toUpperCase(), 8, lit ? PAL.neon : PAL.gray0).setOrigin(0.5); });
+    { const cy0 = 280, cx0 = 98, cw = (348 - cx0) / ALL.length; const g = this.add.graphics();
+      txt(this, 12, cy0 + 3, 'CONTINENTS', 8, PAL.gray2);
+      ALL.forEach((name, i) => { const lit = visited.has(name); const x0 = Math.round(cx0 + i * cw), w = Math.round(cw) - 4;
+        notchRect(g, x0, cy0, w, 18, PAL.ink, 1, 1); notchRect(g, x0 + 1, cy0 + 1, w - 2, 16, lit ? PAL.neon : PAL.night3, 1, 1); g.fillStyle(lit ? PAL.sea0 : PAL.night1, 1).fillRect(x0 + 2, cy0 + 2, w - 4, 14);
+        if (lit) g.fillStyle(PAL.sea1, 1).fillRect(x0 + 2, cy0 + 2, w - 4, 2);
+        txt(this, x0 + w / 2, cy0 + 3, short[name] ?? name.slice(0, 4).toUpperCase(), 8, lit ? PAL.neon : PAL.gray1, { align: 'center' }).setOrigin(0.5, 0); });
+      tagRect(g, cx0, cy0, 348 - cx0, 18); }
     const legs = Sim.availableLegs(run); const m = Sim.monthOf(run.day);
     /* the player is looking at a short list of places they might go, so the track for each one can be on its way
        down before they pick: arriving used to mean a cold fetch and several silent seconds */
     try { Audio.preloadLoops(legs.map(l => cityLoop(l.to, Data.city(l.to)?.region))); } catch { /* audio is optional */ }
     this.firstPick = !this.preview && Sim.directionUndecided(run);
-    txt(this, 12, 322, this.preview ? 'FROM HERE YOU COULD GO' : this.firstPick ? 'EAST OR WEST?' : legs.length ? 'NEXT STOP' : 'NO ROUTES THIS MONTH', 10, PAL.sun2);
-    { const nc = Sim.nextContinent(run); if (nc && legs.length) txt(this, 348, 324, `then ${nc}`, 8, PAL.gray2).setOrigin(1, 0); }   /* the corridor: where the trail goes after this continent */
-    txt(this, 348, 322, `${MONTHS[m - 1]} · day ${run.day}`, 8, PAL.gray2).setOrigin(1, 0);
-    const listC = this.add.container(0, 0); (listC as any).__scroll = true; const mask = this.make.graphics({}); mask.fillRect(0, 336, 360, 246); listC.setMask(mask.createGeometryMask());   /* __scroll: the list is clipped and drag-scrolled, so its cards are meant to run past the fold */
-    legs.forEach((leg, i) => listC.add(this.card(leg, 12, 340 + i * 62)));
-    const total = legs.length * 62;
-    if (total > 246) { const frac = 246 / total;
-      const bar = this.add.graphics().setDepth(6); const drawBar = (off: number) => { bar.clear(); bar.fillStyle(PAL.night3, 0.9).fillRect(354, 340, 3, 246); bar.fillStyle(PAL.sun2, 0.9).fillRect(354, 340 + (-off / total) * 246, 3, Math.max(18, 246 * frac)); };
-      drawBar(0); (this as any).__drawBar = drawBar;
-      txt(this, 150, 324, `${legs.length} ways`, 8, PAL.gray2); }   /* the scrollbar says the rest; the right edge belongs to the month line */
-    if (total > 246) { const z = this.add.zone(180, 459, 360, 246).setInteractive({ draggable: true }); let sy = 0, s0 = 0; z.on('pointerdown', (p: any) => { s0 = p.y; }); z.on('drag', (p: any) => { const ny = Phaser.Math.Clamp(sy + (p.y - s0), -(total - 246), 0); listC.y = ny; (this as any).__drawBar?.(ny); }); z.on('dragend', () => { sy = listC.y; }); z.setDepth(-1); }
-    if (!legs.length) { new Button(this, 180, 400, 'WAIT A WEEK HERE', () => { for (let i = 0; i < 7; i++) Sim.cityAction(run, 'rest'); putRun(this, run); this.scene.restart(); }, { w: 240, fill: PAL.dusk0 }); txt(this, 180, 440, 'Some legs only open in season (treks, campervans, Oktoberfest).', 8, PAL.gray2, { align: 'center', wrap: 300 }).setOrigin(0.5); }
-    rect(this, 0, 582, 360, 58, PAL.night0).setDepth(5); rect(this, 0, 582, 360, 1, PAL.night3).setDepth(5);
-    /* a solid band under the buttons: the leg list scrolls past 586 and used to show through beside them */
-    this.add.rectangle(180, 614, 360, 52, PAL.night0).setDepth(5);
-    new Button(this, 68, 614, this.preview ? '← BACK' : '← STAY', () => this.scene.start('City'), { w: 100, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
-    if (this.scene.get('Passport')) new Button(this, 292, 614, 'PASSPORT', () => this.scene.start('Passport', { back: 'Route' }), { w: 100, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
+    /* the heading on the left, the corridor / count / date on the right, wrapped into whatever width is left */
+    const head = txt(this, 12, 306, this.preview ? 'FROM HERE YOU COULD GO' : this.firstPick ? 'EAST OR WEST?' : legs.length ? 'NEXT STOP' : 'NO ROUTES THIS MONTH', 8, PAL.sun2);
+    const nc = legs.length ? Sim.nextContinent(run) : null; const many = legs.length > 4;
+    const info = [nc ? `then ${nc}` : '', many ? `${legs.length} ways` : '', `${MONTHS[m - 1]} · day ${run.day}`].filter(Boolean).join(' · ');
+    const infoL = txt(this, 348, 306, info, 8, PAL.gray2, { align: 'right', wrap: 348 - 12 - labelWidth(head) - 12 }).setOrigin(1, 0);
+    const LIST_Y = Math.max(322, Math.ceil(306 + labelHeight(infoL) + 4)), LIST_B = 580, LIST_H = LIST_B - LIST_Y;
+    /* The leg list scrolls a whole row at a time, like a handheld menu: only rows that fit the window entirely are shown,
+       so nothing is ever half under the heading or the button band (and Phaser 4 masks do not clip containers in WebGL). */
+    const listC = this.add.container(0, 0); (listC as any).__scroll = true;
+    const cards = legs.map(leg => { const c = this.card(leg, 12, 0); listC.add(c); return c; });
+    const fitFrom = (s: number) => { let y = LIST_Y + 2, n = 0; for (let i = s; i < cards.length && y + cards[i].h <= LIST_B; i++) { y += cards[i].h + 5; n++; } return n; };
+    let maxStart = 0; while (maxStart < cards.length && fitFrom(maxStart) < cards.length - maxStart) maxStart++;
+    const g = this.add.graphics().setDepth(6); let start = 0;
+    const layout = (s0: number) => { start = Phaser.Math.Clamp(s0, 0, maxStart); let y = LIST_Y + 2; const n = fitFrom(start);
+      cards.forEach((c, i) => { const on = i >= start && i < start + n; c.setVisible(on); if (on) { c.y = y; y += c.h + 5; } });
+      g.clear(); if (!maxStart) return;
+      // scrollbar (thumb = the window's share of the list) and a blinking "more" arrow at either end
+      g.fillStyle(PAL.ink, 1).fillRect(351, LIST_Y, 5, LIST_H); g.fillStyle(PAL.night2, 1).fillRect(352, LIST_Y + 1, 3, LIST_H - 2);
+      const th = Math.max(18, Math.round((LIST_H - 2) * n / cards.length)), ty = LIST_Y + 1 + Math.round((LIST_H - 2 - th) * start / maxStart);
+      g.fillStyle(PAL.sun1, 1).fillRect(352, ty, 3, th); g.fillStyle(PAL.sun3, 1).fillRect(352, ty, 1, th);
+      this.moreUp = start > 0; this.moreDown = start < maxStart; };
+    this.arrows = this.add.graphics().setDepth(7); this.listY = LIST_Y; this.listB = LIST_B;
+    layout(0); (this as any).__scrollTo = layout;
+    if (maxStart) { let s0 = -1, from = 0;   /* scene-level, so a drag that starts on a card scrolls too (the card itself ignores a moved tap) */
+      this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { s0 = p.y >= LIST_Y && p.y <= LIST_B ? p.y : -1; from = start; });
+      this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (!p.isDown || s0 < 0) return; const k = Math.round((s0 - p.y) / 48); if (from + k !== start) { layout(from + k); Audio.playSfx('tap', 20); } });
+      this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => layout(start + Math.sign(dy))); }
+    if (!legs.length) { new Button(this, 180, 400, 'WAIT A WEEK HERE', () => { for (let i = 0; i < 7; i++) Sim.cityAction(run, 'rest'); putRun(this, run); this.scene.restart(); }, { w: 240, fill: PAL.dusk0 }); txt(this, 180, 432, 'Some legs only open in season (treks, campervans, Oktoberfest).', 8, PAL.gray2, { align: 'center', wrap: 300 }).setOrigin(0.5, 0); }
+    /* a solid band under the buttons: the leg list scrolls past it and used to show through beside them */
+    { const g = this.add.graphics().setDepth(5); g.fillStyle(PAL.night0, 1).fillRect(0, LIST_B + 2, 360, 640 - LIST_B - 2); g.fillStyle(PAL.ink, 1).fillRect(0, LIST_B + 2, 360, 1); g.fillStyle(PAL.night3, 1).fillRect(0, LIST_B + 3, 360, 1); }
+    new Button(this, 72, 612, this.preview ? '← BACK' : '← STAY', () => this.scene.start('City'), { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
+    if (this.scene.get('Passport')) new Button(this, 288, 612, 'PASSPORT', () => this.scene.start('Passport', { back: 'Route' }), { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
   }
   private project(lat: number, lon: number, lon0: number, cx: number, cy: number, R: number) {
     const la = Phaser.Math.DegToRad(lat), lo = Phaser.Math.DegToRad(lon - lon0), la0 = Phaser.Math.DegToRad(18);
@@ -68,39 +88,39 @@ export class RouteScene extends Phaser.Scene {
     for (const c of Data.cities) { const p = this.project(c.lat, c.lon, lon0, cx, cy, R); if (!p) continue; const v = route.includes(c.id); g.fillStyle(v ? PAL.sun2 : PAL.gray2, 1); g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); }
     if (cur) { const p = this.project(cur.lat, cur.lon, lon0, cx, cy, R)!; this.pulse = this.add.circle(p.x, p.y, 4, PAL.white).setStrokeStyle(1, PAL.ink); this.tweens.add({ targets: this.pulse, scaleX: 1.8, scaleY: 1.8, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 }); }
   }
-  private firstPick = false;
+  private firstPick = false; private moreUp = false; private moreDown = false; private arrows?: Phaser.GameObjects.Graphics; private listY = 0; private listB = 0;
+  update(t: number) {
+    const g = this.arrows; if (!g) return; g.clear(); if (Math.floor(t / 400) % 2) return;   /* blinking, two frames */
+    const tri = (y: number, up: boolean) => { for (let r = 0; r < 4; r++) { const w = up ? 1 + r * 2 : 7 - r * 2; g.fillStyle(PAL.sun2, 1).fillRect(353 - (w - 1) / 2 - 0, up ? y + r : y + r, w, 1); } };
+    if (this.moreUp) tri(this.listY - 6, true); if (this.moreDown) tri(this.listB + 3, false);
+  }
+  /** One leg: [transport sprite + direction tag] [city name, wrapped detail line] [fare, LONG HAUL, GO]. The row grows to its text. */
   private card(leg: Leg, x: number, y: number) {
-    const c = Data.city(leg.to); const p = new Panel(this, x, y, 336, 56, { fill: PAL.night1, border: PAL.night3 }); const fare = Sim.legCost(getRun(this), leg);
-    const glyph = TRANSPORT_GLYPH[leg.transport] ?? '·';
-    p.add(txt(this, 10, 8, `${glyph}  ${c?.name ?? leg.to}${c?.hero ? ' ★' : ''}`, 12, PAL.white) as any);
-    if ((leg as any).longHaul) p.add(txt(this, 200, 12, 'LONG HAUL', 8, PAL.pink) as any);
-
-    /* keep the detail line clear of the fare / GO column on the right: drop the optional bits, then trim */
-    /* the days and the energy cost always show: they are the price of the leg. Only the extras are droppable, and
-       when even those are not enough the country name gets trimmed instead — before this, a long country name pushed
-       "energy −N" off the end of the row entirely. */
-    const must = [`${leg.days}d`, `energy −${leg.energy}`];
-    const bits: string[] = [];
+    const c = Data.city(leg.to); const fare = Sim.legCost(getRun(this), leg);
+    const TX = 68, TW = 176, RX = 250, RW = 78;   // text column and right column, in row coords
+    const nameL = txt(this, TX, 7, `${c?.name ?? leg.to}${c?.hero ? ' ★' : ''}`, 12, PAL.white); fitLabel(nameL, TW, 20);
+    const bits = [c?.country ?? '', `${leg.days}d`, `energy -${leg.energy}`];   /* ASCII minus: the font has no U+2212 and dropped the sign */
     if (leg.timezones) bits.push(`${Math.abs(leg.timezones)}h lag`);
     if (leg.months) bits.push('in season');
-    /* the first leg sets the direction for the whole year, so each card says which way it goes. The tag leads the
-       detail line rather than floating over it, and the line's budget shrinks to make room. */
-    let subX = 10, budget = 32;
+    const ny = 7 + Math.ceil(labelHeight(nameL)) + 3;
+    const sub = txt(this, TX, ny, bits.filter(Boolean).join(' · '), 8, PAL.gray2, { wrap: TW });
+    const h = Math.max(56, Math.ceil(ny + labelHeight(sub) + 7));
+    const p = new Panel(this, x, y, 336, h, { fill: PAL.night1, border: PAL.night3, rivets: false });
+    // transport in a recessed well, the direction tag under it on the first pick
+    const g = p.g; g.fillStyle(PAL.ink, 1).fillRect(7, 7, 56, 28); g.fillStyle(PAL.night0, 1).fillRect(8, 8, 54, 26); g.fillStyle(PAL.night2, 1).fillRect(8, 30, 54, 4); g.fillStyle(PAL.night3, 1).fillRect(8, 30, 54, 1);
+    const key = 'tr_' + (leg.transport === 'flight' ? 'plane' : leg.transport); if (this.textures.exists(key)) p.add(this.add.image(35, 20, key).setOrigin(0.5));
     if (this.firstPick && c) {
       const east = (((c.lon - (Data.city(getRun(this).cityId)?.lon ?? 0)) + 540) % 360) - 180 >= 0;
-      const tag = txt(this, subX, 30, east ? 'EAST →' : '← WEST', 8, east ? PAL.sun2 : PAL.sky2);
-      p.add(tag as any); subX += Math.round(tag.width) + 8; budget = 23;
+      p.add(txt(this, 35, 38, east ? 'EAST →' : '← WEST', 8, east ? PAL.sun2 : PAL.sky2, { align: 'center' }).setOrigin(0.5, 0) as any);
     }
-    let country = c?.country ?? '';
-    const line = () => [country, ...must, ...bits].filter(Boolean).join(' · ');
-    let sub = line();
-    while (sub.length > budget && bits.length) { bits.pop(); sub = line(); }
-    while (sub.length > budget && country.length > 3) { country = country.slice(0, -2) + '…'; sub = line(); }
-    if (sub.length > budget) { country = ''; sub = line(); }
-    p.add(txt(this, subX, 30, sub, 8, PAL.gray2) as any);
-    if (typeof fare === 'number') p.add(txt(this, 326, 12, `$${Math.round(fare)}`, 8, PAL.sun2).setOrigin(1, 0.5) as any);
-    if (!this.preview) p.add(txt(this, 326, 36, 'GO →', 12, PAL.neon).setOrigin(1, 0.5) as any);
-    p.setSize(336, 56); p.setInteractive(new Phaser.Geom.Rectangle(168, 28, 336, 56), Phaser.Geom.Rectangle.Contains);
+    p.add(nameL as any); p.add(sub as any);
+    // right column: fare on top, LONG HAUL under it, GO at the bottom on a small plate
+    if (typeof fare === 'number') p.add(txt(this, RX + RW - 2, 7, `$${Math.round(fare)}`, 8, PAL.sun2).setOrigin(1, 0) as any);
+    if ((leg as any).longHaul) p.add(txt(this, RX + RW - 2, 21, 'LONG HAUL', 8, PAL.pink).setOrigin(1, 0) as any);
+    if (!this.preview) { const gx = RX + RW - 58, gy = h - 27;
+      notchRect(g, gx, gy, 58, 20, PAL.ink, 1, 1); notchRect(g, gx + 1, gy + 1, 56, 18, PAL.sea2, 1, 1); g.fillStyle(PAL.sea0, 1).fillRect(gx + 2, gy + 2, 54, 16); g.fillStyle(PAL.sea1, 1).fillRect(gx + 2, gy + 2, 54, 2);
+      const go = txt(this, gx + 29, gy + 4, 'GO →', 8, PAL.neon, { align: 'center' }).setOrigin(0.5, 0); p.add(go as any); }
+    p.setSize(336, h); p.setInteractive(new Phaser.Geom.Rectangle(168, h / 2, 336, h), Phaser.Geom.Rectangle.Contains);
     p.on('pointerdown', () => this.tweens.add({ targets: p, scaleX: 0.98, scaleY: 0.96, duration: 60, yoyo: true }));
     p.on('pointerup', (ptr: Phaser.Input.Pointer) => { if (this.preview || Math.abs(ptr.downY - ptr.upY) > 12) return; this.go(leg); });
     return p;

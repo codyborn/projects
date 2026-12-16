@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import type { RunState, City, Settings } from '../core/types';
 import { CONTINENT_OF } from '../core/types';
 import { PAL, hex } from '../core/palette';
-import { makeCanvas, ditherGradient, R, P, glyph, rng, Ctx } from '../art/pixel';
+import { makeCanvas, bands, R, P, glyph, rng, lighter, darker, Ctx } from '../art/pixel';
 import { renderGlobe } from '../art/globe';
 import { drawStampGlyph } from '../art/sprites';
 
@@ -20,13 +20,13 @@ function body(ctx: Ctx, s: string, x: number, y: number, c: number) { text(ctx, 
 export function setShareFont(f: Record<string, string[]>) { Object.assign(GLYPHS, f); }
 import STRINGS from '../data/strings.json';
 const ENDING_TEXT: Record<string, string> = STRINGS.share;
-/** Word-wrap to `cols` characters, at most `max` lines (last line gets an ellipsis). */
-function wrapLines(s: string, cols: number, max: number): string[] {
+/** Word-wrap to `cols` characters; a word longer than a line is broken across lines. Never truncates. */
+function wrapLines(s: string, cols: number): string[] {
   const out: string[] = []; let line = '';
-  for (const w of s.split(/\s+/)) { if (!w) continue; if ((line + ' ' + w).trim().length > cols) { if (line) out.push(line); line = w; if (out.length === max) break; } else line = (line + ' ' + w).trim(); }
-  if (out.length < max && line) out.push(line);
-  if (out.length > max) out.length = max;
-  const joined = out.join(' ').length; if (joined < s.trim().length && out.length) { const l = out[out.length - 1]; out[out.length - 1] = (l.length > cols - 1 ? l.slice(0, cols - 1) : l) + '…'; }
+  for (let w of s.split(/\s+/)) { if (!w) continue;
+    while (w.length > cols) { if (line) { out.push(line); line = ''; } out.push(w.slice(0, cols)); w = w.slice(cols); }
+    if ((line + ' ' + w).trim().length > cols) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); }
+  if (line) out.push(line);
   return out;
 }
 function causeOf(state: RunState): string {
@@ -37,36 +37,60 @@ function causeOf(state: RunState): string {
   return last ? last.text : state.ending?.text ?? '';
 }
 
+/* GBA-style dialog box drawn into the card: ink rim with notched corners, a light inner line, a recessed shade, the fill, rivets */
+function box(ctx: Ctx, x: number, y: number, w: number, h: number, fill: number, border: number) {
+  R(ctx, x + 2, y + 2, w, h, PAL.ink); R(ctx, x + 1, y, w - 2, h, PAL.ink); R(ctx, x, y + 1, w, h - 2, PAL.ink);
+  R(ctx, x + 1, y + 1, w - 2, h - 2, border); R(ctx, x + 2, y + 2, w - 4, h - 4, darker(fill)); R(ctx, x + 3, y + 3, w - 6, h - 6, fill);
+  for (const [rx, ry] of [[x + 4, y + 4], [x + w - 6, y + 4], [x + 4, y + h - 6], [x + w - 6, y + h - 6]]) { R(ctx, rx, ry, 2, 2, lighter(border)); P(ctx, rx + 1, ry + 1, PAL.ink); }
+}
 export async function renderShareCard(state: RunState, cities: City[], settings?: Settings): Promise<HTMLCanvasElement> {
   const W = 270, H = 480; // x4 = 1080x1920
+  const M = 18, COLS = Math.floor((W - 2 * M - 8) / 8), LH = 12;   // body text: 'pix7' 8px advance, 12px lines
+  const win = state.ending?.kind === 'win';
+  const cause = wrapLines(causeOf(state), COLS), ending = wrapLines(ENDING_TEXT[state.ending?.kind || 'quit'] || '', COLS);
+  const statLines = [`DAY ${state.day} / 365`, `HEALTH ${Math.max(0, Math.round(state.health))}   MOOD ${Math.max(0, Math.round(state.mood))}`, typeof (state as any).money === 'number' ? `${state.visited.length} CITIES   $${Math.max(0, Math.round((state as any).money)).toLocaleString('en-US')} LEFT` : `${state.visited.length} CITIES   ${Object.values(state.stamps).filter(s => s === 'gold').length} GOLD STAMPS`, `${state.lostItems.length} ITEMS LOST   ${state.coffeeMornings} COFFEES`].flatMap(l => l.length <= COLS ? [l] : wrapLines(l, COLS));
+  // measure the text block so the globe takes whatever height is left (the footer is pinned to the bottom)
+  const footTop = H - 84, textH = (statLines.length + ending.length + cause.length + 1) * LH + 30;
+  const stripH = 40, globeTop = 46, globeBot = footTop - 10 - textH - stripH - 18;
+  const gr = Math.max(36, Math.min(74, Math.floor((globeBot - globeTop) / 2) - 3));
   const small = makeCanvas(W, H, ctx => {
-    ditherGradient(ctx, 0, 0, W, H, [PAL.night0, PAL.night1, PAL.dusk0, PAL.night1]);
-    const r = rng(state.seed || 1); for (let i = 0; i < 120; i++) P(ctx, r.int(0, W - 1), r.int(0, H - 1), r.chance(0.3) ? PAL.white : PAL.gray1);
-    text(ctx, 'THE NOMAD TRAIL', 24, 18, PAL.sun3, 2);
-    body(ctx, state.ending?.kind === 'win' ? STRINGS.share.circumnavigated : STRINGS.share.didNotMakeIt, 24, 36, state.ending?.kind === 'win' ? PAL.neon : PAL.pink);
+    bands(ctx, 0, 0, W, H, [PAL.night0, PAL.night1, PAL.night1, PAL.night2, PAL.dusk0, PAL.dusk0, PAL.night1]);
+    const r = rng(state.seed || 1); for (let i = 0; i < 120; i++) { const x = r.int(0, W - 1), y = r.int(0, H - 1); P(ctx, x, y, r.chance(0.3) ? PAL.white : PAL.gray1); if (r.chance(0.08)) { P(ctx, x - 1, y, PAL.gray1); P(ctx, x + 1, y, PAL.gray1); P(ctx, x, y - 1, PAL.gray1); P(ctx, x, y + 1, PAL.gray1); } }
+    // outer frame
+    const rim = win ? PAL.sun1 : PAL.dusk2;
+    R(ctx, 0, 0, W, 3, PAL.ink); R(ctx, 0, H - 3, W, 3, PAL.ink); R(ctx, 0, 0, 3, H, PAL.ink); R(ctx, W - 3, 0, 3, H, PAL.ink);
+    R(ctx, 3, 3, W - 6, 1, rim); R(ctx, 3, H - 4, W - 6, 1, rim); R(ctx, 3, 3, 1, H - 6, rim); R(ctx, W - 4, 3, 1, H - 6, rim);
+    // title: drop-shadowed 2x logo, then the verdict
+    text(ctx, 'THE NOMAD TRAIL', M + 1, 15, PAL.dusk1, 2); text(ctx, 'THE NOMAD TRAIL', M, 14, PAL.sun3, 2);
+    body(ctx, win ? STRINGS.share.circumnavigated : STRINGS.share.didNotMakeIt, M, 32, win ? PAL.neon : PAL.pink);
     // globe
-    const cur = cities.find(c => c.id === state.cityId); const rot = cur ? -cur.lon : 0;
-    renderGlobe(ctx, W / 2, 128, 74, cities, state.visited, state.cityId, state.route.length ? state.route : state.visited, { rotation: rot });
-    // passport strip
-    R(ctx, 16, 212, W - 32, 44, PAL.white); R(ctx, 16, 212, W - 32, 1, PAL.gray2); R(ctx, 16, 255, W - 32, 1, PAL.gray2);
+    const cur = cities.find(c => c.id === state.cityId); const rot = cur ? -cur.lon : 0; const gcy = globeTop + gr + 3;
+    renderGlobe(ctx, W / 2, gcy, gr, cities, state.visited, state.cityId, state.route.length ? state.route : state.visited, { rotation: rot });
+    // passport strip: a cream page with the last seven stamps
+    let y = gcy + gr + 10;
+    box(ctx, M - 4, y, W - 2 * M + 8, stripH, PAL.white, PAL.earth2);
     const vis = state.visited.map(id => cities.find(c => c.id === id)).filter((c): c is City => !!c).slice(-7);
-    vis.forEach((c, i) => { const x = 24 + i * 33, y = 220; const gold = state.stamps[c.id] === 'gold'; const col = gold ? PAL.sun1 : [PAL.red, PAL.sky0, PAL.grass1, PAL.dusk2][i % 4];
-      for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2; P(ctx, x + 14 + Math.cos(ang) * 13, y + 14 + Math.sin(ang) * 13, col); } drawStampGlyph(ctx, c.stampIcon, x + 14, y + 14, col); });
-    // stats
-    const lines = [`DAY ${state.day} / 365`, `HEALTH ${Math.max(0, Math.round(state.health))}   MOOD ${Math.max(0, Math.round(state.mood))}`, typeof (state as any).money === 'number' ? `${state.visited.length} CITIES   $${Math.max(0, Math.round((state as any).money)).toLocaleString('en-US')} LEFT` : `${state.visited.length} CITIES   ${Object.values(state.stamps).filter(s => s === 'gold').length} GOLD STAMPS`, `${state.lostItems.length} ITEMS LOST   ${state.coffeeMornings} COFFEES`];
-    lines.forEach((l, i) => body(ctx, l, 24, 266 + i * 12, PAL.gray2));
-    body(ctx, ENDING_TEXT[state.ending?.kind || 'quit'] || '', 24, 316, state.ending?.kind === 'win' ? PAL.sun2 : PAL.red);
-    // the reason, three lines max (27 cols in the wider font), then score
-    wrapLines(causeOf(state), 27, 3).forEach((l, i) => body(ctx, l, 24, 330 + i * 12, PAL.white));
-    body(ctx, `SCORE ${Math.round(state.ending?.score ?? 0)}`, 24, 368, PAL.white);   /* belt and braces: an old save can still hold a float */
-    if (settings?.bestScore) body(ctx, `BEST ${Math.round(settings.bestScore)}`, 120, 368, PAL.gray1);
-    // continents: the second goal
+    vis.forEach((c, i) => { const x = M + 1 + i * 33, sy = y + 6; const gold = state.stamps[c.id] === 'gold'; const col = gold ? PAL.sun0 : [PAL.night3, PAL.sky0, PAL.grass0, PAL.dusk2][i % 4];
+      for (let a = 0; a < 48; a++) { const ang = a / 48 * Math.PI * 2; P(ctx, x + 14 + Math.cos(ang) * 13, sy + 14 + Math.sin(ang) * 13, col); if (a % 2 === 0) P(ctx, x + 14 + Math.cos(ang) * 11, sy + 14 + Math.sin(ang) * 11, col); }
+      drawStampGlyph(ctx, c.stampIcon, x + 14, sy + 14, col); if (gold) { P(ctx, x + 2, sy + 2, PAL.sun2); P(ctx, x + 26, sy + 3, PAL.sun2); } });
+    y += stripH + 10;
+    // stats + verdict + cause + score, in one dialog box sized to its lines
+    box(ctx, M - 4, y, W - 2 * M + 8, textH, PAL.night1, rim);
+    let ty = y + 8; statLines.forEach(l => { body(ctx, l, M + 4, ty, PAL.gray2); ty += LH; }); ty += 4;
+    R(ctx, M + 2, ty - 3, W - 2 * M - 4, 1, PAL.night3);
+    ending.forEach(l => { body(ctx, l, M + 4, ty, win ? PAL.sun2 : PAL.red); ty += LH; });
+    cause.forEach(l => { body(ctx, l, M + 4, ty, PAL.white); ty += LH; }); ty += 4;
+    body(ctx, `SCORE ${Math.round(state.ending?.score ?? 0)}`, M + 4, ty, PAL.sun3);   /* belt and braces: an old save can still hold a float */
+    if (settings?.bestScore) body(ctx, `BEST ${Math.round(settings.bestScore)}`, M + 4 + 14 * 8, ty, PAL.gray1);
+    // continents: the second goal (a lit pip per continent reached)
     { const visited = new Set(state.visited.map(id => cities.find(c => c.id === id)).filter((c): c is City => !!c).map(c => CONTINENT_OF[c.region] as string));
       const all: [string, string][] = [['North America', 'N.AM'], ['South America', 'S.AM'], ['Europe', 'EUR'], ['Africa', 'AFR'], ['Asia', 'ASIA']];
-      let x = 24; all.forEach(([name, short]) => { const lit = visited.has(name); R(ctx, x, 387, 4, 4, lit ? PAL.neon : PAL.gray0); body(ctx, short, x + 6, 384, lit ? PAL.neon : PAL.gray0); x += 6 + short.length * 8 + 6; }); }
+      let x = M; all.forEach(([name, short]) => { const lit = visited.has(name); R(ctx, x, footTop + 3, 5, 5, PAL.ink); R(ctx, x + 1, footTop + 4, 3, 3, lit ? PAL.neon : PAL.gray0); if (lit) P(ctx, x + 1, footTop + 4, PAL.sea3);
+        body(ctx, short, x + 8, footTop, lit ? PAL.neon : PAL.gray1); x += 8 + short.length * 8 + 6; }); }
     // QR + url
-    { const qr = QRCode.create('https://cit.earth/trail', { errorCorrectionLevel: 'L' }); const n = qr.modules.size, m = 2, pad = 3, box = n * m + pad * 2; const qx = W - 16 - box, qy = 392; R(ctx, qx, qy, box, box, PAL.white); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.modules.get(y, x)) R(ctx, qx + pad + x * m, qy + pad + y * m, m, m, PAL.ink); }
-    body(ctx, 'PLAY AT', 24, 404, PAL.gray1); body(ctx, 'CIT.EARTH/TRAIL', 24, 416, PAL.neon); body(ctx, STRINGS.share.tagline1, 24, 434, PAL.gray1);
+    { const qr = QRCode.create('https://cit.earth/trail', { errorCorrectionLevel: 'L' }); const n = qr.modules.size, m = 2, pad = 3, bx = n * m + pad * 2; const qx = W - M - bx, qy = H - 12 - bx;
+      R(ctx, qx - 1, qy - 1, bx + 2, bx + 2, PAL.ink); R(ctx, qx, qy, bx, bx, PAL.white); for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) if (qr.modules.get(yy, xx)) R(ctx, qx + pad + xx * m, qy + pad + yy * m, m, m, PAL.ink); }
+    body(ctx, 'PLAY AT', M, H - 62, PAL.gray1); body(ctx, 'CIT.EARTH/TRAIL', M, H - 50, PAL.neon); body(ctx, STRINGS.share.tagline1, M, H - 32, PAL.gray1);
   });
   const big = document.createElement('canvas'); big.width = W * 4; big.height = H * 4; const bc = big.getContext('2d')!; bc.imageSmoothingEnabled = false; bc.drawImage(small, 0, 0, big.width, big.height);
   return big;

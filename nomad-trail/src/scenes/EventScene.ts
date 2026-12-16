@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { Audio } from '../audio/synth';
 import type { Effects, GameEvent } from '../core/types';
-import { PAL, txt, hex } from '../ui/theme';
+import { PAL, txt, hex, measureText, fitSize, drawFrame, tagRect, PAD, GAME_H } from '../ui/theme';
 import { Button } from '../ui/Button';
-import { Panel, dimmer } from '../ui/Panel';
+import { dimmer } from '../ui/Panel';
 import { typewrite } from '../ui/typewriter';
 import { Sim, Data, getRun, putRun, pendingChoices, fmtText, mitigatedLine } from '../ui/simBridge';
 import { launchOnTop } from '../ui/overlay';
@@ -30,28 +30,35 @@ export class EventScene extends Phaser.Scene {
     const text = fill(mitigated ? mitigatedLine(run, ev) : ev.text);       // one or the other, never both; the line can depend on which item saved you
     const pend = run.pendingEvent === ev.id ? pendingChoices(run) : null; const choices = (pend?.choices ?? []) as any[];
     this.choices = choices; this.onDone = data.onDone; this.evId = ev.id;
-    // measure first, then lay out: title height and body height decide the panel size
-    const PX = 16, PW = 328, TOP = 100;
-    const header = txt(this, 180, TOP + 12, `DAY ${run.day} · ${(city?.name ?? '').toUpperCase()}`, 8, PAL.gray2).setOrigin(0.5, 0);
-    const title = txt(this, 180, TOP + 28, fill(ev.title).toUpperCase(), 12, PAL.sun2, { align: 'center', wrap: 290 }).setOrigin(0.5, 0);
-    const bodyY = TOP + 28 + Math.max(14, title.height) + 12;
-    const body = txt(this, PX + 16, bodyY, text, 10, PAL.white, { wrap: PW - 32 }); const bodyH = Math.max(40, body.height); body.setText('');
-    const ROW = 72; const choiceRows = choices.length ? Math.min(3, choices.length) : 1;
-    /* measure the effects line before sizing anything: at two lines it used to run under the CONTINUE button, which
-       sat at a fixed offset. Now the button is placed below whatever the line actually measures. */
+    // measure everything first, then size the dialog to it and centre it: title strip (day · city over the title), body, effects / choices, button
+    const PW = 328, PX = 16, IW = PW - 6 - 2 * (PAD + 8);
+    const headS = `DAY ${run.day} · ${(city?.name ?? '').toUpperCase()}`, titleS = fill(ev.title).toUpperCase();
+    const headH = measureText(headS, 8, IW).h, titleSize = fitSize(titleS, 12, IW, 40), titleH = measureText(titleS, titleSize, IW).h;
+    const stripH = 6 + headH + 2 + titleH + 6;
+    const bodyH = Math.max(28, measureText(text, 8, IW).h);
     const effText = this.fmt(mitigated && ev.mitigatedEffects ? ev.mitigatedEffects : ev.effects);
-    const effProbe = txt(this, 180, 0, effText, 8, PAL.gray2, { align: 'center', wrap: 296 }).setOrigin(0.5, 0);
-    const effH = Math.ceil(effProbe.height); effProbe.destroy();
-    const footerH = choices.length ? choiceRows * ROW + 8 : effH + 14 + 44 + 16;   // line, gap, button, padding
-    const panelH = Math.min(560, bodyY - TOP + bodyH + 16 + footerH);
-    dimmer(this, 0.7).setDepth(-2); const p = new Panel(this, PX, TOP, PW, panelH, { fill: PAL.night1, border: PAL.sun1 }); p.setDepth(-1); p.setScale(0.96); this.tweens.add({ targets: p, scaleX: 1, scaleY: 1, duration: 140, ease: 'Back.Out' });
+    const effH = measureText(effText, 8, IW).h;
+    const BTN = 44, rows = choices.slice(0, 3).map(c => measureText(this.fmt(c.effects), 8, IW).h);
+    const footerH = choices.length ? rows.reduce((s, h) => s + BTN + 6 + h + 10, 0) : effH + 12 + BTN + 2;
+    const PH = 3 + stripH + 2 + 12 + bodyH + 14 + footerH + 14;
+    const TOP = Math.max(12, Math.round((GAME_H - PH) / 2));
+    dimmer(this, 0.7).setDepth(-2);
+    const p = this.add.container(PX, TOP).setDepth(-1); const g = this.add.graphics(); p.add(g);
+    drawFrame(g, 0, 0, PW, PH, { fill: PAL.night1, border: PAL.sun1, title: stripH, strip: PAL.night0 }); tagRect(p, 0, 0, PW, PH);
+    // a small warning glyph either side of the strip: the GB "!" balloon
+    for (const bx of [10, PW - 20]) { g.fillStyle(PAL.ink, 1).fillRect(bx, 9, 10, 12); g.fillStyle(PAL.sun1, 1).fillRect(bx + 1, 10, 8, 10); g.fillStyle(PAL.sun2, 1).fillRect(bx + 1, 10, 8, 1); g.fillStyle(PAL.ink, 1).fillRect(bx + 4, 12, 2, 4).fillRect(bx + 4, 17, 2, 2); }
+    p.setScale(0.96); this.tweens.add({ targets: p, scaleX: 1, scaleY: 1, duration: 140, ease: 'Back.Out' });
+    const header = txt(this, 180, TOP + 3 + 6, headS, 8, PAL.gray2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
+    const title = txt(this, 180, TOP + 3 + 6 + headH + 2, titleS, titleSize, PAL.sun2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
+    const bodyY = TOP + 3 + stripH + 2 + 12;
+    const body = txt(this, PX + 3 + PAD + 8, bodyY, text, 8, PAL.white, { wrap: IW }); body.setText('');
     header.setDepth(1); title.setDepth(1); body.setDepth(1);
     const tw = typewrite(this, body, text, 60); this.input.once('pointerdown', () => tw.skip());
     tw.done.then(() => {
-      let y = bodyY + bodyH + 16 + 22;
-      if (choices.length) choices.slice(0, 3).forEach((c, i) => { const b = new Button(this, 180, y, c.label, () => { const s = Sim.resolveChoice(getRun(this), ev.id, i); putRun(this, s); data.onDone(); }, { w: 296, h: 44, fill: PAL.dusk0, size: 10 }); const eff = txt(this, 180, y + 28, this.fmt(c.effects), 8, PAL.gray2, { align: 'center', wrap: 296 }).setOrigin(0.5, 0); b.setAlpha(0); eff.setAlpha(0); this.tweens.add({ targets: [b, eff], alpha: 1, duration: 200, delay: i * 80 }); y += ROW; });
-      else { const eff = txt(this, 180, y - 8, effText, 8, PAL.gray2, { align: 'center', wrap: 296 }).setOrigin(0.5, 0);
-        new Button(this, 180, eff.y + effH + 14 + 22, 'CONTINUE', () => data.onDone(), { w: 296, h: 44, fill: PAL.dusk0 }); }
+      let y = bodyY + bodyH + 14;
+      if (choices.length) choices.slice(0, 3).forEach((c, i) => { const b = new Button(this, 180, y + BTN / 2, c.label, () => { const s = Sim.resolveChoice(getRun(this), ev.id, i); putRun(this, s); data.onDone(); }, { w: IW, h: BTN, fill: PAL.dusk0, size: 8 }); const eff = txt(this, 180, y + BTN + 6, this.fmt(c.effects), 8, PAL.gray2, { align: 'center', wrap: IW }).setOrigin(0.5, 0); b.setAlpha(0); eff.setAlpha(0); this.tweens.add({ targets: [b, eff], alpha: 1, duration: 200, delay: i * 80 }); y += BTN + 6 + rows[i] + 10; });
+      else { const eff = txt(this, 180, y, effText, 8, PAL.gray2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
+        new Button(this, 180, y + effH + 12 + BTN / 2, 'CONTINUE', () => data.onDone(), { w: 200, h: BTN, fill: PAL.dusk0 }); }
     });
   }
   private choices: any[] = []; private onDone: () => void = () => {}; private evId = '';

@@ -12,7 +12,8 @@ import creditsJson from './data/credits.json';
 import { puzzleById } from './minigames/work/sample';
 import { POOLS } from './minigames/workout/pools';
 import { Button } from './ui/Button';
-import { txt, rect } from './ui/theme';
+import { txt, rect, measureText } from './ui/theme';
+import { Panel } from './ui/Panel';
 
 const PUZZLES = puzzlesJson as unknown as Puzzle[];
 const CITIES = citiesJson as unknown as City[]; const DISHES = dishesJson as unknown as Dish[]; const LEVELS = levelsJson as unknown as any[];
@@ -20,8 +21,12 @@ export class PlayEndScene extends Phaser.Scene {
   constructor() { super('PlayEnd'); }
   create(d: { title: string; result?: MinigameResult; replay: () => void }) {
     rect(this, 0, 0, 360, 640, PAL.night0);
-    txt(this, 180, 200, d.title.toUpperCase(), 14, PAL.sun2, { align: 'center', wrap: 320 }).setOrigin(0.5);
-    if (d.result) txt(this, 180, 240, `score ${Math.round(d.result.score)}${d.result.perfect ? ' · PERFECT' : d.result.failed ? ' · failed' : ''}`, 10, PAL.gray2).setOrigin(0.5);
+    /* a titled dialog sized to the (wrapped) title and score line */
+    const IW = 296, title = d.title.toUpperCase(), th = measureText(title, 14, IW).h, sc = d.result ? `score ${Math.round(d.result.score)}${d.result.perfect ? ' · PERFECT' : d.result.failed ? ' · failed' : ''}` : '';
+    const sh = sc ? measureText(sc, 8, IW).h + 8 : 0, ph = 16 + th + sh + 14, py = 270 - ph;
+    new Panel(this, 20, py, 320, ph, { fill: PAL.night1, border: PAL.sun1 });
+    txt(this, 180, py + 14, title, 14, PAL.sun2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
+    if (sc) txt(this, 180, py + 14 + th + 8, sc, 8, PAL.gray2, { align: 'center', wrap: IW }).setOrigin(0.5, 0);
     new Button(this, 180, 320, 'REPLAY', () => d.replay(), { w: 240, fill: PAL.sea1 });
     new Button(this, 180, 380, 'BACK TO REVIEW', () => { location.href = 'review/#quickplay'; }, { w: 240, fill: PAL.dusk0 });
     new Button(this, 180, 440, 'PLAY THE GAME', () => { location.href = './'; }, { w: 240, h: 44, size: 10, fill: PAL.night2 });

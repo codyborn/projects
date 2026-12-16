@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
-import { PAL, txt } from '../ui/theme';
+import { PAL, txt, measureText, drawFrame, notchRect, tagRect, PAD } from '../ui/theme';
 import { Button } from '../ui/Button';
-import { Panel } from '../ui/Panel';
 import { Audio } from '../audio/synth';
 import { Data, getSettings } from '../ui/simBridge';
 import { drawDish } from '../minigames/dishArt';
@@ -10,9 +9,10 @@ import { launchOnTop } from '../ui/overlay';
 import { recordDish } from '../ui/simBridge';
 
 const W = 360, H = 640;
-/* the dish texture is 96x64, so it is drawn at 0.78 to leave room for the name and score inside the card */
-const COLS = 3, CW = 104, CH = 108, GAP = 8, ART = 0.78;
-const GRID_X = (W - (COLS * CW + (COLS - 1) * GAP)) / 2, GRID_TOP = 96;
+/* the dish texture is 96x64 and is drawn at 1x (whole pixels) in a recessed window; the card height is set by the
+   longest dish name, wrapped, so every card in the grid is the same size and nothing spills */
+const COLS = 3, CW = 110, GAP = 5, ART = 1, NAME_W = CW - 6 - 2 * PAD - 2;
+const GRID_X = (W - (COLS * CW + (COLS - 1) * GAP)) / 2, GRID_TOP = 84, HEAD_H = 76, FOOT_Y = H - 62;
 /* scroll feel: how long the list takes to reach the finger, how long a throw lasts, how hard the ends push back */
 /* DECAY_MS 430 puts the throw between iOS 'normal' (~500) and 'fast' (~100). STOP_PXS is where it is called
    finished: below half a pixel a frame the list is only nudging the pixel grid, which reads as never settling. */
@@ -30,19 +30,26 @@ export class RecipesScene extends Phaser.Scene {
     const dishes = Data.dishes as Dish[];
     const cooked = dishes.filter(d => best[d.id] !== undefined).length;
 
-    this.content = this.add.container(0, 0).setDepth(2);
+    this.content = this.add.container(0, 0).setDepth(2); (this.content as any).__scroll = true;
+    const nameH = Math.max(...dishes.map(d => measureText(d.name, 8, NAME_W).h)); const CH = 3 + 4 + 66 + 6 + nameH + 4 + 14 + 6 + 3;
+    const mask = this.make.graphics({}); mask.fillRect(0, HEAD_H, W, FOOT_Y - HEAD_H); this.content.setMask(mask.createGeometryMask());
     dishes.forEach((d, i) => {
       const col = i % COLS, row = Math.floor(i / COLS);
       const x = GRID_X + col * (CW + GAP), y = GRID_TOP + row * (CH + GAP);
       const has = best[d.id] !== undefined;
-      const card = new Panel(this, x, y, CW, CH, { fill: has ? PAL.night1 : PAL.night0, border: has ? PAL.night3 : PAL.night2 });
-      this.content.add(card as any);
-      const img = this.add.image(x + CW / 2, y + 30, drawDish(this, d.id, undefined, d.art)).setScale(ART);
+      const card = this.add.graphics(); const inner = drawFrame(card, x, y, CW, CH, { fill: has ? PAL.night1 : PAL.night0, border: has ? PAL.night3 : PAL.night2, rivets: false }); tagRect(card, x, y, CW, CH);
+      /* the plate window: ink rim, a darker table with a dithered edge */
+      card.fillStyle(PAL.ink, 1).fillRect(inner.x + 3, inner.y + 4, inner.w - 6, 66); card.fillStyle(has ? PAL.night2 : PAL.night1, 1).fillRect(inner.x + 4, inner.y + 5, inner.w - 8, 64);
+      card.fillStyle(has ? PAL.night3 : PAL.night2, 1); for (let xx = inner.x + 4; xx < inner.x + inner.w - 4; xx += 2) card.fillRect(xx, inner.y + 5, 1, 1);
+      this.content.add(card);
+      const img = this.add.image(x + CW / 2, inner.y + 5 + 32, drawDish(this, d.id, undefined, d.art)).setScale(ART);
       if (!has) img.setTint(PAL.night2);                                  /* a dish you have never cooked is a silhouette */
       this.content.add(img);
       const name = has ? d.name : '???';
-      this.content.add(txt(this, x + CW / 2, y + 62, name, 8, has ? PAL.white : PAL.gray0, { align: 'center', wrap: CW - 12 }).setOrigin(0.5, 0) as any);
-      this.content.add(txt(this, x + CW / 2, y + CH - 15, has ? `best ${best[d.id]}` : 'not cooked', 8, has ? PAL.neon : PAL.gray0, { align: 'center' }).setOrigin(0.5, 0) as any);
+      this.content.add(txt(this, x + CW / 2, inner.y + 4 + 66 + 6, name, 8, has ? PAL.white : PAL.gray1, { align: 'center', wrap: NAME_W }).setOrigin(0.5, 0) as any);
+      /* the score sits on a small plaque at the foot of the card */
+      const py = y + CH - 3 - 6 - 14; notchRect(card, x + 8, py - 1, CW - 16, 16, has ? PAL.sea0 : PAL.night1, 1, 1);
+      this.content.add(txt(this, x + CW / 2, py + 1, has ? `best ${best[d.id]}` : 'not cooked', 8, has ? PAL.neon : PAL.gray1, { align: 'center', wrap: NAME_W }).setOrigin(0.5, 0) as any);
       if (has) {
         const hit = this.add.rectangle(x + CW / 2, y + CH / 2, CW, CH, PAL.white, 0).setInteractive({ useHandCursor: true });
         hit.on('pointerup', () => this.cook(d));
@@ -50,10 +57,13 @@ export class RecipesScene extends Phaser.Scene {
       }
     });
 
-    txt(this, W / 2, 28, 'RECIPES', 18, PAL.sun2).setOrigin(0.5).setDepth(5);
-    txt(this, W / 2, 52, `${cooked} of ${dishes.length} cooked · tap to cook again`, 8, PAL.gray2, { align: 'center', wrap: 320 }).setOrigin(0.5, 0).setDepth(5);
+    /* header band: opaque, so the grid scrolls under it rather than under the title */
+    { const g = this.add.graphics().setDepth(4); g.fillStyle(PAL.night0, 1).fillRect(0, 0, W, HEAD_H); g.fillStyle(PAL.ink, 1).fillRect(0, HEAD_H - 2, W, 1); g.fillStyle(PAL.night3, 1).fillRect(0, HEAD_H - 1, W, 1);
+      const pg = drawFrame(g, W / 2 - 84, 10, 168, 36, { fill: PAL.dusk0, border: PAL.sun1 }); tagRect(g, W / 2 - 84, 10, 168, 36); void pg; }
+    txt(this, W / 2, 14, 'RECIPES', 18, PAL.sun2).setOrigin(0.5, 0).setDepth(5);
+    txt(this, W / 2, 52, `${cooked} of ${dishes.length} cooked · tap to cook again`, 8, PAL.gray2, { align: 'center', wrap: 340 }).setOrigin(0.5, 0).setDepth(5);
     const rows = Math.ceil(dishes.length / COLS);
-    this.maxScroll = Math.max(0, GRID_TOP + rows * (CH + GAP) + 12 - (H - 64));
+    this.maxScroll = Math.max(0, GRID_TOP + rows * (CH + GAP) + 8 - FOOT_Y);
 
     /* Scrolling, the way a phone does it. Four things matter and the first three were missing:
        · the finger's position is a *target*, chased with a 35 ms time constant. Touch events arrive coalesced and at
@@ -89,8 +99,8 @@ export class RecipesScene extends Phaser.Scene {
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { this.vel = 0; this.aim = this.scrollY = Phaser.Math.Clamp(this.scrollY + dy * 0.6, 0, this.maxScroll); });
     this.dragGuard = () => moved;
 
-    this.add.rectangle(W / 2, H - 32, W, 64, PAL.night0).setDepth(9);
-    new Button(this, W / 2, H - 32, 'BACK', () => { Audio.playSfx('back'); this.scene.start(this.backKey || 'Title'); }, { w: 200, h: 40, fill: PAL.dusk0, size: 12 }).setDepth(10);
+    { const g = this.add.graphics().setDepth(9); g.fillStyle(PAL.night0, 1).fillRect(0, FOOT_Y, W, H - FOOT_Y); g.fillStyle(PAL.ink, 1).fillRect(0, FOOT_Y, W, 1); g.fillStyle(PAL.night3, 1).fillRect(0, FOOT_Y + 1, W, 1); }
+    new Button(this, W / 2, H - 30, 'BACK', () => { Audio.playSfx('back'); this.scene.start(this.backKey || 'Title'); }, { w: 200, h: 44, fill: PAL.dusk0, size: 12 }).setDepth(10);
     this.cameras.main.fadeIn(200, 0, 0, 0);
   }
   private dragGuard: () => boolean = () => false;
