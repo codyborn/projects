@@ -93,3 +93,31 @@ export function glyph(ctx: Ctx, pat: string[], x: number, y: number, c: number, 
   pat.forEach((row, ry) => { for (let rx = 0; rx < row.length; rx++) if (row[rx] === '1' || row[rx] === '#') R(ctx, x + rx * s, y + ry * s, s, s, c); });
 }
 export const PALX = PAL;
+
+/* ---------- shade ramps (dark -> light) for 3-4 tone materials, light from the top-left ---------- */
+export const RAMPS: Record<string, number[]> = {
+  night: [PAL.ink, PAL.night0, PAL.night1, PAL.night2, PAL.night3, PAL.gray1], dusk: [PAL.night1, PAL.dusk0, PAL.dusk1, PAL.dusk2, PAL.dusk3, PAL.pink],
+  sun: [PAL.dusk2, PAL.sun0, PAL.sun1, PAL.sun2, PAL.sun3, PAL.white], sky: [PAL.night2, PAL.sky0, PAL.sky1, PAL.sky2, PAL.sky3, PAL.white],
+  sea: [PAL.night0, PAL.sea0, PAL.sea1, PAL.sea2, PAL.sea3, PAL.white], grass: [PAL.night0, PAL.grass0, PAL.grass1, PAL.grass2, PAL.grass3, PAL.white],
+  earth: [PAL.ink, PAL.earth0, PAL.earth1, PAL.earth2, PAL.earth3, PAL.sun3], gray: [PAL.ink, PAL.gray0, PAL.gray1, PAL.gray2, PAL.white],
+  red: [PAL.dusk1, PAL.red, PAL.sun0], neon: [PAL.sea1, PAL.neon, PAL.sea3], pink: [PAL.dusk3, PAL.pink, PAL.sun3],
+};
+const SHADE = new Map<number, { d: number; l: number }>();
+for (const r of Object.values(RAMPS)) for (let i = 1; i < r.length - 1; i++) if (!SHADE.has(r[i])) SHADE.set(r[i], { d: r[i - 1], l: r[i + 1] });
+SHADE.set(PAL.ink, { d: PAL.ink, l: PAL.night1 }); SHADE.set(PAL.white, { d: PAL.gray2, l: PAL.white });
+/** One step lighter / darker along the color's palette ramp (palette colors only; unknown colors come back unchanged). */
+export const lighter = (c: number) => SHADE.get(c)?.l ?? c;
+export const darker = (c: number) => SHADE.get(c)?.d ?? c;
+/** A lit block: 1px dark outline, fill, 1px light top + left, 1px dark bottom + right (the base of most props). */
+export function shadeRect(ctx: Ctx, x: number, y: number, w: number, h: number, fill: number, line: number = PAL.ink) {
+  R(ctx, x, y, w, h, line); R(ctx, x + 1, y + 1, w - 2, h - 2, fill);
+  if (w > 3 && h > 3) { R(ctx, x + 1, y + 1, w - 2, 1, lighter(fill)); R(ctx, x + 1, y + 1, 1, h - 2, lighter(fill)); R(ctx, x + 1, y + h - 2, w - 2, 1, darker(fill)); R(ctx, x + w - 2, y + 2, 1, h - 3, darker(fill)); }
+}
+/** 50% checkerboard dither of color c over a region (phase 0/1 flips the pattern): the GB-era stand-in for a blend. */
+export function checker(ctx: Ctx, x: number, y: number, w: number, h: number, c: number, phase = 0) {
+  for (let yy = 0; yy < h; yy++) for (let xx = (yy + phase) & 1; xx < w; xx += 2) P(ctx, x + xx, y + yy, c);
+}
+/** Banded vertical ramp: hard steps between palette colors (no dithering) for skies, water, metal. */
+export function bands(ctx: Ctx, x: number, y: number, w: number, h: number, stops: number[]) {
+  const n = stops.length; for (let i = 0; i < n; i++) { const y0 = Math.round(y + (h * i) / n), y1 = Math.round(y + (h * (i + 1)) / n); R(ctx, x, y0, w, y1 - y0, stops[i]); }
+}

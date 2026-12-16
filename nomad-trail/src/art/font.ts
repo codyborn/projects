@@ -173,6 +173,17 @@ export function pixFont(size: number): { key: string; fontSize: number } {
   if (size <= 31) return { key: 'pix7', fontSize: CW7 * 3 };
   return { key: 'pix7', fontSize: CW7 * 4 };
 }
+/** Nominal sizes, one per integer pixel-font tier, largest last: txt(..., size) with any of these lands on exactly that tier. */
+export const PIX_SIZES = [8, 12, 16, 24, 32] as const;
+/** Exact metrics of the tier a nominal size snaps to (every font is monospaced): adv = px per char, lineH = px per line as
+ *  BitmapText measures it (glyph cell + line spacing), glyphH = visible cell height, gap = the spacing under each line. */
+export function pixMetrics(size: number): { key: string; fontSize: number; scale: number; adv: number; lineH: number; glyphH: number; gap: number } {
+  const f = pixFont(size); const s7 = f.key === 'pix7'; const scale = f.fontSize / (s7 ? CW7 : CW);
+  const cw = s7 ? CW7 : CW, ch = s7 ? CH7 : CH;
+  return { ...f, scale, adv: cw * scale, lineH: (ch + 2) * scale, glyphH: ch * scale, gap: 2 * scale };
+}
+/** The tier index (0 = 'pix7' x1 body ... 4 = 'pix7' x4) of a nominal size. */
+export function pixTier(size: number) { return size <= 11 ? 0 : size <= 13 ? 1 : size <= 23 ? 2 : size <= 31 ? 3 : 4; }
 /** Convenience: bitmap text with palette tint. size 1 -> 'pix' (8px line), 2 -> 'pix2' (16px). */
 export function ptext(scene: Phaser.Scene, x: number, y: number, text: string, color: number = PAL.white, size: 1 | 2 = 1) {
   const t = scene.add.bitmapText(x, y, size === 2 ? 'pix2' : 'pix', text); t.setTint(color); return t;
