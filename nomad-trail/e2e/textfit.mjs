@@ -41,7 +41,7 @@ await pg.evaluate(() => {
         /* BitmapText reports the line spacing under the last line as height: the visible glyphs end 2px x scale higher */
         const gap = o.type === 'BitmapText' ? 2 * (o.fontSize / (o.font === 'pix7' ? 8 : 6)) * sy : 0;
         const left = ox + o.x - w * (o.originX ?? 0), top = oy + o.y - h * (o.originY ?? 0);
-        acc.push({ t, left, top, right: left + w, bottom: top + h - gap, depth: d, nested, masked: masked || !!o.mask, order: ord });
+        acc.push({ t, left, top, right: left + w, bottom: top + h - gap, depth: d, nested, masked: masked || !!o.mask, order: ord, small: o.type === 'BitmapText' && o.font === 'pix' && o.fontSize * sy < 12, mono: o.type === 'Text' });
       }
       return acc;
     };
@@ -78,7 +78,7 @@ await pg.evaluate(() => {
       const dimmed = (L) => dimmers.some(c => above(c, L));
       const live = all.filter(L => !hidden(L) && !dimmed(L));
       /* half under a panel drawn later (a hint line running under the tray, a label under a button) is as bad as spilling */
-      for (const L of live) { const c = covers.find(c => above(c, L) && Math.min(L.right, c.x + c.w) - Math.max(L.left, c.x) > 2 && Math.min(L.bottom, c.y + c.h) - Math.max(L.top, c.y) > 2);
+      for (const L of live) { const c = covers.find(c => above(c, L) && Math.min(L.right, c.x + c.w) - Math.max(L.left, c.x) > 0 && Math.min(L.bottom, c.y + c.h) - Math.max(L.top, c.y) > 0);
         if (c) out.push({ scene: key, text: L.t.slice(0, 44), why: 'under a panel', box: [Math.round(L.left), Math.round(L.top), Math.round(L.right), Math.round(L.bottom)], panel: [Math.round(c.x), Math.round(c.y), Math.round(c.x + c.w), Math.round(c.y + c.h)] }); }
       /* labels on top of each other, at any depth (a heading drawn over its own sub-line is as unreadable as two at one depth).
          The same string twice is a drop shadow, not a clash. */
@@ -90,6 +90,10 @@ await pg.evaluate(() => {
         if (rows > 0 && cols > -3) out.push({ scene: key, text: `${A.t.slice(0, 20)} / ${B.t.slice(0, 20)}`, why: cols > 2 ? 'labels overlap' : 'labels touch', box: [Math.round(Math.max(A.left, B.left)), Math.round(Math.min(A.right, B.right))] });
       }
       for (const L of live) {
+        /* house rules: bitmap pixel fonts only, never smaller than 'pix7' x1, and wrap instead of cutting a word off with an ellipsis */
+        if (L.mono) out.push({ scene: key, text: L.t.slice(0, 44), why: 'browser font', box: [Math.round(L.left), Math.round(L.top)] });
+        if (L.small) out.push({ scene: key, text: L.t.slice(0, 44), why: 'below min size', box: [Math.round(L.left), Math.round(L.top)] });
+        if (/\p{L}\u2026/u.test(L.t)) out.push({ scene: key, text: L.t.slice(0, 44), why: 'truncated', box: [Math.round(L.left), Math.round(L.right)] });
         /* a label inside a container may be scrolled off on purpose (the Pack tray, the Recipes grid): only loose labels are held to the screen */
         if (!L.nested && (L.left < -1 || L.right > W + 1)) out.push({ scene: key, text: L.t.slice(0, 44), why: 'off screen', box: [Math.round(L.left), Math.round(L.right)] });
         /* past the top or bottom of the screen: loose labels, and labels in containers that are not masked scrollers */
@@ -127,6 +131,8 @@ for (const city of CITY_IDS) {
   await sleep(500); await audit(`arrival:${city}`, ['City']);
 }
 await pg.evaluate(() => window.__nomad.goto('Pack')); await sleep(800); await audit('pack', ['Pack']);
+await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east', 4242); }); await sleep(800); await audit('pack:empty', ['Pack']);
+await pg.evaluate(() => { const n = window.__nomad; n.autoPack('balanced'); n.goto('Pack'); }); await sleep(800); await audit('pack:full', ['Pack']);
 await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east'); n.autoPack('balanced'); n.depart(); });
 await sleep(1100); await audit('route:first pick', ['Route']);   /* the longest list in the game: 11 legs, both directions, the overflow hint */
 await pg.evaluate(() => window.__nomad.goto('Passport', { back: 'Title' })); await sleep(900); await audit('passport', ['Passport']);

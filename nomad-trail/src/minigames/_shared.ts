@@ -206,6 +206,7 @@ export class MinigameFrame {
       if (d) extras.forEach(o => { if (typeof o.y === 'number') o.y += d; });
       y = Math.max(y, eBot + d + 10);
     }
+    if (pinned) y = Math.max(y, top0 + (opts.height ?? 340) - 8 - 46 - 14);   /* something the caller placed itself (the workout athlete) keeps the old card height */
     if (this.hard > 0.3) { const lo = add(txt(s, W / 2, y, 'low energy: everything feels slower', 8, PAL.pink).setDepth(902)) as unknown as Label; lo.setOrigin(0.5, 0); setLabelWrap(lo, IW); (lo as any).setCenterAlign?.(); own.push(lo); y += Math.ceil(labelHeight(lo)) + 6; }
     /* changed your mind: BACK cancels the activity; the city restores the state from before the tap */
     /* BACK and READY are one centred group: widths + gap, then split either side of the card's midline */
@@ -214,7 +215,6 @@ export class MinigameFrame {
     const groupW = canBack ? backW + gap + readyW : readyW;
     const left = W / 2 - groupW / 2;
     const backX = left + backW / 2, readyX = canBack ? left + backW + gap + readyW / 2 : W / 2;
-    if (pinned) y = Math.max(y, top0 + (opts.height ?? 340) - 8 - 46 - 14);   /* something the caller placed itself (the workout athlete) keeps the old card height */
     const btnY = y + 8 + 23; const ph = btnY + 24 + 14 - top0;
     /* centre the finished card (unless the caller pinned its extras), keeping it on screen */
     const top = pinned ? top0 : Math.round(Math.max(30, Math.min(H - ph - 8, H / 2 - ph / 2))); const sh = top - top0;
