@@ -1,8 +1,9 @@
-// Hand-authored pixel art for every dish: a vessel plus 2 to 5 layers, drawn on a 96x64 canvas in 2 px chunks
+// Hand-authored pixel art for every dish: a vessel plus 2 to 5 layers, drawn on a 48x32 grid, rim-shaded, shown as 96x64 in 2 px chunks
 // (a 48x32 grid) with 1 px ink outlines. Palette colours only. `drawDish(scene, id, upTo)` renders the vessel plus the
 // first `upTo` layers (progressive reveal while cooking) and caches the texture under `dish_<id>_<n>`.
 import type Phaser from 'phaser';
 import { PAL, type PalKey } from '../core/palette';
+import { rimShade, upscale } from './workout/art';
 
 export type Vessel = 'plate' | 'bowl' | 'board' | 'mat' | 'stick' | 'glass' | 'cone' | 'basket' | 'boat' | 'slice' | 'pan' | 'grill' | 'tagine' | 'thali' | 'tray' | 'stonebowl' | 'paper';
 export type Shape = 'friesup' | 'friestilt' | 'conefront' | 'mound' | 'slices' | 'noodles' | 'sauce' | 'cubes' | 'leaves' | 'egg' | 'steam' | 'sprinkles' | 'wedge' | 'patty' | 'bun' | 'bunbottom' | 'fries' | 'sticks'
@@ -10,9 +11,9 @@ export type Shape = 'friesup' | 'friestilt' | 'conefront' | 'mound' | 'slices' |
 export interface Layer { s: Shape; c?: PalKey; c2?: PalKey; c3?: PalKey; x?: number; y?: number; w?: number; h?: number; n?: number; }
 export interface DishArtSpec { vessel: Vessel; vc?: PalKey; layers: Layer[]; }
 
-const U = 2;                       // pixels per grid unit
+const U = 1;                       // drawn at one pixel per grid unit, shaded, then scaled 2x (so the art is identical to the old 2 px chunks)
 const GW = 48, GH = 32;            // grid size (96x64 px)
-export const DISH_TEX_W = GW * U, DISH_TEX_H = GH * U;
+export const DISH_TEX_W = GW * 2, DISH_TEX_H = GH * 2;
 
 // Content anchor per vessel (grid units): where the food sits.
 const ANCHOR: Record<Vessel, { x: number; y: number }> = {
@@ -196,14 +197,18 @@ const GENERIC: DishArtSpec = { vessel: 'plate', layers: [{ s: 'mound', c: 'earth
 
 export function specFor(dishId: string, art?: string): DishArtSpec { return dishArtSpecs[art ?? dishId] ?? dishArtSpecs[dishId] ?? GENERIC; }
 
-/** Render the vessel plus the first `upTo` layers onto a canvas (upTo defaults to all). */
+/** Render the vessel plus the first `upTo` layers onto a canvas (upTo defaults to all). Each piece is drawn on its own 48 x 32 grid canvas
+ *  and rim-shaded there (lit top-left edges, shaded bottom-right, ink outlines count as edges), then laid down in order, given a soft
+ *  floor shadow, and scaled 2x so every grid unit is a 2 px block. */
 export function renderDishCanvas(dishId: string, upTo?: number, art?: string): HTMLCanvasElement {
-  const spec = specFor(dishId, art); const canvas = document.createElement('canvas'); canvas.width = DISH_TEX_W; canvas.height = DISH_TEX_H;
-  const ctx = canvas.getContext('2d')!; ctx.imageSmoothingEnabled = false; const p = new Px(ctx);
-  drawVessel(p, spec.vessel, spec.vc);
+  const spec = specFor(dishId, art); const out = document.createElement('canvas'); out.width = GW; out.height = GH;
+  const octx = out.getContext('2d')!; octx.imageSmoothingEnabled = false;
+  const piece = (draw: (p: Px) => void) => { const c = document.createElement('canvas'); c.width = GW; c.height = GH; const ctx = c.getContext('2d')!; ctx.imageSmoothingEnabled = false; draw(new Px(ctx)); rimShade(ctx, GW, GH, [PAL.ink], true); octx.drawImage(c, 0, 0); };
+  const sh = new Px(octx); sh.ellipseRaw(24, 29, 19, 2.2, 'night0');   // the shadow it casts on the counter
+  piece(p => drawVessel(p, spec.vessel, spec.vc));
   const n = upTo === undefined ? spec.layers.length : Math.max(0, Math.min(spec.layers.length, upTo));
-  for (let i = 0; i < n; i++) drawLayer(p, spec.vessel, spec.layers[i], i);
-  return canvas;
+  for (let i = 0; i < n; i++) piece(p => drawLayer(p, spec.vessel, spec.layers[i], i));
+  return upscale(out, 2);
 }
 
 /** Texture key for the dish with `upTo` layers (cached per scene texture manager). */

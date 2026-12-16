@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { PAL } from '../core/palette';
 import type { City, Region } from '../core/types';
-import { makeCanvas, ditherGradient, R, P, line, circle, rng, seedOf, speckle, Ctx } from './pixel';
+import { makeCanvas, R, P, line, circle, rng, seedOf, speckle, Ctx, lighter, darker, outline } from './pixel';
 
 export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
 export type Climate = City['climate'];
@@ -25,17 +25,36 @@ type Drawer = (ctx: Ctx, w: number, hy: number, layer: 'far' | 'mid' | 'near', c
 
 function mountains(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typeof rng>, amp: number, jag: number, snow?: number) {
   let x = 0; const pts: number[] = []; while (x <= w) { pts.push(hy - r.int(amp * 0.3, amp)); x += jag; }
-  for (let px = 0; px < w; px++) { const i = Math.floor(px / jag), t = (px % jag) / jag; const y = Math.round(pts[i] * (1 - t) + (pts[Math.min(i + 1, pts.length - 1)]) * t); R(ctx, px, y, 1, hy - y + 2, c); if (snow !== undefined && y < hy - amp * 0.6) R(ctx, px, y, 1, Math.min(3, hy - y), snow); }
+  const prof: number[] = []; for (let px = 0; px < w; px++) { const i = Math.floor(px / jag), t = (px % jag) / jag; const y = Math.round(pts[i] * (1 - t) + (pts[Math.min(i + 1, pts.length - 1)]) * t); prof.push(y); R(ctx, px, y, 1, hy - y + 2, c); if (snow !== undefined && y < hy - amp * 0.6) R(ctx, px, y, 1, Math.min(3, hy - y), snow); }
+  ridgeLight(ctx, prof, hy, c, snow);
+}
+/** Lit ridges, light from the top-left: slopes that rise to the right get a 1 px rim and a dithered lit face under it, falling slopes a dithered shade. */
+function ridgeLight(ctx: Ctx, prof: number[], hy: number, c: number, snow?: number) {
+  const lt = lighter(c), dk = darker(c); if (lt === c && dk === c) return;
+  for (let px = 1; px < prof.length - 1; px++) { const y = prof[px], rising = prof[px + 1] < y || prof[px - 1] > y, falling = prof[px + 1] > y && prof[px - 1] <= y; const depth = Math.min(10, hy - y - 2); if (depth < 3) continue;
+    const top = snow !== undefined && y < hy - 4 ? y + 3 : y;
+    if (rising) { if (top === y) P(ctx, px, y, lt); for (let k = 1; k < Math.min(depth, 4); k++) if (((px + top + k) & 1) === 0) P(ctx, px, top + k, lt); }
+    else for (let k = 2; k < Math.min(depth, 6); k++) if (((px + top + k) & 1) === 0) P(ctx, px, top + k, dk); }
 }
 /** Like mountains(), but snow only caps the highest peaks (capFrac of the amplitude) instead of lining every upper slope. */
 function peaks(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typeof rng>, amp: number, jag: number, snow: number, capFrac = 0.82) {
   let x = 0; const pts: number[] = []; while (x <= w) { pts.push(hy - r.int(amp * 0.3, amp)); x += jag; }
-  for (let px = 0; px < w; px++) { const i = Math.floor(px / jag), t = (px % jag) / jag; const y = Math.round(pts[i] * (1 - t) + (pts[Math.min(i + 1, pts.length - 1)]) * t); R(ctx, px, y, 1, hy - y + 2, c); if (y < hy - amp * capFrac) R(ctx, px, y, 1, Math.min(4, Math.round((hy - amp * capFrac - y) * 0.6) + 1), snow); }
+  const prof: number[] = []; for (let px = 0; px < w; px++) { const i = Math.floor(px / jag), t = (px % jag) / jag; const y = Math.round(pts[i] * (1 - t) + (pts[Math.min(i + 1, pts.length - 1)]) * t); prof.push(y); R(ctx, px, y, 1, hy - y + 2, c); }
+  ridgeLight(ctx, prof, hy, c);
+  /* snow caps: lit white on the rising (left-facing) side, gray2 in shade, with a ragged dithered lower edge */
+  for (let px = 0; px < w; px++) { const y = prof[px]; if (y < hy - amp * capFrac) { const d = Math.min(5, Math.round((hy - amp * capFrac - y) * 0.6) + 1); const lit = px + 1 < w && prof[px + 1] < y || px > 0 && prof[px - 1] > y;
+    R(ctx, px, y, 1, d, lit ? snow : (snow === PAL.white ? PAL.gray2 : snow)); if (px % 2 === 0) P(ctx, px, y + d, lit ? snow : PAL.gray2); } }
 }
 function buildings(ctx: Ctx, w: number, hy: number, c: number, win: number, r: ReturnType<typeof rng>, minH: number, maxH: number, minW: number, maxW: number, lit = 0.35) {
-  let x = -r.int(0, 8); while (x < w) { const bw = r.int(minW, maxW), bh = r.int(minH, maxH); R(ctx, x, hy - bh, bw, bh + 2, c);
-    for (let wy = hy - bh + 3; wy < hy - 2; wy += 4) for (let wx = x + 2; wx < x + bw - 2; wx += 3) if (r.chance(lit)) P(ctx, wx, wy, win);
-    if (r.chance(0.3)) R(ctx, x + Math.floor(bw / 2), hy - bh - r.int(3, 9), 1, 9, c); x += bw + r.int(1, 4); }
+  /* the main rng is consumed exactly as before (landmarks drawn after this keep their spots); roof details use their own */
+  const lt = lighter(c), dk = darker(c), wd = darker(win), q = rng(seedOf(`${w}|${hy}|${c}|${minH}|${maxH}`));
+  let x = -r.int(0, 8); while (x < w) { const bw = r.int(minW, maxW), bh = r.int(minH, maxH), top = hy - bh; R(ctx, x, top, bw, bh + 2, c);
+    if (bw >= 6) { R(ctx, x, top, 1, bh + 2, lt); R(ctx, x, top, bw - 1, 1, lt); R(ctx, x + bw - 1, top + 1, 1, bh + 1, dk); }   /* lit left face and roof edge, shaded right face */
+    if (bh > 24 && bw >= 10 && q.chance(0.35)) { R(ctx, x + 1, top + 6, bw - 2, 1, dk); }   /* a floor band */
+    for (let wy = top + 3; wy < hy - 2; wy += 4) for (let wx = x + 2; wx < x + bw - 2; wx += 3) { if (r.chance(lit)) { P(ctx, wx, wy, win); if (wy + 1 < hy - 2) P(ctx, wx, wy + 1, wd); } else if (bw >= 9) P(ctx, wx, wy, dk); }
+    if (bw >= 10 && q.chance(0.4)) { const tx = x + 2 + q.int(0, bw - 8); R(ctx, tx, top - 3, 4, 3, c); P(ctx, tx, top - 3, lt); R(ctx, tx + 1, top - 4, 2, 1, c); }   /* rooftop tank or plant room */
+    if (r.chance(0.3)) { const ah = r.int(3, 9), ax = x + Math.floor(bw / 2); R(ctx, ax, top - ah, 1, 9, c); P(ctx, ax, top - ah - 1, win === PAL.sky3 ? lt : PAL.red); }   /* antenna with a beacon */
+    x += bw + r.int(1, 4); }
 }
 /** Palms the size of the La Paz cacti (48 to 68 px) with real mass: a trunk 5 to 7 px wide at the base tapering to 3 to 4 px at
  *  the crown (shaded far side, ring marks), and a head that is a chunky canopy first (a solid irregular ellipse about as wide as the
@@ -120,10 +139,19 @@ function sandDunes(ctx: Ctx, w: number, hy: number, lit: number, shade: number, 
     x += dw - 8; }
 }
 function dunes(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typeof rng>) { let x = 0; while (x < w) { const dw = r.int(60, 120), dh = r.int(10, 26); for (let i = 0; i < dw; i++) { const y = Math.round(Math.sin((i / dw) * Math.PI) * dh); R(ctx, x + i, hy - y, 1, y + 2, c); } x += dw - 10; } }
-function trees(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typeof rng>, n: number, pine = true) { for (let i = 0; i < n; i++) { const x = r.int(0, w), h = r.int(10, 22); if (pine) for (let y = 0; y < h; y++) { const hw = Math.max(0, Math.round((y / h) * 5)); R(ctx, x - hw, hy - h + y, hw * 2 + 1, 1, c); } else { circle(ctx, x, hy - h, r.int(4, 7), c); R(ctx, x, hy - h, 1, h, c); } } }
+function trees(ctx: Ctx, w: number, hy: number, c: number, r: ReturnType<typeof rng>, n: number, pine = true) { const lt = lighter(c), dk = darker(c);
+  for (let i = 0; i < n; i++) { const x = r.int(0, w), h = r.int(10, 22);
+    if (pine) { for (let y = 0; y < h; y++) { const hw = Math.max(0, Math.round((y / h) * 5)); R(ctx, x - hw, hy - h + y, hw * 2 + 1, 1, c); if (y % 4 === 3 && hw > 1) { P(ctx, x - hw, hy - h + y, lt); P(ctx, x + hw, hy - h + y, dk); } } P(ctx, x, hy - h, lt); }
+    else { const cr = r.int(4, 7); R(ctx, x, hy - h, 1, h, dk); circle(ctx, x, hy - h, cr, c); circle(ctx, x - 1, hy - h - 1, Math.max(1, cr - 3), lt); } } }
 function neonSigns(ctx: Ctx, w: number, hy: number, r: ReturnType<typeof rng>, n: number) { const cols = [PAL.neon, PAL.pink, PAL.sun2, PAL.sky2, PAL.red]; for (let i = 0; i < n; i++) { const x = r.int(4, w - 12), y = hy - r.int(20, 70), sw = r.int(4, 10), sh = r.int(6, 16); R(ctx, x, y, sw, sh, r.pick(cols)); R(ctx, x + 1, y + 1, sw - 2, sh - 2, PAL.night1); for (let k = 0; k < 3; k++) P(ctx, x + 2, y + 2 + k * 3, r.pick(cols)); } }
 function flags(ctx: Ctx, w: number, hy: number, r: ReturnType<typeof rng>) { const cols = [PAL.sky1, PAL.white, PAL.red, PAL.grass2, PAL.sun2]; for (let s = 0; s < 3; s++) { const y0 = hy - r.int(50, 90), x0 = r.int(0, 40), x1 = x0 + r.int(120, 220); for (let x = x0; x < x1; x += 7) { const y = Math.round(y0 + Math.sin((x - x0) / (x1 - x0) * Math.PI) * 14); line(ctx, x, y, x + 6, y + 1, PAL.gray0); R(ctx, x + 1, y + 1, 4, 5, cols[(x / 7 | 0) % 5]); } } }
-function water(ctx: Ctx, w: number, y: number, h: number, tod: TimeOfDay, r: ReturnType<typeof rng>) { const cs = tod === 'night' ? [PAL.night1, PAL.night2] : tod === 'day' ? [PAL.sea1, PAL.sea2] : [PAL.sea0, PAL.dusk2]; R(ctx, 0, y, w, h, cs[0]); for (let i = 0; i < w * h / 14; i++) R(ctx, r.int(0, w), y + r.int(0, h - 1), r.int(2, 6), 1, cs[1]); }
+function water(ctx: Ctx, w: number, y: number, h: number, tod: TimeOfDay, r: ReturnType<typeof rng>) { const cs = tod === 'night' ? [PAL.night1, PAL.night2] : tod === 'day' ? [PAL.sea1, PAL.sea2] : [PAL.sea0, PAL.dusk2];
+  /* banded: a lighter strip toward the horizon, a dithered seam, deeper water below; ripples shorter and paler near the horizon (same rng use as before) */
+  const far = tod === 'night' ? PAL.night2 : tod === 'day' ? PAL.sea2 : PAL.dusk1, crest = tod === 'night' ? PAL.night3 : tod === 'day' ? PAL.sea3 : PAL.sun1, bandH = Math.max(2, Math.round(h * 0.22));
+  R(ctx, 0, y, w, h, cs[0]); R(ctx, 0, y, w, bandH, far); for (let yy = 0; yy < 3; yy++) for (let xx = (yy & 1); xx < w; xx += 2 + yy) P(ctx, xx, y + bandH + yy, far);
+  if (h > 3) R(ctx, 0, y, w, 1, crest);
+  for (let i = 0; i < w * h / 14; i++) { const rx = r.int(0, w), ry = r.int(0, h - 1), rw = r.int(2, 6); const near = ry > bandH + 2;
+    R(ctx, rx, y + ry, near ? rw : Math.max(1, rw - 2), 1, near ? cs[1] : crest); if (near && rw >= 5 && (rx + ry) % 3 === 0) P(ctx, rx + 1, y + ry - 1, crest); } }
 
 /* ---- near-layer ground fills (the band below the horizon down to the bottom of the canvas). Each city that uses one is in NO_GROUND. ---- */
 type Tones = { base: number; detail: number; dark: number };
@@ -447,19 +475,68 @@ export function resolveSkylineKey(cityId: string, region?: Region): string {
   return region ? REGION_FALLBACK[region] : 'boulder';
 }
 
+/* ---------------- shared sky, haze and cloud painters (GB-era: hard bands, ordered-dither seams, outlined puffs) ---------------- */
+const B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+/** Banded sky from y=0 to hh: one solid band per stop, the last 30% of each band an ordered-dither seam into the next. */
+function bandSky(ctx: Ctx, w: number, hh: number, stops: number[], y0 = 0) { const n = stops.length;
+  for (let yy = 0; yy < hh; yy++) { const y = y0 + yy, t = (yy / hh) * n, i = Math.min(n - 1, Math.floor(t)), f = t - i;
+    if (f < 0.7 || i >= n - 1) { R(ctx, 0, y, w, 1, stops[i]); continue; }
+    const th = (f - 0.7) / 0.3; R(ctx, 0, y, w, 1, stops[i]); for (let x = 0; x < w; x++) if ((B4[y & 3][x & 3] + 0.5) / 16 < th) P(ctx, x, y, stops[i + 1]); } }
+/** Stars: mostly single pixels, a few 4-point twinklers. */
+function stars(ctx: Ctx, w: number, y1: number, n: number, seed: number) { const q = rng(seed);
+  for (let i = 0; i < n; i++) { const x = q.int(1, w - 2), y = q.int(1, Math.max(2, y1)), k = q.next();
+    if (k < 0.07) { P(ctx, x, y, PAL.white); P(ctx, x - 1, y, PAL.gray1); P(ctx, x + 1, y, PAL.gray1); P(ctx, x, y - 1, PAL.gray1); P(ctx, x, y + 1, PAL.gray1); } else P(ctx, x, y, k < 0.35 ? PAL.white : k < 0.7 ? PAL.gray2 : PAL.gray1); } }
+/** A low sun: dithered halo, banded disc lit from the top-left, two cloud slits across its lower half. */
+function lowSun(ctx: Ctx, sx: number, sy: number, rad: number, slit: number) { sx = Math.round(sx); sy = Math.round(sy);
+  for (let y = -rad - 9; y <= rad + 9; y++) for (let x = -rad - 9; x <= rad + 9; x++) { const d = Math.hypot(x, y); if (d > rad + 1 && d < rad + 9 && (B4[(sy + y) & 3][(sx + x) & 3] + 0.5) / 16 < (rad + 9 - d) / 16) P(ctx, sx + x, sy + y, d < rad + 4 ? PAL.sun2 : PAL.sun1); }
+  circle(ctx, sx, sy, rad, PAL.sun2); circle(ctx, sx - 2, sy - 2, rad - 3, PAL.sun3); circle(ctx, sx - 4, sy - 4, Math.max(1, rad - 10), PAL.white);
+  R(ctx, sx - rad, sy + Math.round(rad * 0.35), rad * 2 + 1, 1, slit); R(ctx, sx - rad + 2, sy + Math.round(rad * 0.35) + 4, rad * 2 - 3, 2, slit); }
+/** A high daytime sun: small, white core, dithered halo. */
+function daySun(ctx: Ctx, sx: number, sy: number) { sx = Math.round(sx); sy = Math.round(sy);
+  for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) { const d = Math.hypot(x, y); if (d > 7 && d < 13 && ((sx + x + sy + y) & 1) === 0 && (B4[(sy + y) & 3][(sx + x) & 3]) < (13 - d) * 2.5) P(ctx, sx + x, sy + y, PAL.sky3); }
+  circle(ctx, sx, sy, 6, PAL.sun3); circle(ctx, sx - 1, sy - 1, 4, PAL.white); }
+/** A moon: halo dither, pale disc, craters, a shaded limb on the right. */
+function moon(ctx: Ctx, mx: number, my: number, rad: number, sky: number) { mx = Math.round(mx); my = Math.round(my);
+  for (let y = -rad - 6; y <= rad + 6; y++) for (let x = -rad - 6; x <= rad + 6; x++) { const d = Math.hypot(x, y); if (d > rad + 1 && d < rad + 6 && ((mx + x + my + y) & 1) === 0 && ((my + y) & 1) === 0) P(ctx, mx + x, my + y, lighter(sky)); }
+  circle(ctx, mx, my, rad, PAL.gray2); circle(ctx, mx - 1, my - 1, rad - 1, PAL.sun3); circle(ctx, mx - 2, my - 2, Math.max(1, rad - 4), PAL.white);
+  for (const [cx, cy, cr] of [[-3, 1, 2], [3, -3, 1], [2, 4, 1], [-1, -5, 1]] as const) { if (Math.abs(cx) + cr < rad) { R(ctx, mx + cx, my + cy, cr + 1, cr, PAL.gray2); P(ctx, mx + cx, my + cy - 1, PAL.white); } }
+  for (let y = -rad; y <= rad; y++) { const hw = Math.floor(Math.sqrt(rad * rad - y * y) + 0.5); P(ctx, mx + hw, my + y, PAL.gray1); if ((y & 1) === 0) P(ctx, mx + hw - 1, my + y, PAL.gray2); } }
+/** Atmospheric perspective: dither `col` over the opaque pixels of rows y0..y1, denser toward y1 (up to maxD). */
+function hazeOpaque(ctx: Ctx, w: number, y0: number, y1: number, col: number, maxD = 0.6) {
+  y0 = Math.max(0, Math.round(y0)); y1 = Math.min(ctx.canvas.height, Math.round(y1)); if (y1 <= y0) return;
+  const src = ctx.getImageData(0, y0, w, y1 - y0), sd = src.data;
+  const cr = (col >> 16) & 255, cg = (col >> 8) & 255, cb = col & 255;
+  for (let y = 0; y < y1 - y0; y++) { const th = maxD * (y + 1) / (y1 - y0); for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (sd[i + 3] === 0) continue; if ((B4[(y0 + y) & 3][x & 3] + 0.5) / 16 < th) { sd[i] = cr; sd[i + 1] = cg; sd[i + 2] = cb; } } }
+  ctx.putImageData(src, 0, y0); }
+type CloudTones = { hi: number; body: number; shade: number; line: number };
+const CLOUD: Record<TimeOfDay, CloudTones> = { day: { hi: PAL.white, body: PAL.white, shade: PAL.sky3, line: PAL.sky2 }, dusk: { hi: PAL.sun2, body: PAL.dusk3, shade: PAL.dusk2, line: PAL.dusk1 },
+  dawn: { hi: PAL.sun3, body: PAL.sun1, shade: PAL.dusk3, line: PAL.dusk2 }, night: { hi: PAL.night3, body: PAL.night2, shade: PAL.night1, line: PAL.night0 } };
+/** One outlined puff cloud: a flat base, 3-5 lobes, shade under, highlight on the top-left of each lobe. */
+function puff(ctx: Ctx, x: number, y: number, cw: number, t: CloudTones, q: ReturnType<typeof rng>) {
+  const n = cw < 30 ? 3 : cw < 60 ? 4 : 5, lobes: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, rad = Math.max(3, Math.round(cw * (0.12 + 0.12 * Math.sin(u * Math.PI)) + q.int(-1, 2))); lobes.push([Math.round(x - cw / 2 + u * cw), y - Math.round(rad * 0.45), rad]); }
+  const bx = x - Math.round(cw / 2) - 2, bw = cw + 4, bh = Math.max(3, Math.round(cw / 12));
+  for (const [cx, cy, rr] of lobes) circle(ctx, cx, cy, rr + 1, t.line); R(ctx, bx - 1, y - bh, bw + 2, bh + 2, t.line);
+  for (const [cx, cy, rr] of lobes) circle(ctx, cx, cy, rr, t.shade); R(ctx, bx, y - bh, bw, bh + 1, t.shade);
+  for (const [cx, cy, rr] of lobes) circle(ctx, cx - 1, cy - 1, rr - 1, t.hi);
+  for (const [cx, cy, rr] of lobes) circle(ctx, cx, cy, Math.max(1, rr - 2), t.body); R(ctx, bx + 1, y - bh, bw - 4, Math.max(1, bh - 2), t.body);
+  for (let k = bx + 2; k < bx + bw - 2; k += 2) P(ctx, k, y, t.shade); }
 /** Build a parallax skyline filling w x h (default 360x640). horizonY defaults to 62% down. */
 export function buildSkyline(scene: Phaser.Scene, cityIdOrRegion: string, tod: TimeOfDay, climate: Climate = 'temperate', w = 360, h = 640, horizonY = Math.round(h * 0.62), region?: Region): Skyline {
   const key = resolveSkylineKey(cityIdOrRegion, region ?? (cityIdOrRegion as Region));
   const draw = CITY[key] || CITY.boulder; const r = rng(seedOf(key));
   const sil = SIL[tod], win = WIN[tod];
   const mk = (name: string, cw: number, ch: number, fn: (ctx: Ctx) => void) => { const k = `sky_${key}_${tod}_${name}_${w}x${h}_${horizonY}`;   /* size in the key: the coffee window and the city vista draw the same city at different heights */ if (!scene.textures.exists(k)) scene.textures.addCanvas(k, makeCanvas(cw, ch, fn)); return k; };
-  const skyKey = mk('sky', w, h, ctx => { ditherGradient(ctx, 0, 0, w, horizonY + 20, SKY[tod]); if (tod === 'night' || tod === 'dawn') { const rr = rng(7); for (let i = 0; i < (tod === 'night' ? 90 : 25); i++) P(ctx, rr.int(0, w - 1), rr.int(0, horizonY - 40), rr.chance(0.3) ? PAL.white : PAL.gray2); }
-    if (tod === 'dusk' || tod === 'dawn') { const sx = tod === 'dusk' ? w * 0.125 : w * 0.35; circle(ctx, sx, horizonY - 30, 16, PAL.sun3); circle(ctx, sx, horizonY - 30, 12, PAL.sun2); }
-    if (tod === 'night') circle(ctx, w * 0.375, 90, 14, PAL.sun3), circle(ctx, w * 0.375 + 6, 86, 12, SKY.night[1]);
+  const skyKey = mk('sky', w, h, ctx => { const st = SKY[tod]; bandSky(ctx, w, horizonY + 20, st);
+    if (tod === 'night' || tod === 'dawn') stars(ctx, w, horizonY - 40, tod === 'night' ? 90 : 25, 7);
+    if (tod === 'dusk' || tod === 'dawn') lowSun(ctx, tod === 'dusk' ? w * 0.125 : w * 0.35, horizonY - 30, 16, tod === 'dusk' ? PAL.dusk3 : PAL.dusk2);
+    if (tod === 'night') moon(ctx, w * 0.375, Math.min(90, horizonY * 0.45), 9, st[1]);
+    if (tod === 'day') daySun(ctx, w * 0.82, Math.min(36, horizonY * 0.3));
+    if (tod !== 'night' && horizonY > 70) { const q = rng(seedOf(key + 'puffs')); for (let i = 0; i < 3; i++) { const cx = Math.round((i + 0.2 + q.next() * 0.5) * w * 0.68 / 3), cy = q.int(18, Math.max(20, Math.round(horizonY * 0.42))); puff(ctx, cx, cy, q.int(20, 40), CLOUD[tod], q); } }
     if (key === 'iceland' && tod === 'night') { for (let x = 0; x < w; x++) { const y = 120 + Math.round(Math.sin(x / 40) * 30); for (let k = 0; k < 40; k++) if ((x + k) % 3 === 0) P(ctx, x, y + k, k < 14 ? PAL.neon : k < 28 ? PAL.sea2 : PAL.dusk2); } }
     R(ctx, 0, horizonY + 20, w, h - horizonY - 20, GROUND[tod]); });
   const LW = w * 2; // layers are 2x wide for seamless wrap
-  const layer = (name: 'far' | 'mid' | 'near', c: number) => mk(name, LW, h, ctx => { const rr = rng(seedOf(key + name)); const hy = horizonY + (name === 'near' ? 60 : name === 'mid' ? 24 : 0); draw(ctx, LW, hy, name, c, win, rr, tod); if (name === 'near' && !NO_GROUND.has(key)) { R(ctx, 0, hy + 2, LW, h - hy - 2, GROUND[tod]); speckle(ctx, 0, hy + 2, LW, h - hy - 2, sil[2], 0.02, rr); R(ctx, 0, hy + 1, LW, 1, sil[1]); } });
+  const layer = (name: 'far' | 'mid' | 'near', c: number) => mk(name, LW, h, ctx => { const rr = rng(seedOf(key + name)); const hy = horizonY + (name === 'near' ? 60 : name === 'mid' ? 24 : 0); draw(ctx, LW, hy, name, c, win, rr, tod); if (name === 'far') hazeOpaque(ctx, LW, hy - 18, hy + 2, SKY[tod][SKY[tod].length - 1], tod === 'night' ? 0.35 : 0.45); else if (name === 'mid') hazeOpaque(ctx, LW, hy - 8, hy + 2, SKY[tod][SKY[tod].length - 1], 0.22); if (name === 'near' && !NO_GROUND.has(key)) { R(ctx, 0, hy + 2, LW, h - hy - 2, GROUND[tod]); speckle(ctx, 0, hy + 2, LW, h - hy - 2, sil[2], 0.02, rr); R(ctx, 0, hy + 1, LW, 1, sil[1]); } });
   const farK = layer('far', sil[0]), midK = layer('mid', sil[1]), nearK = layer('near', sil[2]);
   const container = scene.add.container(0, 0);
   const sky = scene.add.image(0, 0, skyKey).setOrigin(0);
@@ -509,93 +586,207 @@ export type TravelTransport = 'flight' | 'train' | 'bus' | 'ferry' | 'car' | 'ca
 export interface TravelScape { container: Phaser.GameObjects.Container; vehicle: Phaser.GameObjects.Container; vehicleY: number; update(dt: number): void; setProgress(p: number): void; destroy(): void; }
 /** Cloud blobs on a transparent wrapping canvas. */
 function clouds(ctx: Ctx, w: number, r: ReturnType<typeof rng>, n: number, tod: TimeOfDay, yMin: number, yMax: number, big = false) {
-  const lit = tod === 'day' ? PAL.white : tod === 'night' ? PAL.night3 : PAL.sun3, shade = tod === 'day' ? PAL.gray2 : tod === 'night' ? PAL.night2 : PAL.dusk3;
-  for (let i = 0; i < n; i++) { const x = r.int(0, w), y = r.int(yMin, yMax), cw = r.int(big ? 40 : 22, big ? 90 : 46), ch = Math.max(6, Math.round(cw / 4));
-    for (let k = 0; k < ch; k++) { const t = k / ch; const half = Math.round(cw / 2 * Math.sqrt(1 - Math.pow(t * 2 - 1, 2)) * (k < ch / 2 ? 0.7 + t * 0.6 : 1)); R(ctx, x - half, y - ch / 2 + k, half * 2, 1, k >= ch - 2 ? shade : lit); }
-    for (let b = 0; b < 3; b++) { const bx = x + r.int(-cw / 3, cw / 3), br = r.int(3, Math.max(4, ch / 2 + 2)); circle(ctx, bx, y - ch / 2 - br / 2 + 1, br, lit); } } }
-/** Pixel vehicles: drawn at 1x into a texture, shown at 2x. Frame 2 (if any) is the animation alternate. */
+  for (let i = 0; i < n; i++) { const x = r.int(0, w), y = r.int(yMin, yMax), cw = r.int(big ? 40 : 22, big ? 90 : 46); const seed = r.int(0, 1e6);
+    for (const ox of [0, -w, w]) if (x + ox + cw > -10 && x + ox - cw < w + 10) puff(ctx, x + ox, y, cw, CLOUD[tod], rng(seed)); } }   /* drawn at x and x +- w so the band wraps without a seam */
+/** Pixel vehicles: 64x32 at 1x, shown at 2x, wheels (or keel, or soles) on the bottom row. Shapes are filled first and given a 1 px ink
+ *  outline, then the details go on top; light from the top-left. Frame 1 is the animation alternate (wheel spokes, beacon, stride, wake). */
+function wheel(ctx: Ctx, cx: number, cy: number, rad: number, frame: 0 | 1) { circle(ctx, cx, cy, rad, PAL.ink); circle(ctx, cx, cy, rad - 1, PAL.gray0); if (rad >= 3) { circle(ctx, cx, cy, rad - 2, PAL.gray1); P(ctx, cx - 1, cy - 1, PAL.gray2); } P(ctx, cx + (frame ? 1 : -1), cy + (frame ? -1 : 1), PAL.ink); P(ctx, cx, cy, PAL.gray2); }
 function vehicleTexture(scene: Phaser.Scene, transport: TravelTransport, tod: TimeOfDay, frame: 0 | 1): string {
-  const key = `tv_${transport}_${tod}_${frame}`; if (scene.textures.exists(key)) return key;
-  const win = tod === 'day' ? PAL.sky2 : PAL.sun3; const W2 = 56, H2 = 26;
-  const cv = makeCanvas(W2, H2, ctx => {
+  const key = `tv2_${transport}_${tod}_${frame}`; if (scene.textures.exists(key)) return key;
+  const dark = tod !== 'day', glass = dark ? PAL.night2 : PAL.night3, lit = PAL.sun3, glint = dark ? PAL.night3 : PAL.sky2; const W2 = 64, H2 = 32;
+  const win = (x: number, y: number, w2: number, h2: number, on = true) => { R(ctx0!, x, y, w2, h2, dark && on ? lit : glass); if (dark && on) R(ctx0!, x, y + h2 - 1, w2, 1, PAL.sun2); else P(ctx0!, x, y, glint); };
+  let ctx0: Ctx | undefined;
+  const cv = makeCanvas(W2, H2, ctx => { ctx0 = ctx;
     switch (transport) {
-      case 'flight': { R(ctx, 6, 12, 40, 6, PAL.white); R(ctx, 46, 13, 8, 4, PAL.gray2); R(ctx, 5, 13, 1, 4, PAL.gray2); R(ctx, 46, 12, 4, 1, PAL.sky2);   /* fuselage, nose, cockpit glass */
-        for (let k = 0; k < 8; k++) R(ctx, 12 + k * 4, 14, 2, 2, win); R(ctx, 10, 6, 6, 7, PAL.red); R(ctx, 8, 5, 10, 2, PAL.red);   /* windows, tail fin */
-        R(ctx, 22, 17, 16, 2, PAL.gray1); R(ctx, 26, 19, 10, 3, PAL.gray1); R(ctx, 28, 22, 6, 2, PAL.gray0); R(ctx, 24, 9, 12, 3, PAL.gray2);   /* wing, engine, top wing */
-        R(ctx, 2, 12, 7, 2, PAL.gray2); if (frame) { P(ctx, 9, 4, PAL.red); P(ctx, 30, 24, PAL.neon); } break; }
-      case 'train': { R(ctx, 2, 8, 50, 12, PAL.red); R(ctx, 2, 8, 50, 3, PAL.white); R(ctx, 48, 6, 6, 14, PAL.red); R(ctx, 2, 20, 50, 2, PAL.ink);
-        for (let k = 0; k < 7; k++) R(ctx, 5 + k * 6, 12, 4, 5, win); R(ctx, 50, 11, 3, 5, win); R(ctx, 26, 8, 1, 12, PAL.ink);   /* lit windows, cab, coach join */
-        for (const wx of [8, 16, 34, 42]) { circle(ctx, wx, 22, 3, PAL.ink); P(ctx, wx + (frame ? 1 : -1), 22, PAL.gray2); } R(ctx, 52, 19, 2, 4, PAL.sun2); break; }
-      case 'bus': case 'car': { R(ctx, 4, 6, 46, 15, PAL.sun2); R(ctx, 4, 6, 46, 2, PAL.white); R(ctx, 4, 21, 46, 2, PAL.ink); for (let k = 0; k < 6; k++) R(ctx, 7 + k * 6, 9, 5, 6, win); R(ctx, 44, 8, 5, 8, win);
-        R(ctx, 6, 17, 42, 1, PAL.sun0); for (const wx of [12, 40]) { circle(ctx, wx, 22, 3, PAL.ink); P(ctx, wx + (frame ? 1 : -1), 22, PAL.gray2); } R(ctx, 50, 17, 2, 3, PAL.sun3); R(ctx, 3, 17, 2, 3, PAL.red); break; }
-      case 'campervan': { R(ctx, 3, 5, 48, 17, PAL.ink); R(ctx, 4, 6, 46, 15, PAL.sun3); R(ctx, 4, 14, 46, 1, PAL.earth3); R(ctx, 30, 6, 1, 15, PAL.earth3);
-        R(ctx, 42, 8, 7, 6, PAL.night2); R(ctx, 44, 9, 4, 2, PAL.sky2); R(ctx, 8, 8, 8, 6, PAL.night2); R(ctx, 19, 8, 8, 6, PAL.night2); if (tod !== 'day') { R(ctx, 9, 9, 6, 4, PAL.sun3); R(ctx, 20, 9, 6, 4, PAL.sun3); }
-        R(ctx, 8, 2, 38, 3, PAL.gray0); for (let k = 0; k < 4; k++) R(ctx, 10 + k * 10, 4, 2, 2, PAL.gray0); R(ctx, 44, 4, 4, 1, PAL.gray1);
-        for (const wx of [12, 40]) { circle(ctx, wx, 22, 3, PAL.ink); P(ctx, wx + (frame ? 1 : -1), 22, PAL.gray2); } R(ctx, 50, 15, 2, 3, PAL.sun3); R(ctx, 3, 15, 2, 3, PAL.red); break; }
-      case 'ferry': { R(ctx, 6, 14, 44, 6, PAL.ink); R(ctx, 7, 13, 42, 5, PAL.white); R(ctx, 6, 19, 44, 2, PAL.red); R(ctx, 12, 7, 30, 6, PAL.white); for (let k = 0; k < 6; k++) R(ctx, 15 + k * 5, 9, 3, 3, win);
-        R(ctx, 26, 2, 5, 5, PAL.sun2); R(ctx, 28, 0, 1, 2, PAL.gray1); R(ctx, 30 + (frame ? 2 : 0), 0, 2, 1, PAL.gray2);   /* funnel, mast, smoke puff */
-        for (let k = 0; k < 6; k++) R(ctx, 0 + k * 2, 21 + (k + frame) % 2, 2, 1, PAL.white); break; }
-      default: { /* trek: a pair of boots, alternating stride */ const a = frame ? 6 : 0;
-        R(ctx, 18 + a, 8, 6, 12, PAL.earth1); R(ctx, 16 + a, 18, 12, 5, PAL.earth0); R(ctx, 16 + a, 22, 13, 2, PAL.ink); R(ctx, 19 + a, 10, 4, 1, PAL.sun2); R(ctx, 19 + a, 13, 4, 1, PAL.sun2);
-        R(ctx, 30 - a, 10, 6, 10, PAL.earth1); R(ctx, 28 - a, 18, 12, 5, PAL.earth0); R(ctx, 28 - a, 22, 13, 2, PAL.ink); R(ctx, 31 - a, 12, 4, 1, PAL.sun2); R(ctx, 31 - a, 15, 4, 1, PAL.sun2);
-        R(ctx, 20, 0, 4, 8, PAL.earth3); R(ctx, 32, 2, 4, 8, PAL.earth3); break; } } });
+      case 'flight': {
+        R(ctx, 8, 12, 48, 8, PAL.white); R(ctx, 56, 13, 3, 7, PAL.white); R(ctx, 59, 14, 2, 5, PAL.white); R(ctx, 61, 16, 1, 3, PAL.white); R(ctx, 4, 12, 4, 6, PAL.white); R(ctx, 2, 12, 2, 4, PAL.white);   /* fuselage, nose, tail cone */
+        for (let k = 0; k < 10; k++) R(ctx, 3 + Math.round(k * 0.3), 2 + k, 5 + Math.round(k * 0.7), 1, PAL.red);   /* swept fin */
+        R(ctx, 1, 10, 10, 2, PAL.gray2);   /* tailplane */
+        for (let y = 18; y < 25; y++) R(ctx, 22 - (y - 18), y, 15 - (y - 18), 1, PAL.gray2);   /* wing, swept back toward the viewer */
+        R(ctx, 27, 21, 10, 5, PAL.gray2);   /* engine nacelle */
+        outline(ctx, W2, H2, PAL.ink);
+        R(ctx, 8, 18, 48, 2, PAL.gray2); R(ctx, 56, 18, 3, 1, PAL.gray2); R(ctx, 4, 16, 4, 2, PAL.gray2);   /* belly shade */
+        R(ctx, 6, 16, 52, 1, PAL.sky0); R(ctx, 8, 12, 46, 1, PAL.white); R(ctx, 9, 13, 40, 1, PAL.sky3);   /* cheat line, top light */
+        for (let k = 0; k < 13; k++) { const wx = 14 + k * 3; R(ctx, wx, 14, 2, 1, dark ? lit : PAL.night2); }   /* cabin windows */
+        R(ctx, 55, 14, 3, 1, PAL.night2); P(ctx, 57, 14, glint); R(ctx, 54, 15, 1, 1, PAL.night2);   /* cockpit */
+        for (let k = 0; k < 10; k++) if (k % 3 === 0) P(ctx, 5 + Math.round(k * 0.3), 3 + k, PAL.sun2); R(ctx, 4, 7, 4, 1, PAL.sun2);   /* fin stripe */
+        R(ctx, 22, 18, 14, 1, PAL.white); R(ctx, 18, 23, 6, 1, PAL.gray1); R(ctx, 27, 24, 10, 1, PAL.gray1); R(ctx, 36, 21, 1, 4, PAL.gray0); P(ctx, 28, 22, PAL.white);   /* wing light, flap, nacelle shade + intake */
+        P(ctx, 18, 24, frame ? PAL.red : PAL.ink); if (frame) { P(ctx, 30, 11, PAL.red); P(ctx, 2, 11, PAL.white); } break; }
+      case 'train': {
+        for (let y = 8; y < 27; y++) { const nose = y < 18 ? Math.round((18 - y) * 1.1) : 0; R(ctx, 1, y, 61 - nose, 1, PAL.white); }   /* two cars, sloped nose */
+        R(ctx, 3, 27, 56, 2, PAL.gray0); R(ctx, 34, 4, 10, 1, PAL.gray1); line(ctx, 36, 4, 40, 7, PAL.gray1); line(ctx, 42, 4, 38, 7, PAL.gray1);   /* bogie skirt, pantograph */
+        outline(ctx, W2, H2, PAL.ink);
+        R(ctx, 1, 8, 50, 1, PAL.gray2); R(ctx, 1, 9, 50, 1, PAL.white); R(ctx, 1, 24, 61, 2, PAL.gray2);   /* roof line, lower shade */
+        R(ctx, 1, 20, 61, 2, PAL.red); R(ctx, 1, 22, 61, 1, PAL.dusk1); R(ctx, 1, 12, 52, 5, PAL.night1);   /* livery stripe, window band */
+        for (let k = 0; k < 9; k++) if (k !== 5) win(3 + k * 6 - (k > 5 ? 1 : 0), 13, 4, 3);
+        R(ctx, 31, 9, 1, 17, PAL.ink); R(ctx, 30, 12, 1, 9, PAL.gray1);   /* coach join, door */
+        for (let y = 10; y < 17; y++) { const nose = y < 18 ? Math.round((18 - y) * 1.1) : 0; R(ctx, 56 - nose, y, 4, 1, glass); } P(ctx, 55, 13, glint); P(ctx, 56, 12, glint);   /* windscreen */
+        R(ctx, 59, 22, 2, 1, dark ? PAL.sun3 : PAL.sun2);   /* headlamp */
+        for (const wx of [7, 14, 40, 47]) wheel(ctx, wx, 29, 2, frame);
+        if (frame && dark) { P(ctx, 38, 3, PAL.neon); P(ctx, 39, 2, PAL.sky3); } break; }
+      case 'bus': {
+        R(ctx, 2, 6, 58, 21, PAL.sun2); R(ctx, 60, 8, 1, 17, PAL.sun2);   /* coach body, rounded nose */
+        outline(ctx, W2, H2, PAL.ink);
+        R(ctx, 2, 6, 58, 1, PAL.sun3); R(ctx, 2, 7, 1, 19, PAL.sun3); R(ctx, 2, 24, 59, 2, PAL.sun1); R(ctx, 2, 19, 59, 2, PAL.sun0); R(ctx, 2, 21, 59, 1, PAL.red);   /* lit roof edge, skirt shade, livery stripe */
+        R(ctx, 4, 9, 44, 8, PAL.night1); for (let k = 0; k < 7; k++) win(5 + k * 6, 10, 5, 6, k % 3 !== 1);   /* side windows */
+        R(ctx, 50, 9, 4, 14, PAL.night1); R(ctx, 51, 10, 2, 12, glass); P(ctx, 51, 10, glint);   /* door */
+        R(ctx, 55, 8, 5, 10, glass); line(ctx, 55, 9, 57, 15, glint); R(ctx, 55, 7, 5, 1, PAL.ink); R(ctx, 56, 7, 3, 1, dark ? PAL.sun2 : PAL.sun3);   /* windscreen, route sign */
+        R(ctx, 60, 21, 1, 2, PAL.sun3); R(ctx, 2, 21, 1, 2, PAL.red); R(ctx, 58, 25, 3, 1, PAL.gray2);   /* lamps, bumper */
+        for (const wx of [13, 47]) { circle(ctx, wx, 27, 5, PAL.ink); wheel(ctx, wx, 28, 4, frame); } break; }
+      case 'car': {
+        R(ctx, 6, 18, 52, 9, PAL.sky1); R(ctx, 58, 20, 2, 6, PAL.sky1); R(ctx, 4, 19, 2, 7, PAL.sky1);   /* body */
+        for (let y = 10; y < 18; y++) R(ctx, 16 - Math.round((y - 10) * 0.5), y, 30 + Math.round((y - 10) * 0.5) + Math.round((y - 10) * 0.9), 1, PAL.sky1);   /* cabin with raked screens */
+        R(ctx, 20, 4, 18, 6, PAL.earth1); R(ctx, 18, 9, 22, 1, PAL.gray1);   /* roof rack and the suitcase */
+        outline(ctx, W2, H2, PAL.ink);
+        R(ctx, 20, 4, 18, 1, PAL.earth2); R(ctx, 20, 4, 1, 5, PAL.earth2); R(ctx, 37, 5, 1, 4, PAL.earth0); R(ctx, 25, 4, 2, 6, PAL.sun2); R(ctx, 32, 4, 2, 6, PAL.sun2); R(ctx, 28, 3, 3, 1, PAL.ink);   /* suitcase: lit edge, straps, handle */
+        R(ctx, 16, 10, 30, 1, PAL.sky2); R(ctx, 5, 18, 53, 1, PAL.sky2); R(ctx, 4, 24, 56, 2, PAL.sky0); R(ctx, 6, 21, 50, 1, PAL.white);   /* lit roof and shoulder, rocker shade, trim */
+        for (let y = 11; y < 17; y++) { const l = 17 - Math.round((y - 10) * 0.5), r2 = 45 + Math.round((y - 10) * 0.9); R(ctx, l, y, 12, 1, glass); R(ctx, l + 14, y, r2 - l - 14, 1, glass); }   /* two windows, pillar between */
+        line(ctx, 34, 12, 37, 16, glint); line(ctx, 20, 12, 22, 16, glint); R(ctx, 30, 18, 1, 8, PAL.sky0); R(ctx, 33, 20, 3, 1, PAL.gray2);   /* glints, door seam, handle */
+        R(ctx, 58, 20, 2, 2, PAL.sun3); R(ctx, 4, 20, 2, 2, PAL.red);
+        for (const wx of [16, 47]) { circle(ctx, wx, 27, 5, PAL.ink); wheel(ctx, wx, 28, 4, frame); } break; }
+      case 'campervan': {
+        R(ctx, 4, 6, 54, 21, PAL.sun3); R(ctx, 58, 9, 2, 17, PAL.sun3); R(ctx, 8, 1, 40, 2, PAL.sun1); R(ctx, 10, 3, 2, 3, PAL.gray1); R(ctx, 44, 3, 2, 3, PAL.gray1);   /* body, surfboard on the rack */
+        outline(ctx, W2, H2, PAL.ink);
+        R(ctx, 4, 17, 56, 10, PAL.sea2); R(ctx, 4, 17, 56, 1, PAL.white); R(ctx, 4, 24, 56, 2, PAL.sea1); R(ctx, 4, 6, 54, 1, PAL.white); R(ctx, 4, 7, 1, 10, PAL.white);   /* two-tone paint, lit edges */
+        for (let k = 0; k < 8; k++) { P(ctx, 52 + Math.floor(k / 2), 18 + k, PAL.white); P(ctx, 59 - Math.floor(k / 2), 18 + k, PAL.white); }   /* the V on the nose */
+        R(ctx, 8, 1, 40, 1, PAL.sun2); R(ctx, 10, 2, 36, 1, PAL.white); R(ctx, 7, 3, 42, 1, PAL.gray0);   /* board stripe, rack bar */
+        for (const wx of [8, 20, 32]) { R(ctx, wx, 9, 9, 6, glass); if (dark) R(ctx, wx + 1, 10, 7, 4, lit); R(ctx, wx, 9, 2, 6, PAL.pink); R(ctx, wx + 7, 9, 2, 6, PAL.pink); }   /* curtained windows */
+        R(ctx, 46, 8, 1, 18, PAL.earth3); R(ctx, 49, 9, 8, 6, glass); line(ctx, 50, 10, 52, 14, glint);   /* door seam, cab window */
+        R(ctx, 59, 20, 1, 2, PAL.sun3); R(ctx, 4, 20, 1, 2, PAL.red);
+        for (const wx of [15, 46]) { circle(ctx, wx, 27, 5, PAL.ink); wheel(ctx, wx, 28, 4, frame); } break; }
+      case 'ferry': {
+        for (let y = 17; y < 28; y++) { const bow = Math.max(0, Math.round((y - 17) * 0.9)); R(ctx, 2 + Math.round(bow * 0.3), y, 60 - bow, 1, PAL.night2); }   /* hull, raked bow */
+        R(ctx, 8, 11, 44, 6, PAL.white); R(ctx, 16, 6, 28, 5, PAL.white); R(ctx, 36, 3, 6, 3, PAL.white); R(ctx, 26, 0, 6, 6, PAL.sun2);   /* decks, bridge, funnel */
+        outline(ctx, W2, H2, PAL.ink);
+        R(ctx, 2, 17, 60, 1, PAL.white); R(ctx, 3, 18, 58, 1, PAL.night3); for (let y = 24; y < 27; y++) { const bow = Math.round((y - 17) * 0.9); R(ctx, 2 + Math.round(bow * 0.3), y, 60 - bow, 1, PAL.red); }   /* rail, lit sheer, waterline paint */
+        R(ctx, 8, 15, 44, 2, PAL.gray2); R(ctx, 16, 10, 28, 1, PAL.gray2); R(ctx, 26, 0, 6, 1, PAL.ink); R(ctx, 26, 2, 6, 1, PAL.red); R(ctx, 26, 1, 1, 5, PAL.sun3);   /* deck shade, funnel bands */
+        for (let k = 0; k < 10; k++) win(10 + k * 4, 12, 2, 2); for (let k = 0; k < 6; k++) win(18 + k * 4, 7, 2, 2); R(ctx, 37, 4, 4, 1, glass);   /* portholes, bridge glass */
+        for (let k = 0; k < 6; k++) P(ctx, 6 + k * 8, 21, PAL.night3);   /* hull portholes */
+        R(ctx, 48, 2, 1, 9, PAL.gray1); R(ctx, 49, 2, 3, 2, frame ? PAL.red : PAL.sun0);   /* mast and flag */
+        for (let k = 0; k < 10; k++) { const fx = k * 3 + (frame ? 1 : 0); P(ctx, fx, 28 + (k % 2), PAL.white); if (k % 3 === 0) P(ctx, fx + 1, 30, PAL.sea3); }   /* stern wake */
+        for (let k = 0; k < 4; k++) P(ctx, 58 + (k % 2), 27 + k, frame ? PAL.sea3 : PAL.white); break; }
+      default: { /* trek: a pair of hiking boots on the trail, one planted and one mid-stride */
+        const boot = (bx: number, lift: number) => { const by = 31 - lift; R(ctx, bx + 2, by - 18, 8, 12, PAL.earth1); R(ctx, bx + 1, by - 19, 10, 2, PAL.earth2); R(ctx, bx, by - 7, 17, 5, PAL.earth1); R(ctx, bx + 14, by - 6, 4, 3, PAL.earth1); R(ctx, bx, by - 2, 19, 3, PAL.gray0); };
+        const a = frame ? 1 : 0; boot(10 + a * 22, 0); boot(32 - a * 22, 4);
+        outline(ctx, W2, H2, PAL.ink);
+        const det = (bx: number, lift: number) => { const by = 31 - lift; R(ctx, bx + 1, by - 19, 10, 1, PAL.earth3); R(ctx, bx + 2, by - 17, 1, 10, PAL.earth2); R(ctx, bx + 9, by - 17, 1, 10, PAL.earth0);
+          for (let k = 0; k < 4; k++) R(ctx, bx + 4, by - 16 + k * 3, 4, 1, PAL.sun2); R(ctx, bx, by - 3, 19, 1, PAL.earth0); R(ctx, bx + 1, by - 7, 13, 1, PAL.earth2);
+          for (let k = 0; k < 6; k++) P(ctx, bx + 1 + k * 3, by, PAL.ink); P(ctx, bx + 16, by - 5, PAL.earth3); };
+        det(10 + a * 22, 0); det(32 - a * 22, 4);
+        const px0 = (frame ? 32 : 10) - 6; for (let k = 0; k < 5; k++) P(ctx, px0 + k * 2 - (k % 2), 30 - (k % 3), k % 2 ? PAL.gray2 : PAL.earth3);   /* dust kicked up behind the planted boot */
+        break; } } });
   scene.textures.addCanvas(key, cv); return key;
 }
-/** The transition between two cities: dithered sky, drifting clouds, a far layer that slides from the departure skyline to the destination's landmarks, wrapping mid hills and a wrapping near ground that fits the transport, plus a foreground vehicle. */
+/** Ground tones for the travel foreground by time of day and destination climate: [top verge, base, mid band, deep band]. */
+function groundTones(tod: TimeOfDay, hot: boolean, cold: boolean): number[] {
+  if (tod === 'night') return [PAL.night3, PAL.night2, PAL.night1, PAL.night0];
+  if (tod === 'day') return cold ? [PAL.white, PAL.grass1, PAL.grass0, PAL.night2] : hot ? [PAL.sun3, PAL.earth3, PAL.earth2, PAL.earth1] : [PAL.grass2, PAL.grass1, PAL.grass0, PAL.night2];
+  return hot ? [PAL.sun1, PAL.earth2, PAL.earth1, PAL.earth0] : [PAL.grass1, PAL.grass0, PAL.night2, PAL.night1];
+}
+/** A foreground bush: outlined lobes, lit top-left, shade under. */
+function bush(ctx: Ctx, x: number, y: number, s: number, c: number, q: ReturnType<typeof rng>) {
+  const lt = lighter(c), dk = darker(c), lobes = [[-s, 0, s], [0, -Math.round(s * 0.6), s + 1], [s, 0, s]] as const;
+  for (const [ox, oy, rr] of lobes) circle(ctx, x + ox, y + oy, rr + 1, PAL.ink); R(ctx, x - 2 * s - 1, y, 4 * s + 3, 2, PAL.ink);
+  for (const [ox, oy, rr] of lobes) circle(ctx, x + ox, y + oy, rr, dk);
+  for (const [ox, oy, rr] of lobes) circle(ctx, x + ox - 1, y + oy - 1, rr - 1, c);
+  for (const [ox, oy, rr] of lobes) if (rr > 3) circle(ctx, x + ox - Math.round(rr / 3), y + oy - Math.round(rr / 2), Math.max(1, Math.round(rr / 3)), lt);
+  for (let k = 0; k < s; k++) P(ctx, x - s + q.int(0, 2 * s), y - q.int(0, s), lt); }
+/** A foreground rock: chunky outlined boulder with a lit cap. */
+function rock(ctx: Ctx, x: number, y: number, s: number, c: number) {
+  const lt = lighter(c), dk = darker(c);
+  for (let k = 0; k <= s; k++) { const hw = Math.round(s * 1.3 * Math.sqrt(1 - Math.pow(1 - k / s, 2))); R(ctx, x - hw - 1, y - k - 1, hw * 2 + 3, 1, PAL.ink); }
+  for (let k = 0; k < s; k++) { const hw = Math.round(s * 1.3 * Math.sqrt(1 - Math.pow(1 - k / s, 2))); R(ctx, x - hw, y - k, hw * 2 + 1, 1, k < s * 0.4 ? dk : c); if (k > s * 0.5) R(ctx, x - hw, y - k, Math.max(1, hw), 1, lt); }
+  R(ctx, x - s, y, s * 2 + 1, 1, PAL.ink); }
+/** The transition between two cities: banded sky with sun or moon, outlined clouds, a far layer that slides from the departure skyline to
+ *  the destination's, hazed with distance, wrapping mid hills, a near band that fits the transport (road, rails, trail, sea or a cloud deck)
+ *  and a fast foreground of bushes, rocks and posts, plus the vehicle. */
 export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCityId: string, transport: TravelTransport, tod: TimeOfDay, w = 360, h = 640, fromRegion?: Region, toRegion?: Region): TravelScape {
   const fromKey = resolveSkylineKey(fromCityId, fromRegion), toKey = resolveSkylineKey(toCityId, toRegion);
   const sil = SIL[tod], win = WIN[tod]; const air = transport === 'flight';
-  const HY_FAR = air ? 330 : 300, HY_MID = air ? 372 : 340, HY_NEAR = 430; const LW = w * 2; const r0 = rng(seedOf(fromKey + toKey));
-  const mk = (name: string, cw: number, ch: number, fn: (ctx: Ctx) => void) => { const k = `travel_${fromKey}_${toKey}_${transport}_${tod}_${name}`; if (!scene.textures.exists(k)) scene.textures.addCanvas(k, makeCanvas(cw, ch, fn)); return k; };
-  /* sky: the departure palette on top blending into the destination's horizon tint; stars at night, sun or moon */
+  const HY_FAR = air ? 330 : 300, HY_MID = air ? 372 : 340, HY_NEAR = 430; const LW = w * 2;
+  const mk = (name: string, cw: number, ch: number, fn: (ctx: Ctx) => void) => { const k = `travel2_${fromKey}_${toKey}_${transport}_${tod}_${name}`; if (!scene.textures.exists(k)) scene.textures.addCanvas(k, makeCanvas(cw, ch, fn)); return k; };
   const toHot = ['dakhla', 'casablanca', 'lasvegas', 'joshuatree', 'lapaz', 'laventana', 'bangkok', 'chiangmai', 'miami', 'roatan', 'iguazu'].includes(toKey);
   const toCold = ['iceland', 'scotland', 'kathmandu', 'patagonia', 'innsbruck', 'salzkammergut', 'minakami', 'montana', 'boulder', 'montreal'].includes(toKey);
   const stops = [...SKY[tod]]; if (tod === 'day') stops.push(toHot ? PAL.sun3 : toCold ? PAL.white : PAL.sky3); else if (tod === 'dusk' || tod === 'dawn') stops.push(toHot ? PAL.sun1 : PAL.dusk3);
-  const skyKey = mk('sky', w, h, ctx => { ditherGradient(ctx, 0, 0, w, HY_FAR + 30, stops); R(ctx, 0, HY_FAR + 30, w, h - HY_FAR - 30, GROUND[tod]);
-    if (tod === 'night' || tod === 'dawn') { const rr = rng(11); for (let i = 0; i < (tod === 'night' ? 80 : 20); i++) P(ctx, rr.int(0, w - 1), rr.int(0, HY_FAR - 60), rr.chance(0.3) ? PAL.white : PAL.gray2); }
-    if (tod === 'dusk' || tod === 'dawn') { circle(ctx, w * 0.72, HY_FAR - 26, 16, PAL.sun3); circle(ctx, w * 0.72, HY_FAR - 26, 12, PAL.sun2); }
-    if (tod === 'night') { circle(ctx, w * 0.72, 110, 14, PAL.sun3); circle(ctx, w * 0.72 + 6, 106, 12, SKY.night[1]); } });
-  /* clouds: two wrapping bands, the lower one bigger and (in a plane) below the aircraft */
-  const cloudHiKey = mk('cloudhi', LW, h, ctx => clouds(ctx, LW, rng(seedOf(fromKey + 'c1')), 7, tod, 40, 150));
-  const cloudLoKey = mk('cloudlo', LW, h, ctx => clouds(ctx, LW, rng(seedOf(toKey + 'c2')), air ? 8 : 4, tod, air ? 200 : 120, air ? 300 : 200, true));
-  /* far: [departure skyline | open country | destination skyline], 3 tiles wide, slid by progress rather than wrapping */
+  const horizon = stops[stops.length - 1];
+  /* sky: the departure palette on top, the destination's horizon tint at the bottom, hard bands with dithered seams */
+  const skyKey = mk('sky', w, h, ctx => { bandSky(ctx, w, HY_FAR + 30, stops); R(ctx, 0, HY_FAR + 30, w, h - HY_FAR - 30, GROUND[tod]);
+    if (tod === 'night' || tod === 'dawn') stars(ctx, w, HY_FAR - 60, tod === 'night' ? 110 : 30, 11);
+    if (tod === 'dusk' || tod === 'dawn') lowSun(ctx, w * 0.72, HY_FAR - 26, 18, tod === 'dusk' ? PAL.dusk3 : PAL.dusk2);
+    if (tod === 'night') moon(ctx, w * 0.72, 110, 12, stops[1]);
+    if (tod === 'day') daySun(ctx, w * 0.8, 80); });
+  const cloudHiKey = mk('cloudhi', LW, h, ctx => clouds(ctx, LW, rng(seedOf(fromKey + 'c1')), 6, tod, 50, 160));
+  const cloudLoKey = mk('cloudlo', LW, h, ctx => clouds(ctx, LW, rng(seedOf(toKey + 'c2')), air ? 7 : 4, tod, air ? 210 : 130, air ? 300 : 210, true));
+  /* far: [departure skyline | open country | destination skyline], 3 tiles wide, slid by progress rather than wrapping; hazed at its foot */
   const farKey = mk('far', w * 3, h, ctx => { const paint = (key: string, ox: number) => { ctx.save(); ctx.beginPath(); ctx.rect(ox, 0, w, h); ctx.clip(); ctx.translate(ox, 0); (CITY[key] || CITY.boulder)(ctx, w, HY_FAR, 'far', sil[0], win, rng(seedOf(key + 'far')), tod); ctx.restore(); };
     paint(fromKey, 0); ctx.save(); ctx.beginPath(); ctx.rect(w, 0, w, h); ctx.clip(); ctx.translate(w, 0); mountains(ctx, w, HY_FAR, sil[0], rng(seedOf(fromKey + toKey + 'ridge')), toCold ? 70 : 36, 60, toCold ? PAL.white : undefined); ctx.restore(); paint(toKey, w * 2);
-    R(ctx, 0, HY_FAR, w * 3, HY_MID - HY_FAR + 4, sil[0]); });
-  /* mid: rolling hills with a tree line or low buildings, wrapping */
-  const midKey = mk('mid', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'mid')); mountains(ctx, LW, HY_MID, sil[1], rr, 26, 50);
-    if (toHot) { for (let i = 0; i < 14; i++) { const x = rr.int(0, LW); R(ctx, x, HY_MID - 10, 2, 10, sil[1]); R(ctx, x - 3, HY_MID - 12, 8, 3, sil[1]); } } else trees(ctx, LW, HY_MID, sil[1], rr, 40);
-    if (!air) for (let i = 0; i < 5; i++) { const x = rr.int(0, LW); R(ctx, x, HY_MID - 14, 12, 14, sil[1]); for (let k = 0; k < 6; k++) R(ctx, x - k + 6, HY_MID - 14 - 6 + k, k * 2, 1, sil[1]); P(ctx, x + 5, HY_MID - 8, win); }
-    R(ctx, 0, HY_MID, LW, HY_NEAR - HY_MID + 4, sil[1]); });
-  /* near: the ground the transport runs on, wrapping */
+    R(ctx, 0, HY_FAR, w * 3, HY_MID - HY_FAR + 4, sil[0]); hazeOpaque(ctx, w * 3, HY_FAR - 22, HY_FAR + 4, horizon, tod === 'night' ? 0.3 : 0.5); });
+  /* mid: rolling hills with a lit ridge, a tree line (palms when it is hot) and farmhouses, wrapping */
+  const midKey = mk('mid', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'mid')); const c = sil[1], lt = lighter(c), dk = darker(c); mountains(ctx, LW, HY_MID, c, rr, 26, 50);
+    if (toHot) { for (let i = 0; i < 14; i++) { const x = rr.int(0, LW); R(ctx, x, HY_MID - 10, 2, 10, c); R(ctx, x - 4, HY_MID - 12, 10, 2, c); R(ctx, x - 5, HY_MID - 11, 2, 2, c); R(ctx, x + 5, HY_MID - 11, 2, 2, c); P(ctx, x - 3, HY_MID - 13, lt); P(ctx, x, HY_MID - 9, lt); } } else trees(ctx, LW, HY_MID, c, rr, 40);
+    if (!air) for (let i = 0; i < 5; i++) { const x = rr.int(0, LW - 20), y = HY_MID - 12, day = tod === 'day';
+      R(ctx, x, y, 12, 12, day ? PAL.earth3 : c); R(ctx, x, y, 1, 12, day ? PAL.sun3 : lt); R(ctx, x + 11, y, 1, 12, day ? PAL.earth2 : dk);   /* walls */
+      for (let k = 0; k < 7; k++) R(ctx, x - 1 + k, y - 1 - k, 14 - 2 * k, 1, day ? (k === 0 ? PAL.dusk1 : PAL.red) : (k === 0 ? dk : c));   /* gable roof */
+      R(ctx, x + 4, y + 4, 3, 3, tod === 'day' ? PAL.night2 : win); R(ctx, x + 8, y + 7, 2, 5, day ? PAL.earth1 : dk); }
+    R(ctx, 0, HY_MID, LW, HY_NEAR - HY_MID + 4, c); hazeOpaque(ctx, LW, HY_MID - 10, HY_MID + 2, horizon, 0.25);
+    /* the valley floor: field strips that widen toward the viewer, dithered seams, hedgerows along some of the edges */
+    const F = tod === 'night' ? [PAL.night2, PAL.night1] : tod === 'day' ? (toHot ? [PAL.earth3, PAL.earth2] : [PAL.grass1, PAL.grass0]) : (toHot ? [PAL.earth1, PAL.earth0] : [PAL.grass0, PAL.night2]);
+    if (transport === 'ferry') { water(ctx, LW, HY_MID + 2, HY_NEAR - HY_MID + 2, tod, rr); return; }
+    let y = HY_MID + 3, k = 0; const hedges: number[] = []; R(ctx, 0, HY_MID + 2, LW, 1, darker(F[0]));
+    while (y < HY_NEAR + 4) { const sh = 4 + k * 3; R(ctx, 0, y, LW, sh, F[k & 1]); for (let x = (y & 1); x < LW; x += 2) P(ctx, x, y, F[(k + 1) & 1]); if (k % 2 === 1) hedges.push(y); y += sh; k++; }
+    const hc = darker(F[1]);
+    for (const hy2 of hedges) for (let x = rr.int(0, 40); x < LW; x += rr.int(60, 140)) { const len = rr.int(16, 60), hr = hy2 > HY_MID + 30 ? 3 : 2;
+      for (let hx = 0; hx < len; hx += 2) circle(ctx, x + hx, hy2 - hr + 1, hr + (hx % 6 === 0 ? 1 : 0), hc); for (let hx = 1; hx < len; hx += 4) P(ctx, x + hx, hy2 - 2 * hr + 1, F[0]); } });
+  /* near: the band the transport runs on, wrapping */
+  const G = groundTones(tod, toHot, toCold);
   const nearKey = mk('near', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'near'));
-    /* ground tones by time of day so the foreground reads as land, not a void */
-    const g = tod === 'day' ? (toHot ? PAL.earth3 : PAL.grass1) : tod === 'night' ? PAL.night2 : (toHot ? PAL.earth2 : PAL.grass0), gd = tod === 'day' ? (toHot ? PAL.earth2 : PAL.grass0) : tod === 'night' ? PAL.night1 : PAL.night2, post = tod === 'night' ? PAL.night3 : PAL.earth1;
-    if (air) { clouds(ctx, LW, rr, 10, tod, HY_NEAR - 40, HY_NEAR + 60, true); return; }
-    R(ctx, 0, HY_NEAR, LW, h - HY_NEAR, g); speckle(ctx, 0, HY_NEAR + 4, LW, h - HY_NEAR - 4, gd, 0.06, rr); for (let i = 0; i < LW / 6; i++) R(ctx, rr.int(0, LW), HY_NEAR + rr.int(6, h - HY_NEAR - 6), rr.int(4, 12), 1, gd);
-    if (transport === 'ferry') { const cs = tod === 'night' ? [PAL.night1, PAL.night2, PAL.night3] : tod === 'day' ? [PAL.sea1, PAL.sea2, PAL.sea3] : [PAL.sea0, PAL.dusk2, PAL.sun2]; R(ctx, 0, HY_NEAR - 6, LW, h - HY_NEAR + 6, cs[0]); for (let i = 0; i < LW; i++) R(ctx, rr.int(0, LW), HY_NEAR - 4 + rr.int(0, 60), rr.int(3, 9), 1, cs[1]); for (let x = 0; x < LW; x += rr.int(14, 30)) R(ctx, x, HY_NEAR - 6 + (x % 3), rr.int(4, 10), 1, cs[2]); return; }
-    if (transport === 'train') { R(ctx, 0, HY_NEAR - 2, LW, 2, PAL.earth1); for (let x = 0; x < LW; x += 10) R(ctx, x, HY_NEAR - 3, 6, 4, PAL.earth0); R(ctx, 0, HY_NEAR - 4, LW, 1, PAL.gray2); R(ctx, 0, HY_NEAR + 1, LW, 1, PAL.gray2);
-      for (let x = rr.int(0, 40); x < LW; x += rr.int(60, 110)) { R(ctx, x, HY_NEAR - 30, 3, 30, PAL.earth0); R(ctx, x - 3, HY_NEAR - 30, 9, 2, PAL.earth0); R(ctx, x - 1, HY_NEAR - 33, 5, 3, PAL.gray2); } }
-    else if (transport === 'trek') { for (let x = 0; x < LW; x += 3) { const dy = Math.round(Math.sin(x / 30) * 3); R(ctx, x, HY_NEAR + 8 + dy, 3, 8, PAL.earth2); } for (let i = 0; i < 40; i++) R(ctx, rr.int(0, LW), HY_NEAR + 10 + rr.int(0, 5), 2, 1, PAL.gray1); }
-    else { R(ctx, 0, HY_NEAR + 2, LW, 14, PAL.night2); R(ctx, 0, HY_NEAR + 2, LW, 1, PAL.gray1); R(ctx, 0, HY_NEAR + 16, LW, 1, PAL.gray1); for (let x = 0; x < LW; x += 24) R(ctx, x, HY_NEAR + 9, 12, 1, PAL.sun3); }
-    for (let i = 0; i < LW / 10; i++) { const x = rr.int(0, LW), th = rr.int(2, 6), y = HY_NEAR + (transport === 'trek' ? rr.int(-1, 4) : rr.int(18, 40)); line(ctx, x, y, x + 1, y - th, tod === 'day' ? PAL.grass2 : gd); }
-    for (let x = rr.int(0, 30); x < LW; x += rr.int(40, 80)) { const fy = transport === 'trek' ? HY_NEAR + 20 : HY_NEAR + 24; R(ctx, x, fy - 10, 2, 12, post); R(ctx, x, fy - 8, 40, 1, post); R(ctx, x, fy - 4, 40, 1, post); R(ctx, x, fy + 2, 3, 1, PAL.ink); } });
+    if (air) { /* a sea of cloud below the plane: the deck's billowing top edge, then rows of shaded billows all the way down */ const t = CLOUD[tod]; R(ctx, 0, HY_NEAR + 10, LW, h - HY_NEAR - 10, t.shade);
+      for (let y = h + 10; y >= HY_NEAR + 16; y -= 30) for (let x = -30 + ((y / 30) & 1) * 30; x < LW + 30; x += rr.int(40, 64)) puff(ctx, x, y + rr.int(-4, 4), rr.int(60, 96), t, rng(rr.int(0, 1e6))); return; }
+    if (transport === 'ferry') { const cs = tod === 'night' ? [PAL.night1, PAL.night2, PAL.night3, PAL.night0] : tod === 'day' ? [PAL.sea1, PAL.sea2, PAL.sea3, PAL.sea0] : [PAL.sea0, PAL.dusk2, PAL.sun2, PAL.night1];
+      bandSky(ctx, LW, h - HY_NEAR + 6, [cs[1], cs[0], cs[0], cs[3]], HY_NEAR - 6); R(ctx, 0, HY_NEAR - 6, LW, 1, cs[2]);
+      for (let i = 0; i < LW * 1.2; i++) { const y = HY_NEAR - 4 + rr.int(0, h - HY_NEAR); const d = (y - HY_NEAR) / (h - HY_NEAR); const x = rr.int(0, LW), ww = Math.round(3 + d * 10 + rr.int(0, 4)); R(ctx, x, y, ww, 1, d < 0.15 ? cs[2] : cs[1]); if (d > 0.3 && rr.chance(0.3)) R(ctx, x + 1, y - 1, Math.max(1, ww - 3), 1, cs[2]); }
+      return; }
+    /* land: banded ground getting deeper toward the viewer, grass/sand texture, a verge line at the top */
+    R(ctx, 0, HY_NEAR, LW, h - HY_NEAR, G[1]); bandSky(ctx, LW, h - HY_NEAR - 40, [G[1], G[2], G[3]], HY_NEAR + 40);
+    R(ctx, 0, HY_NEAR, LW, 1, G[0]); for (let x = 0; x < LW; x += 2) if (rr.chance(0.5)) P(ctx, x, HY_NEAR + 1, G[0]);
+    for (let i = 0; i < LW * (h - HY_NEAR) / 70; i++) { const y = HY_NEAR + rr.int(3, h - HY_NEAR - 2), d = (y - HY_NEAR) / (h - HY_NEAR); const base = d < 0.3 ? G[1] : d < 0.65 ? G[2] : G[3]; const x = rr.int(0, LW);
+      if (toHot) R(ctx, x, y, rr.int(3, 8), 1, darker(base)); else { const th = 1 + Math.round(d * 4); R(ctx, x, y - th, 1, th, lighter(base)); P(ctx, x + 1, y - 1, lighter(base)); } }
+    if (transport === 'train') { const ty = HY_NEAR - 3;   /* ballast, sleepers, two lit rails, catenary masts */
+      R(ctx, 0, ty, LW, 9, PAL.gray0); for (let i = 0; i < LW; i++) P(ctx, rr.int(0, LW), ty + rr.int(1, 8), rr.chance(0.5) ? PAL.gray1 : PAL.ink); R(ctx, 0, ty + 8, LW, 1, PAL.ink);
+      for (let x = 0; x < LW; x += 8) { R(ctx, x, ty + 1, 5, 3, PAL.earth0); R(ctx, x, ty + 1, 5, 1, PAL.earth1); }
+      R(ctx, 0, ty - 1, LW, 2, PAL.gray1); R(ctx, 0, ty - 1, LW, 1, PAL.white); R(ctx, 0, ty + 4, LW, 1, PAL.gray1);
+      for (let x = 30; x < LW; x += 120) { R(ctx, x, ty - 64, 3, 64, PAL.gray0); R(ctx, x, ty - 64, 1, 64, PAL.gray1); R(ctx, x - 6, ty - 62, 16, 2, PAL.gray0); R(ctx, x - 6, ty - 62, 16, 1, PAL.gray1); }
+      R(ctx, 0, ty - 55, LW, 1, PAL.ink); }
+    else if (transport === 'trek') { for (let x = 0; x < LW; x++) { const dy = Math.round(Math.sin(x * Math.PI * 2 / LW * 4) * 3); R(ctx, x, HY_NEAR + 6 + dy, 1, 10, PAL.earth2); P(ctx, x, HY_NEAR + 6 + dy, PAL.earth3); P(ctx, x, HY_NEAR + 15 + dy, PAL.earth1); if (rr.chance(0.12)) P(ctx, x, HY_NEAR + 8 + dy + rr.int(0, 6), rr.chance(0.5) ? PAL.gray1 : PAL.earth1); } }
+    else { const ry = HY_NEAR + 2;   /* asphalt with lit edge lines, a dashed centre line, a guard rail with reflectors */
+      R(ctx, 0, ry, LW, 16, tod === 'day' ? PAL.gray0 : PAL.night1); for (let i = 0; i < LW / 2; i++) P(ctx, rr.int(0, LW), ry + rr.int(2, 14), tod === 'day' ? PAL.gray1 : PAL.night2);
+      R(ctx, 0, ry, LW, 1, PAL.ink); R(ctx, 0, ry + 1, LW, 1, PAL.gray2); R(ctx, 0, ry + 14, LW, 1, PAL.gray2); R(ctx, 0, ry + 16, LW, 1, PAL.ink);
+      for (let x = 0; x < LW; x += 24) R(ctx, x, ry + 7, 12, 2, PAL.sun2);
+      R(ctx, 0, ry + 20, LW, 2, PAL.gray1); R(ctx, 0, ry + 20, LW, 1, PAL.gray2); for (let x = 6; x < LW; x += 30) { R(ctx, x, ry + 19, 2, 8, PAL.gray0); P(ctx, x, ry + 21, PAL.red); } } });
+  /* fore: big bushes, rocks and posts sliding past fastest, near the bottom of the screen */
+  const foreKey = mk('fore', LW, h, ctx => { const rr = rng(seedOf(fromKey + toKey + 'fore'));
+    if (air) { for (let x = 0; x < LW; x += rr.int(120, 200)) puff(ctx, x, h - rr.int(30, 90), rr.int(90, 140), CLOUD[tod], rng(rr.int(0, 1e6))); return; }
+    if (transport === 'ferry') { for (let x = rr.int(20, 80); x < LW - 20; x += rr.int(180, 280)) { const y = h - rr.int(60, 140); R(ctx, x - 3, y - 14, 7, 14, PAL.ink); R(ctx, x - 2, y - 13, 5, 12, PAL.red); R(ctx, x - 2, y - 9, 5, 3, PAL.white); R(ctx, x - 2, y - 13, 1, 12, PAL.sun0); R(ctx, x - 5, y, 11, 2, PAL.ink); R(ctx, x - 7, y + 3, 15, 1, tod === 'day' ? PAL.sea3 : PAL.sun2); P(ctx, x, y - 16, tod === 'day' ? PAL.white : PAL.sun3); } return; }
+    for (let x = rr.int(0, 30); x < LW; x += rr.int(50, 110)) { const y = h - rr.int(10, 150), k = rr.next();
+      if (k < 0.5) bush(ctx, x, y, rr.int(6, 12), toHot ? (tod === 'day' ? PAL.grass1 : G[2]) : G[2] === PAL.night1 ? PAL.night2 : lighter(G[3]), rr);
+      else if (k < 0.8) rock(ctx, x, y, rr.int(6, 11), tod === 'day' ? PAL.gray1 : PAL.night3);
+      else { R(ctx, x, y - 26, 5, 28, PAL.ink); R(ctx, x + 1, y - 25, 3, 26, tod === 'day' ? PAL.earth1 : PAL.night2); R(ctx, x + 1, y - 25, 1, 26, tod === 'day' ? PAL.earth2 : PAL.night3); } } });
   const container = scene.add.container(0, 0);
   const sky = scene.add.image(0, 0, skyKey).setOrigin(0);
   const cloudHi = scene.add.tileSprite(0, 0, w, h, cloudHiKey).setOrigin(0), far = scene.add.image(0, 0, farKey).setOrigin(0), cloudLo = scene.add.tileSprite(0, 0, w, h, cloudLoKey).setOrigin(0);
-  const mid = scene.add.tileSprite(0, 0, w, h, midKey).setOrigin(0), near = scene.add.tileSprite(0, 0, w, h, nearKey).setOrigin(0);
+  const mid = scene.add.tileSprite(0, 0, w, h, midKey).setOrigin(0), near = scene.add.tileSprite(0, 0, w, h, nearKey).setOrigin(0), fore = scene.add.tileSprite(0, 0, w, h, foreKey).setOrigin(0);
   container.add([sky, cloudHi, far, cloudLo, mid, near]);
-  /* the vehicle: two textures toggled for wheels / blink / stride */
+  /* the vehicle: two textures toggled for wheels / blink / stride; bottom row sits on the road, rail, trail or waterline */
   const f0 = vehicleTexture(scene, transport, tod, 0), f1 = vehicleTexture(scene, transport, tod, 1);
-  const vehicleY = air ? 190 : transport === 'ferry' ? HY_NEAR + 2 : transport === 'trek' ? HY_NEAR + 2 : HY_NEAR + 4;
-  const vehicle = scene.add.container(-60, vehicleY); const spr = scene.add.image(0, 0, f0).setOrigin(0.5, 1).setScale(2); vehicle.add(spr); container.add(vehicle);
-  let t = 0, blink = 0, progress = 0;
+  const vehicleY = air ? 190 : transport === 'ferry' ? HY_NEAR + 8 : transport === 'trek' ? HY_NEAR + 12 : transport === 'train' ? HY_NEAR - 2 : HY_NEAR + 12;
+  const vehicle = scene.add.container(-70, vehicleY); const spr = scene.add.image(0, 0, f0).setOrigin(0.5, 1).setScale(2); vehicle.add(spr); container.add(vehicle); container.add(fore);
+  let t = 0, blink = 0;
   const speeds = { cloudHi: 6, cloudLo: air ? 60 : 14, mid: air ? 18 : 40, near: air ? 110 : transport === 'trek' ? 55 : transport === 'ferry' ? 70 : 120 };
   return { container, vehicle, vehicleY,
-    update(dt) { t += dt / 1000; cloudHi.tilePositionX += speeds.cloudHi * dt / 1000; cloudLo.tilePositionX += speeds.cloudLo * dt / 1000; mid.tilePositionX += speeds.mid * dt / 1000; near.tilePositionX += speeds.near * dt / 1000;
-      blink += dt; if (blink > (air ? 420 : 160)) { blink = 0; spr.setTexture(spr.texture.key === f0 ? f1 : f0); }
-      if (!air && transport !== 'ferry') spr.setY(Math.round(Math.sin(t * 18) * 1)); },
-    setProgress(p) { progress = Math.max(0, Math.min(1, p)); far.setX(-Math.round(progress * w * 2)); },
+    update(dt) { t += dt / 1000; cloudHi.tilePositionX += speeds.cloudHi * dt / 1000; cloudLo.tilePositionX += speeds.cloudLo * dt / 1000; mid.tilePositionX += speeds.mid * dt / 1000; near.tilePositionX += speeds.near * dt / 1000; fore.tilePositionX += speeds.near * 1.6 * dt / 1000;
+      blink += dt; if (blink > (air ? 420 : transport === 'trek' ? 220 : 160)) { blink = 0; spr.setTexture(spr.texture.key === f0 ? f1 : f0); }
+      if (!air && transport !== 'ferry' && transport !== 'trek') spr.setY(Math.sin(t * 18) > 0.6 ? -2 : 0); else if (transport === 'ferry') spr.setY(Math.sin(t * 2.4) > 0 ? 0 : 2); },
+    setProgress(p) { const progress = Math.max(0, Math.min(1, p)); far.setX(-Math.round(progress * w * 2)); },
     destroy() { container.destroy(true); } };
 }
 

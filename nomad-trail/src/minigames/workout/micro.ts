@@ -1,7 +1,8 @@
 // WarioWare-style fitness micro-games: shared base, context, athlete sprite and input helpers.
 import Phaser from 'phaser';
 import { PAL } from '../../core/palette';
-import { W, H, clamp, txt, pixTexture, type MinigameFrame } from '../_shared';
+import { W, H, clamp, txt, type MinigameFrame } from '../_shared';
+import { spr, ATH_MAP, ATH_POSES, roomTex } from './art';
 
 export interface MicroCtx {
   scene: Phaser.Scene; frame: MinigameFrame;
@@ -45,24 +46,29 @@ export abstract class Micro {
   }
   /** hold detection: down/up anywhere (+ SPACE) */
   protected onHold(down: () => void, up: () => void) { this.on('pointerdown', down); this.on('pointerup', up); this.key('keydown-SPACE', down); this.key('keyup-SPACE', up); }
-  protected label(x: number, y: number, s: string, size = 11, color: number = PAL.gray2) { return this.add(txt(this.ctx.scene, x, y, s, size, color).setDepth(6)); }
-  protected pop(x: number, y: number, s: string, color: number = PAL.neon) { const t = this.label(x, y, s, 14, color); this.ctx.scene.tweens.add({ targets: t, y: y - 26, alpha: 0, duration: 500, onComplete: () => t.destroy() }); }
-  /** Light band background for the play area. */
-  protected backdrop(top: number, bottom: number) { this.g.fillStyle(PAL.night2).fillRect(0, 26, W, H - 26); this.g.fillStyle(PAL.night3).fillRect(0, top, W, bottom - top); }
+  /** A label on its own small dialog plate (so cues never sit bare on the backdrop art); the plate follows setText and moves with the label. */
+  protected label(x: number, y: number, s: string, size = 11, color: number = PAL.gray2) {
+    const sc = this.ctx.scene, t = this.add(txt(sc, x, y, s, size, color).setDepth(6)), g = sc.add.graphics().setDepth(5.9).setPosition(x, y);
+    const redraw = () => { g.clear(); g.setPosition(t.x, t.y); if (!t.text.trim()) { (g as any).__rect = undefined; return; } const b = t.getBounds(), rx = Math.floor(b.x - t.x) - 6, ry = Math.floor(b.y - t.y) - 4, rw = Math.ceil(b.width) + 12, rh = Math.ceil(b.height) + 8;
+      g.fillStyle(PAL.ink).fillRect(rx, ry, rw, rh); g.fillStyle(PAL.night1).fillRect(rx + 1, ry + 1, rw - 2, rh - 2); g.fillStyle(PAL.night3).fillRect(rx + 1, ry + 1, rw - 2, 1); (g as any).__rect = { x: rx, y: ry, w: rw, h: rh }; };
+    const st = t.setText.bind(t); (t as any).setText = (v: string | string[]) => { st(v); redraw(); return t; };
+    redraw(); t.once('destroy', () => g.destroy()); (t as any).__plate = g; return t;
+  }
+  protected pop(x: number, y: number, s: string, color: number = PAL.neon) { const t = this.label(x, y, s, 14, color); this.ctx.scene.tweens.add({ targets: [t, (t as any).__plate], y: y - 26, alpha: 0, duration: 500, onComplete: () => t.destroy() }); }
+  /** The hotel-room backdrop (a static image under the game's graphics, floor from `top`) and an exercise mat from top to bottom. */
+  private bgImg?: Phaser.GameObjects.Image;
+  protected backdrop(top: number, bottom: number) {
+    if (!this.bgImg) this.bgImg = this.add(this.ctx.scene.add.image(W / 2, H / 2, roomTex(this.ctx.scene, top)).setDepth(1));
+    const g = this.g, x0 = 52, x1 = W - 52; g.fillStyle(PAL.ink).fillRect(x0 - 1, top + 1, x1 - x0 + 2, bottom - top + 2); g.fillStyle(PAL.dusk1).fillRect(x0, top + 2, x1 - x0, bottom - top);
+    g.fillStyle(PAL.dusk2).fillRect(x0, top + 2, x1 - x0, 2); g.fillStyle(PAL.dusk0).fillRect(x0, bottom, x1 - x0, 2); for (let x = x0 + 8; x < x1 - 4; x += 16) g.fillStyle(PAL.dusk0).fillRect(x, top + 6, 8, 1);
+  }
 }
 
-/** Tiny procedural athlete: 12x16 pixel figure, 4 poses (stand, crouch, arms-up, lunge), scaled 4x. */
+/** The athlete: a 12x16 hand-shaded figure (light from the top-left) with an ink outline, 4 poses (stand, crouch, arms-up, lunge), scaled 4x. */
 export class Athlete {
   sprite: Phaser.GameObjects.Image; private poses: string[];
   constructor(public scene: Phaser.Scene, x: number, y: number) {
-    const map = { o: PAL.earth3, h: PAL.earth0, s: PAL.sun0, p: PAL.night3, k: PAL.ink };
-    const P = (rows: string[], key: string) => pixTexture(scene, key, rows, map, 4);
-    this.poses = [
-      P(['....hhhh....', '....oooo....', '....oooo....', '.....oo.....', '..ssssssss..', '.s.ssssss.s.', '.s.ssssss.s.', '.s.ssssss.s.', 'oo.ssssss.oo', '...pppppp...', '...pppppp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '..kkk..kkk..'], 'ath_stand'),
-      P(['............', '............', '............', '....hhhh....', '....oooo....', '....oooo....', '..ssoossss..', '.sssssssss..', 'ss.ssssss.ss', 'oo.pppppp.oo', '...pppppp...', '..ppp..ppp..', '..pp....pp..', '.kkk....kkk.', '............', '............'], 'ath_crouch'),
-      P(['.oo......oo.', '.ss......ss.', '.ss.hhhh.ss.', '.ss.oooo.ss.', '.ss.oooo.ss.', '.sss.oo.sss.', '..ssssssss..', '...ssssss...', '...ssssss...', '...pppppp...', '...pppppp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '..kkk..kkk..'], 'ath_up'),
-      P(['....hhhh....', '....oooo....', '....oooo....', '.....oo.....', '..ssssssss..', '.s.ssssss.s.', 'oo.ssssss.oo', '...ssssss...', '...pppppp...', '..ppp..ppp..', '.ppp....ppp.', 'ppp......ppp', 'pp........pp', 'kkk......kkk', '............', '............'], 'ath_lunge'),
-    ];
+    const keys = ['ath_stand', 'ath_crouch', 'ath_up', 'ath_lunge']; this.poses = ATH_POSES.map((rows, i) => spr(scene, keys[i], rows, ATH_MAP, 4));   /* 14 x 18 with the outline, 56 x 72 on screen */
     this.sprite = scene.add.image(x, y, this.poses[0]).setDepth(5);
   }
   /** Side-on run cycle for the trail runner, built on first use. A taller 12 x 20 box than the front-facing poses (which stay 12 x 16 so
@@ -73,7 +79,7 @@ export class Athlete {
   private runs?: string[];
   runFrame(i: number) {
     if (!this.runs) {
-      const map = { o: PAL.earth3, h: PAL.earth0, s: PAL.sun0, p: PAL.sky0, k: PAL.ink };
+      const map = { o: PAL.earth3, h: PAL.earth0, s: PAL.sun0, p: PAL.sky0, k: PAL.sky1 };
       const pad = (r: string) => (r + '............').slice(0, 12);
       const B = '............';
       const HEAD = (flick: boolean) => [flick ? '...hhhhh....' : '..hhhhh.....', '..hhoooo....', '..hhoooo....', '...hoooo....', '....oo......'];
@@ -92,7 +98,7 @@ export class Athlete {
       const frame = (flick: boolean, arm: string, legs: string) => [...HEAD(flick), '..sssss.....', ...ARMS[arm], '..sssss.....', '..pppppp....', '..pppppp....', ...LEGS[legs]].map(pad);
       const JUMP = [B, '...hhhhh....', '..hhoooo....', '..hhoooo....', '...hoooo....', 'o...oo...o..', 'o.sssss..o..', '.osssss.oo..', '..sssss.o...', '..sssss.....', '..pppppp....', '..pppppp....', '..pp..pp....', '.pp....pp...', '.pp....pp...', '.kk....kk...', B, B, B, B].map(pad);
       const DUCK = [B, B, B, B, B, B, B, B, B, B, '....hhhhh...', '...hhoooo.o.', '..ssssssoo..', '.osssssss...', '..pppppp....', '.pppp.ppp...', 'pp....ppp...', 'pp.....pp...', 'kk......kk..', B].map(pad);
-      const P = (rows: string[], key: string) => pixTexture(this.scene, key, rows, map, 4);
+      const P = (rows: string[], key: string) => spr(this.scene, key, rows, map, 4, { shade: true });
       this.runs = [P(frame(false, 'fwd', 'splitA'), 'ath_run0'), P(frame(true, 'mid', 'pass'), 'ath_run1'), P(frame(false, 'back', 'splitB'), 'ath_run2'), P(frame(true, 'mid', 'pass2'), 'ath_run3'), P(JUMP, 'ath_run_jump'), P(DUCK, 'ath_run_duck')];
     }
     if (this.sprite.scene && this.sprite.active) this.sprite.setTexture(this.runs[clamp(i, 0, 5) | 0]);

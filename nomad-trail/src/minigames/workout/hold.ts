@@ -1,6 +1,7 @@
 // Hold / release / reaction micro-games.
 import { PAL } from '../../core/palette';
-import { W, clamp, pixTexture } from '../_shared';
+import { W, clamp } from '../_shared';
+import { spr } from './art';
 import { Micro } from './micro';
 import { META } from './pools';
 
@@ -12,9 +13,9 @@ export class Plank extends Micro {
   protected begin() {
     const cx = W / 2, cy = 380; const band = 0.16 * this.ctx.window + 0.06; this.ctx.frame.setHint('HOLD · drag left/right');
     const map = { o: PAL.earth3, h: PAL.earth0, s: PAL.sun0, p: PAL.night3, k: PAL.ink };
-    const key = pixTexture(this.ctx.scene, 'ath_plank_top', [
+    const key = spr(this.ctx.scene, 'ath_plank_top', [
       '.oo......oo.', '.oo......oo.', '.ss.hhhh.ss.', '.ss.hhhhhhss.'.slice(0, 12), '.sshhhhhhss.', '.sshhhhhhss.', '.ss.hhhh.ss.', '.sssssssss..', '..ssssssss..', '..ssssssss..', '..ssssssss..', '..ssssssss..', '..ssssssss..',
-      '...pppppp...', '...pppppp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '...oo..oo...', '...kk..kk...', '...kk..kk...'], map, 4);
+      '...pppppp...', '...pppppp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '...pp..pp...', '...oo..oo...', '...kk..kk...', '...kk..kk...'], { ...map, k: PAL.sky1 }, 4, { shade: true });
     this.ctx.athlete.at(cx, cy).show(true); this.ctx.athlete.sprite.setTexture(key);
     this.on('pointerdown', (p: any) => { this.holding = true; this.px = p.x; }); this.on('pointerup', () => { this.holding = false; });
     this.on('pointermove', (p: any) => { if (!this.holding) return; const dx = p.x - this.px; this.px = p.x; this.m = clamp(this.m + dx / 180, -1, 1); });

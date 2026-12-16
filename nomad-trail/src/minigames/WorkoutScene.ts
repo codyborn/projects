@@ -6,6 +6,9 @@ import { MinigameFrame, Meter, W, H, clamp, normalizeLaunch, panel, txt } from '
 import { genLedges, FERRATA, type Ledge } from './ferrataLevel';
 import { Athlete, type Micro, type MicroCtx } from './workout/micro';
 import { MICRO_REGISTRY, META, pickSession, seededRng, hashStr, sessionLen } from './workout';
+import { heroTex, rockTex } from './workout/art';
+import { Button } from '../ui/Button';
+import { labelHeight, type Label } from '../ui/theme';
 
 export interface WorkoutPayload { activity: ActivityId; city: string; day?: number; seed?: number; /** dev/test: force these micro-game ids */ plan?: string[]; }
 const TITLES: Partial<Record<ActivityId, string>> = { bands: 'Hotel room workout', boulder: 'Bouldering', ferrata: 'Via ferrata', trailrun: 'Trail run', hike: 'Acclimatization hike', swim: 'Open water swim', yoga: 'Yoga', surf: 'Surf', ski: 'Ski day' };
@@ -19,7 +22,7 @@ const TITLES: Partial<Record<ActivityId, string>> = { bands: 'Hotel room workout
 export class WorkoutScene extends Phaser.Scene {
   private frame!: MinigameFrame; private launch!: MinigameLaunch; private activity: ActivityId = 'bands'; private city = '';
   private g!: Phaser.GameObjects.Graphics; private meter!: Meter; private ticks: Phaser.Time.TimerEvent[] = [];
-  private lives = 0; private heartsG?: Phaser.GameObjects.Graphics;
+  private lives = 0; private heartsG?: Phaser.GameObjects.Graphics; private subH = 56;
   // session
   private athlete!: Athlete; private current?: Micro; private scores: number[] = []; private microIds: string[] = []; private idx = 0; private rng: () => number = Math.random; private countdown?: Phaser.GameObjects.Graphics; private cdTimer?: Phaser.Time.TimerEvent;
 
@@ -36,15 +39,17 @@ export class WorkoutScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(PAL.night1);
     this.g = this.add.graphics().setDepth(3);
     this.meter = new Meter(this, 40, 600, W - 80, 8);
-    txt(this, W / 2, 40, [TITLES[this.activity] || 'Workout', this.city].filter(Boolean).join('  ·  ').toUpperCase(), 9, PAL.gray1).setDepth(7);   // the activity is the subtitle; the HUD title is the game's own name
     this.frame.hud();
     this.lives = 1 + (this.launch.extraLives ?? 0); this.heartsG = this.add.graphics().setDepth(801); this.drawHearts();
+    /* the activity is the subtitle (the HUD title is the game's own name): a plate under the HUD, left of the hearts, wrapping if long */
+    { const hw = this.activity === 'ferrata' ? 0 : this.lives * 14 + 8, pw = W - 8 - hw, sub = txt(this, 4 + pw / 2, 0, [TITLES[this.activity] || 'Workout', this.city].filter(Boolean).join('  ·  ').toUpperCase(), 9, PAL.gray2).setDepth(9) as unknown as Label;
+      sub.setOrigin(0.5, 0); (sub as any).setWordWrapWidth(pw - 16); const ph = Math.ceil(labelHeight(sub)) + 10; panel(this, 4, 34, pw, ph, PAL.night1, PAL.night3).setDepth(8); sub.setPosition(4 + pw / 2, 34 + 5); this.subH = 34 + ph; }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.ticks.forEach(t => t.remove()); this.current?.destroy(); this.cdTimer?.remove(); });
     if (this.activity === 'ferrata') {
       this.frame.capSec = 1e7;   // no timeout: the climb ends at the flag (or the give-up hatch)
       this.heartsG.setVisible(false);
       const scoreNow: Record<string, () => number> = {}; (this as any)._scoreNow = scoreNow; this.frame.scoreNow = () => (scoreNow.ferrata ? scoreNow.ferrata() : 50);
-      this.frame.intro('You bounce on your own. HOLD the left or right side of the screen (or TILT the phone) to steer it onto the next ledge. Green ledges save your progress; a fall just drops you back to the last one. Reach the flag. Faster is better.', () => this.ferrata(), { height: 300 });
+      this.frame.intro('You bounce on your own. HOLD the left or right side of the screen (or TILT the phone) to steer it onto the next ledge. Green ledges save your progress; a fall just drops you back to the last one. Reach the flag. Faster is better.', () => this.ferrata(), { height: 300, hero: { key: heroTex(this, 'ferrata'), scale: 4 } });
       return;
     }
     // ---- the session: one game, or three different ones for the hotel room and the hike
@@ -68,9 +73,9 @@ export class WorkoutScene extends Phaser.Scene {
     const id = this.microIds[this.idx]; const micro = MICRO_REGISTRY[id](); const meta = META[id]; const first = this.idx === 0; const n = this.microIds.length;
     this.frame.setTitle(meta.name); this.meter.set(this.idx / n, PAL.sun2); this.frame.setProgress(n > 1 ? `GAME ${this.idx + 1}/${n}` : ''); this.frame.setTimer('');
     const extra = (s: Phaser.Scene, add: (o: Phaser.GameObjects.GameObject) => void) => {
-      const top = H / 2 - 170; const line = txt(s, W / 2, top + 150, meta.hint ?? '', 13, PAL.white); add(line); line.setScale(0.6); s.tweens.add({ targets: line, scale: 1, duration: 220, ease: 'Back.Out' });   // the plain control line, not a WarioWare word
+      const top = H / 2 - 170; const line = txt(s, W / 2, top + 150, meta.hint ?? '', 13, PAL.white); add(line); s.tweens.add({ targets: line, alpha: { from: 0, to: 1 }, duration: 220, ease: 'Stepped', easeParams: [3] });   // the plain control line, not a WarioWare word
       if (n > 1) add(txt(s, W / 2, top + 178, first ? `${n} games, each played once` : `game ${this.idx + 1} of ${n}`, 9, PAL.gray1));
-      this.athlete.show(true).pose(0); this.athlete.sprite.setDepth(905).setPosition(W / 2, top + 228); add({ destroy: () => { /* the athlete is reused */ } } as any);
+      this.athlete.show(false);   /* the hero vignette shows the athlete in this game's pose */
     };
     const begin = () => {
       if (this.frame.finished) return; this.current = micro; this.athlete.show(true).pose(0); this.athlete.sprite.setDepth(4).setPosition(W / 2, 330); this.frame.setHint(meta.hint ?? '');   // the control line stays in the HUD for the whole game
@@ -90,7 +95,7 @@ export class WorkoutScene extends Phaser.Scene {
         this.frame.interlude(label, color, [`${meta.name.toUpperCase()}  ${Math.round(score01 * 100)}%`, `game ${this.idx} of ${n} done`], () => this.nextGame());
       });
     };
-    const opts = { extra, height: 340, title: meta.name };
+    const opts = { extra, height: 340, title: meta.name, hero: { key: heroTex(this, id), scale: 4 } };
     if (micro.selfIntro) { this.frame.active = true; begin(); return; }   /* the game's own intro comes first (no cap yet); it asks the frame for the card and arms the cap itself */
     if (first) this.frame.intro(meta.instr, begin, opts); else this.frame.card(meta.instr, begin, opts);
     /* tap anywhere also starts, but only on empty card: a tap on BACK (or READY) belongs to that button, and
@@ -132,7 +137,7 @@ export class WorkoutScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { try { window.removeEventListener('deviceorientation', onTilt); } catch { /* noop */ } });
     // harness hooks: where the next ledge is, and a steer override
     let steerOverride = 0; (this as any).ferr = { hint: () => { const next = ledges[Math.min(ledges.length - 1, bestIdx + 1)]; return { targetX: next.x + next.w / 2, mx, my, vy, finished, falls, t, bestIdx }; }, steer: (d: number) => { steerOverride = d; } };
-    const cliff = this.add.graphics().setDepth(2); const marble = this.add.graphics().setDepth(5); const fx = this.add.graphics().setDepth(7); const fig = new Athlete(this, 0, 0); fig.sprite.setDepth(6).setOrigin(0.5, 1).setScale(0.5); let landedT = 0; const hint = txt(this, W / 2, 560, 'hold LEFT / RIGHT (or tilt) to steer', 9, PAL.gray1).setDepth(8);
+    const rock = this.add.tileSprite(W / 2, (H + 26) / 2, W, H - 26, rockTex(this)).setDepth(1); const cliff = this.add.graphics().setDepth(2); const marble = this.add.graphics().setDepth(5); const fx = this.add.graphics().setDepth(7); const fig = new Athlete(this, 0, 0); fig.sprite.setDepth(6).setOrigin(0.5, 1).setScale(0.5); let landedT = 0; const hint = txt(this, W / 2, 560, 'hold LEFT / RIGHT (or tilt) to steer', 9, PAL.white).setDepth(8); const hintW = Math.min(W - 16, Math.ceil((hint as any).width) + 24), hintPlate = panel(this, W / 2 - hintW / 2, 560 - 13, hintW, 26, PAL.night1, PAL.night3).setDepth(8); hint.setDepth(9);
     const heightFrac = () => clamp(-best / -flagY, 0, 1);
     const timeScore = (secs: number) => clamp(100 - Math.max(0, secs - 25) * (60 / 65), 40, 100);   // 100 at <= 25 s, 40 at 90 s
     ((this as any)._scoreNow as Record<string, () => number>).ferrata = () => clamp(heightFrac() * 60 - falls * 2, 0, 45);
@@ -155,8 +160,8 @@ export class WorkoutScene extends Phaser.Scene {
       // fell well below the last anchor: no life lost, back to the anchor and a few seconds gone
       if (my > ledges[anchorIdx].y + 200) respawn();
       const targetCam = my - 380; camY += (Math.min(targetCam, camY) - camY) * 0.18; if (targetCam > camY) camY += (targetCam - camY) * 0.06;
-      cliff.clear(); cliff.fillStyle(PAL.gray0).fillRect(0, 26, W, H - 26);
-      for (let yy = Math.floor((camY + 26) / 40) * 40; yy < camY + H; yy += 40) { const sy = yy - camY; cliff.fillStyle(((yy / 40) % 2 === 0) ? PAL.night3 : PAL.gray0).fillRect(0, sy, F.wallPad, 40).fillRect(W - F.wallPad, sy, F.wallPad, 40); cliff.fillStyle(PAL.night2, 0.35).fillRect(F.wallPad, sy + ((yy * 7) % 23), W - F.wallPad * 2, 3); }
+      cliff.clear(); rock.tilePositionY = Math.round(camY);   /* the rock face scrolls with the camera; darker buttresses at both edges */
+      for (let yy = Math.floor((camY + 26) / 40) * 40; yy < camY + H; yy += 40) { const sy = yy - camY; cliff.fillStyle(((yy / 40) % 2 === 0) ? PAL.night2 : PAL.night3).fillRect(0, sy, F.wallPad, 40).fillRect(W - F.wallPad, sy, F.wallPad, 40); cliff.fillStyle(PAL.ink).fillRect(F.wallPad, sy, 1, 40).fillRect(W - F.wallPad - 1, sy, 1, 40); cliff.fillStyle(PAL.gray1).fillRect(F.wallPad - 2, sy + 2, 1, 36); }
       for (let i = 0; i < ledges.length; i++) { const l = ledges[i]; const sy = l.y - camY; if (sy < 20 || sy > H) continue;
         if (i + 1 < ledges.length) {   // the steel cable to the next ledge: a sagging line with a lighter highlight and a bolt at each end (behind the climber)
           const n = ledges[i + 1]; const ax = l.x + l.w / 2, ay = sy + 3, bx = n.x + n.w / 2, by = n.y - camY + 3; const sag = 14 + Math.abs(bx - ax) * 0.08;
@@ -164,9 +169,10 @@ export class WorkoutScene extends Phaser.Scene {
             cliff.lineStyle(1, PAL.gray1, 0.9).lineBetween(px(t0), py(t0), px(t1), py(t1)); cliff.lineStyle(1, PAL.gray2, 0.5).lineBetween(px(t0), py(t0) - 1, px(t1), py(t1) - 1); }
           cliff.fillStyle(PAL.gray2).fillCircle(ax, ay, 2).fillCircle(bx, by, 2); cliff.fillStyle(PAL.ink).fillCircle(ax, ay, 1).fillCircle(bx, by, 1); }
         const col = l.kind === 'anchor' ? PAL.neon : l.kind === 'thin' ? PAL.gray2 : PAL.earth3;
-        cliff.fillStyle(PAL.ink).fillRect(l.x - 1, sy - 1, l.w + 2, 8); cliff.fillStyle(col).fillRect(l.x, sy, l.w, 6);
+        cliff.fillStyle(PAL.ink).fillRect(l.x - 1, sy - 1, l.w + 2, 9); cliff.fillStyle(col).fillRect(l.x, sy, l.w, 6); cliff.fillStyle(PAL.white, 0.45).fillRect(l.x, sy, l.w, 1); cliff.fillStyle(PAL.ink, 0.35).fillRect(l.x, sy + 4, l.w, 2);   // lit top, shaded lip
+        for (let bx = l.x + 4; bx < l.x + l.w - 3; bx += 14) cliff.fillStyle(PAL.gray1).fillRect(bx, sy + 6, 2, 3);   // the bolts under the ledge
         if (l.kind === 'anchor') { cliff.fillStyle(PAL.ink).fillCircle(l.x + l.w / 2, sy + 3, 3); cliff.fillStyle(i <= anchorIdx ? PAL.sun2 : PAL.gray2).fillCircle(l.x + l.w / 2, sy + 3, 2); } }
-      { const sy = flagY - camY; if (sy > 0 && sy < H) { cliff.fillStyle(PAL.gray2).fillRect(top.x + top.w / 2 - 1, sy, 2, 40); cliff.fillStyle(PAL.red).fillTriangle(top.x + top.w / 2 + 1, sy, top.x + top.w / 2 + 22, sy + 7, top.x + top.w / 2 + 1, sy + 14); } }
+      { const sy = flagY - camY; if (sy > 0 && sy < H) { const fx0 = top.x + top.w / 2; cliff.fillStyle(PAL.ink).fillRect(fx0 - 2, sy - 1, 4, 42); cliff.fillStyle(PAL.gray2).fillRect(fx0 - 1, sy, 2, 40); cliff.fillStyle(PAL.ink).fillTriangle(fx0, sy - 1, fx0 + 24, sy + 7, fx0, sy + 15); cliff.fillStyle(PAL.red).fillTriangle(fx0 + 1, sy, fx0 + 21, sy + 7, fx0 + 1, sy + 14); cliff.fillStyle(PAL.sun2).fillRect(fx0 + 4, sy + 5, 4, 4); } }
       marble.clear(); const sy = my - camY; landedT = Math.max(0, landedT - dt);
       // the climber: squats on landing (crouch frame, squashed), springs up with arms up while rising, tucks (crouch) while falling; leans with the steer
       fig.pose(landedT > 0 ? 1 : vy < 0 ? 2 : 1); fig.sprite.setPosition(mx, sy + F.radius + 2).setScale(landedT > 0 ? 0.6 : 0.5, landedT > 0 ? 0.4 : 0.5).setAngle(clamp(vx / F.steer, -1, 1) * 8);
@@ -174,10 +180,10 @@ export class WorkoutScene extends Phaser.Scene {
       { let under: Ledge | undefined; for (const l of ledges) if (l.y >= my + F.radius - 1 && mx >= l.x - 2 && mx <= l.x + l.w + 2 && (!under || l.y < under.y)) under = l;
         if (under) { const h = under.y - (my + F.radius); const k = clamp(1 - h / 320, 0.25, 1); marble.fillStyle(PAL.ink, 0.38 * k).fillEllipse(mx, under.y - camY + 2, 24 * k, 6 * k); } }
       fx.clear(); if (gustT > 0) { fx.lineStyle(1, PAL.sky3, 0.8); for (let k = 0; k < 8; k++) { const yy = 40 + ((k * 73 + t * 400) % (H - 60)); const x0 = ((k * 131 + t * 500 * gustDir) % W + W) % W; fx.lineBetween(x0, yy, x0 + 26 * gustDir, yy); } }
-      if (t > 3) hint.setAlpha(Math.max(0, 1 - (t - 3)));
+      if (t > 3) { hint.setAlpha(Math.max(0, 1 - (t - 3))); hintPlate.setAlpha(hint.alpha); }
       this.meter.set(heightFrac(), PAL.neon); this.frame.setProgress(`${Math.round(heightFrac() * 100)}%${falls ? `  ·  ${falls} fall${falls > 1 ? 's' : ''}` : ''}`); this.frame.setTimer(`${Math.floor(t)}s${gustT > 0 ? '  WIND' : ''}`);
       // the hatch: nobody is stuck forever
-      if (t > giveUpAt && !giveUpBtn.length) { const rb = this.add.rectangle(W / 2, 600, 150, 40, PAL.night0, 0.9).setStrokeStyle(2, PAL.red).setDepth(20).setInteractive({ useHandCursor: true }); const rt = txt(this, W / 2, 600, 'GIVE UP', 12, PAL.red).setDepth(21); rb.on('pointerdown', giveUp); giveUpBtn = [rb, rt]; (this as any).ferr.giveUp = giveUp; }
+      if (t > giveUpAt && !giveUpBtn.length) { const rb = new Button(this, W / 2, 596, 'GIVE UP', giveUp, { w: 160, h: 46, size: 12, fill: PAL.night3, textColor: PAL.red, trigger: 'down' }).setDepth(20); giveUpBtn = [rb]; (this as any).ferr.giveUp = giveUp; }
     });
   }
 }

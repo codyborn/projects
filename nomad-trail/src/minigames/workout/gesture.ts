@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { Audio } from '../../audio/synth';
 // Gesture micro-games: swipes, chains, rhythm, pose matching.
 import { PAL } from '../../core/palette';
-import { W, clamp, pixTexture } from '../_shared';
+import { W, clamp } from '../_shared';
+import { spr, seaTex, swimTex } from './art';
 import { Micro } from './micro';
 import { META } from './pools';
 
@@ -82,17 +83,17 @@ export class SwimBreath extends Micro {
   readonly id = 'swimbreath'; readonly word = META.swimbreath.word; readonly instr = META.swimbreath.instr; readonly durationSec = META.swimbreath.durationSec;
   private beat = 0; private period = 0.6; private expect: 'L' | 'R' | 'B' = 'L'; private got = false; private good = 0; private bad = 0; private beats = 12; private idx = 0; private drift = 0;
   protected begin() {
-    const cx = W / 2; this.ctx.athlete.at(cx, 330).pose(3).show(true); this.period = 0.62 / this.ctx.speed; const seq: ('L' | 'R' | 'B')[] = []; let s: 'L' | 'R' = 'L'; for (let k = 0; k < this.beats; k++) { if (k > 1 && this.ctx.rng() < 0.25 && seq[k - 1] !== 'B') seq.push('B'); else { seq.push(s); s = s === 'L' ? 'R' : 'L'; } } this.expect = seq[0];
-    const tap = (side: 'L' | 'R') => { if (this.idx >= this.beats) return; if (this.expect === 'B') { this.bad++; this.got = true; this.pop(cx, 220, 'GULP', PAL.red); this.ctx.frame.shake(120, 0.005); } else if (!this.got) { this.got = true; if (side === this.expect) { this.good++; this.drift += side === 'L' ? -3 : 3; this.ctx.athlete.sprite.angle = side === 'L' ? -12 : 12; } else { this.bad++; this.pop(cx, 220, 'WRONG ARM', PAL.red); } } };
+    const cx = W / 2; this.ctx.athlete.at(cx, 330).pose(3).show(true); this.add(this.ctx.scene.add.image(W / 2, 320, seaTex(this.ctx.scene)).setDepth(1)); const sw = swimTex(this.ctx.scene); this.ctx.athlete.sprite.setTexture(sw[0]); this.period = 0.62 / this.ctx.speed; const seq: ('L' | 'R' | 'B')[] = []; let s: 'L' | 'R' = 'L'; for (let k = 0; k < this.beats; k++) { if (k > 1 && this.ctx.rng() < 0.25 && seq[k - 1] !== 'B') seq.push('B'); else { seq.push(s); s = s === 'L' ? 'R' : 'L'; } } this.expect = seq[0];
+    const tap = (side: 'L' | 'R') => { if (this.idx >= this.beats) return; if (this.expect === 'B') { this.bad++; this.got = true; this.pop(cx, 220, 'GULP', PAL.red); this.ctx.frame.shake(120, 0.005); } else if (!this.got) { this.got = true; if (side === this.expect) { this.good++; this.drift += side === 'L' ? -3 : 3; this.ctx.athlete.sprite.setTexture(sw[side === 'L' ? 0 : 1]).angle = side === 'L' ? -6 : 6; } else { this.bad++; this.pop(cx, 220, 'WRONG ARM', PAL.red); } } };
     this.onTap(p => { if (!p) return; tap(p.x < W / 2 ? 'L' : 'R'); }); this.key('keydown-LEFT', () => tap('L')); this.key('keydown-RIGHT', () => tap('R'));
     this.loop(dt => { this.beat += dt; if (this.beat >= this.period) { this.beat -= this.period; if (this.expect !== 'B' && !this.got) this.bad++; else if (this.expect === 'B' && !this.got) this.good++; this.idx++; this.got = false; this.expect = seq[this.idx] ?? 'L'; this.ctx.frame.setProgress(`${this.idx}/${this.beats}`); if (this.idx >= this.beats) { this.after(200, () => this.finish(this.scoreNow())); return; } }
       this.drift *= 0.97; this.ctx.athlete.at(cx + this.drift, 330);
-      this.g.clear(); this.g.fillStyle(PAL.sea1).fillRect(0, 26, W, 614); for (let i = 0; i < 12; i++) this.g.fillStyle(PAL.sea2, 0.35).fillRect((i * 37 + this.t * 80) % W, 60 + ((i * 53) % 520), 20, 2);
+      this.g.clear(); for (let i = 0; i < 12; i++) this.g.fillStyle(PAL.sea2, 0.35).fillRect((i * 37 + this.t * 80) % W, 60 + ((i * 53) % 520), 20, 2);
       const f = this.beat / this.period; this.g.fillStyle(PAL.ink).fillRect(40, 200, W - 80, 8); this.g.fillStyle(PAL.sea3).fillRect(40, 200, (W - 80) * (1 - f), 8);
       if (this.expect === 'B') { this.g.fillStyle(PAL.sky3, 0.9).fillCircle(cx, 150, 24); this.g.fillStyle(PAL.white).fillCircle(cx - 8, 142, 5); } else { const x = this.expect === 'L' ? cx - 90 : cx + 90; this.g.fillStyle(this.got ? PAL.grass1 : PAL.sun2).fillTriangle(x, 130, x - 22, 170, x + 22, 170); } });
   }
   protected scoreNow() { return clamp((this.good - this.bad * 0.5) / this.beats, 0, 1); }
-  destroy() { this.ctx.athlete.sprite.angle = 0; super.destroy(); }
+  destroy() { this.ctx.athlete.sprite.angle = 0; this.ctx.athlete.pose(0); super.destroy(); }
 }
 
 /** POSE MATCH: drag up/down to rotate; the figure SNAPS to the nearest of three yoga poses by angle band
@@ -106,8 +107,8 @@ export class PoseMatch extends Micro {
   private wrong = 0; private roundAt = 0; private times: number[] = [];
   private figure!: Phaser.GameObjects.Image; private shadow!: Phaser.GameObjects.Image; private nameLbl!: Phaser.GameObjects.Text; private keys: string[] = []; private icons: Phaser.GameObjects.Image[] = [];
   private buildPoses() {
-    const sc = this.ctx.scene; const map = { o: PAL.earth3, h: PAL.earth0, s: PAL.sun0, p: PAL.night3, k: PAL.ink };
-    const P = (rows: string[], key: string) => pixTexture(sc, key, rows, map, 4);
+    const sc = this.ctx.scene; const map = { o: PAL.earth3, h: PAL.earth0, s: PAL.sun0, p: PAL.night3, k: PAL.sky1 };
+    const P = (rows: string[], key: string) => spr(sc, key, rows, map, 4, { shade: true });
     this.keys = [
       // Downward Dog: hips high on the right, arms down to the left, legs down right (torso reads as a backslash)
       P(['..................pp..', '.................ppp..', '................pppp..', '...............pppp...', '..............spp.pp..', '.............sss..pp..', '............sss...pp..', '...........sss....pp..', '..........sss.....pp..', '.........sss......pp..', '........sss.......pp..', '.......ooo........pp..', '......ooo.........pp..', 'hhhh.oo...........pp..', 'oooooo............pp..', 'oooo..............kkk.'], 'yoga_dog'),

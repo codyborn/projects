@@ -5,6 +5,7 @@ import { MINIGAME_KEYS, type Dish, type DishStep, type MinigameLaunch } from '..
 import { MinigameFrame, Meter, W, H, clamp, normalizeLaunch, panel, txt } from './_shared';
 import { drawDish, layerCount, DISH_TEX_W, DISH_TEX_H } from './dishArt';
 import { ShakeDetector } from './motion';
+import { kitchenTex, plate } from './workout/art';
 
 const DEFAULT_DISH: Dish = { id: 'dalbhat', name: 'Dal Bhat', city: 'kathmandu', ingredients: ['lentils', 'rice', 'spinach', 'cumin'], health: 20, mood: 10,
   steps: [{ kind: 'chop', count: 6 }, { kind: 'pour', count: 1 }, { kind: 'stir', count: 3 }, { kind: 'season', count: 4 }, { kind: 'flip', count: 3 }, { kind: 'knead', count: 12 }] };
@@ -45,26 +46,27 @@ export class CookingScene extends Phaser.Scene {
   create() {
     this.frame = new MinigameFrame(this, this.launch, this.dish.name); this.frame.musicLoop = 'cooking';
     this.cameras.main.setBackgroundColor(PAL.night1);
-    // counter top + plate
-    this.add.rectangle(W / 2, 470, W, 340, PAL.earth1).setDepth(0);
-    this.add.rectangle(W / 2, 300, W, 4, PAL.earth0);
+    // the kitchen: tiled backsplash, a shelf where the dish builds up, a butcher-block counter for the work
+    this.add.image(W / 2, H / 2, kitchenTex(this)).setDepth(0);
     this.layersTotal = layerCount(this.dish.id, this.dish.art);
     this.plateImg = this.add.image(W / 2, 200, drawDish(this, this.dish.id, 0, this.dish.art)).setDepth(2).setScale(2);
-    this.add.rectangle(W / 2, 200 + DISH_TEX_H + 4, DISH_TEX_W * 2 + 8, 6, PAL.ink, 0.35).setDepth(1);
-    if (this.cityLabel) txt(this, W / 2, 44, `A ${this.cityLabel.toUpperCase()} DISH`, 9, PAL.sun3);
-    txt(this, W / 2, 60, this.dish.ingredients.join(' · '), 9, PAL.gray2);
-    this.stepText = txt(this, W / 2, 330, '', 14, PAL.sun2).setDepth(5);
-    this.hint = txt(this, W / 2, 610, '', 10, PAL.gray2).setDepth(5);
+    /* the dish's city and ingredients on one plate under the HUD, wrapping inside it */
+    { const lines = [this.cityLabel ? `A ${this.cityLabel.toUpperCase()} DISH` : '', this.dish.ingredients.join(' · ')].filter(Boolean);
+      const a = txt(this, W / 2, 0, lines[0], 9, PAL.sun3).setDepth(5) as any, b2 = lines[1] ? txt(this, W / 2, 0, lines[1], 9, PAL.gray2).setDepth(5) as any : undefined;
+      for (const l of [a, b2]) if (l) { l.setOrigin(0.5, 0); l.setWordWrapWidth(W - 40); }
+      const h1 = Math.ceil(a.height), h2 = b2 ? Math.ceil(b2.height) + 2 : 0; panel(this, 10, 34, W - 20, h1 + h2 + 12, PAL.night1, PAL.night3).setDepth(4); a.setPosition(W / 2, 34 + 6); b2?.setPosition(W / 2, 34 + 6 + h1 + 2); }
+    this.stepText = plate(this, txt(this, W / 2, 330, '', 14, PAL.sun2).setDepth(5));
+    panel(this, 10, 592, W - 20, 42, PAL.night1, PAL.night3).setDepth(4);
+    this.hint = txt(this, W / 2, 613, '', 10, PAL.white).setDepth(5); this.hint.setWordWrapWidth(W - 40);
     this.work = this.add.graphics().setDepth(4);
-    this.meter = new Meter(this, 40, 590, W - 80, 8);
+    this.meter = new Meter(this, 30, 576, W - 60, 8);
     this.frame.hud(); this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.motion.stop());
     this.frame.scoreNow = () => { const done = this.accuracies; return done.length ? (done.reduce((a, b) => a + b, 0) / done.length) * 100 * (0.6 + 0.4 * done.length / this.dish.steps.length) : 40; };
-    this.frame.intro(`${this.dish.steps.length} steps. Each one shows what to do.` + (this.dull ? ' DULL KNIFE: every step needs more precision.' : ''), () => { this.readyAt = this.time.now; if (this.dish.steps.some(st => st.kind === 'shake')) this.motion.request(); this.nextStep(); }, { height: 400, extra: (s, add) => {
+    this.frame.intro(`${this.dish.steps.length} steps. Each one shows what to do.` + (this.dull ? ' DULL KNIFE: every step needs more precision.' : ''), () => { this.readyAt = this.time.now; if (this.dish.steps.some(st => st.kind === 'shake')) this.motion.request(); this.nextStep(); }, { height: 400, hero: { key: drawDish(this, this.dish.id, undefined, this.dish.art), scale: 2 }, extra: (s, add) => {
       const top = H / 2 - 200;
       add(txt(s, W / 2, top + 108, this.dish.ingredients.join(' · '), 9, PAL.gray2));
-      add(s.add.image(W / 2, top + 186, drawDish(s, this.dish.id, undefined, this.dish.art)).setScale(1.8));
-      add(txt(s, W / 2, top + 262, this.dish.steps.map(st => st.kind.toUpperCase()).join('  →  '), 10, PAL.neon));
-      add(txt(s, W / 2, top + 284, 'each step tells you the gesture', 8, PAL.gray1));
+      add(txt(s, W / 2, top + 132, this.dish.steps.map(st => st.kind.toUpperCase()).join('  →  '), 10, PAL.neon));
+      add(txt(s, W / 2, top + 168, 'each step tells you the gesture', 8, PAL.gray1));
     } });
   }
 
@@ -83,15 +85,15 @@ export class CookingScene extends Phaser.Scene {
     this.frame.pauseCap();
     const grade = pct >= 90 ? 'kiss' : pct >= 50 ? 'good' : pct >= 30 ? 'burnt' : 'bad';
     const label = { kiss: "CHEF'S KISS", good: 'GOOD', burnt: 'A BIT BURNT', bad: 'QUESTIONABLE' }[grade]; const color = { kiss: PAL.sun2, good: PAL.neon, burnt: PAL.earth2, bad: PAL.grass2 }[grade];
-    this.plateImg.setDepth(8); this.tweens.add({ targets: this.plateImg, x: cx, y: cy, scale: 3.4, duration: 420, ease: 'Back.Out' });
+    this.plateImg.setDepth(8); this.tweens.add({ targets: this.plateImg, x: cx, y: cy, scale: 3, duration: 420, ease: 'Back.Out' });   // integer scale: the pixels stay square
     if (grade === 'burnt') this.plateImg.setTint(PAL.earth1);          // slightly brown
     if (grade === 'bad') { this.plateImg.setTint(PAL.grass1); this.tweens.add({ targets: this.plateImg, angle: { from: -3, to: 3 }, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); }   // slightly green, queasy
     if (grade === 'kiss') { const glow = this.add.rectangle(cx, cy, 340, 220, PAL.sun1, 0.22).setDepth(7).setBlendMode(Phaser.BlendModes.ADD); this.tweens.add({ targets: glow, alpha: 0, scaleX: 1.2, scaleY: 1.2, duration: 1400 });
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; const sp = this.add.rectangle(cx + Math.cos(a) * 90, cy + Math.sin(a) * 50, 5, 5, i % 2 ? PAL.sun3 : PAL.white).setDepth(9).setAlpha(0); this.tweens.add({ targets: sp, alpha: { from: 1, to: 0 }, scale: { from: 1.6, to: 0.3 }, x: cx + Math.cos(a) * 150, y: cy + Math.sin(a) * 90, duration: 800, delay: 150 + i * 50, onComplete: () => sp.destroy() }); } }
     if (grade === 'burnt' || grade === 'bad') for (let i = 0; i < 4; i++) { const wisp = this.add.graphics().setDepth(9); wisp.fillStyle(grade === 'burnt' ? PAL.gray0 : PAL.grass1, 0.9); for (let k = 0; k < 5; k++) wisp.fillRect(cx - 40 + i * 26 + ((k + i) % 2) * 4, cy - 70 - k * 9, 4, 6); wisp.setAlpha(0); this.tweens.add({ targets: wisp, alpha: { from: 0.9, to: 0 }, y: -36, duration: 1500, delay: i * 140, onComplete: () => wisp.destroy() }); }
     else if (grade === 'good') for (let i = 0; i < 3; i++) { const wisp = this.add.graphics().setDepth(9); wisp.fillStyle(PAL.gray2, 0.9); for (let k = 0; k < 4; k++) wisp.fillRect(cx - 24 + i * 24 + ((k + i) % 2) * 3, cy - 74 - k * 8, 3, 5); wisp.setAlpha(0); this.tweens.add({ targets: wisp, alpha: { from: 0.9, to: 0 }, y: -28, duration: 1300, delay: i * 150, onComplete: () => wisp.destroy() }); }
-    const t = txt(this, cx, cy + 142, label, 14, color).setDepth(9).setAlpha(0); this.tweens.add({ targets: t, alpha: 1, y: cy + 134, duration: 300, delay: 350 });   // below the plate (plate is ~218 px tall at 3.4x)
-    const pctTxt = txt(this, cx, cy + 158, `${Math.round(pct)} / 100`, 9, PAL.gray2).setDepth(9);
+    const t = plate(this, txt(this, cx, cy - 106, `${label}  ${Math.round(pct)} / 100`, 14, color).setDepth(9).setAlpha(0)); this.tweens.add({ targets: t, alpha: 1, y: cy - 114, duration: 300, delay: 350 });   // the grade on a plate above the dish (192 px tall at 3x), clear of the result card below
+    const pctTxt = (t as any).__plate as Phaser.GameObjects.Graphics;
     // after the reveal animation the result card comes up LOW, with the big dish, its grade and the score kept above the overlay; it holds until CONTINUE
     this.time.delayedCall(1500, () => { this.frame.resumeCap(); this.frame.finish(pct, false, { y: 512, keep: [this.plateImg, t, pctTxt] }); });
   }
@@ -100,8 +102,8 @@ export class CookingScene extends Phaser.Scene {
     this.cleanup.forEach(f => f()); this.cleanup = []; this.stepTimer?.remove(); this.work.clear();
     const dbg = (this.launch.payload as any)?.debugAccuracy; if (typeof dbg === 'number') acc = dbg;   // harness only
     acc = clamp(acc, 0, 1); this.accuracies.push(acc); Audio.playSfx(acc < 0.5 ? 'cancel' : acc > 0.85 ? 'coin' : 'confirm');
-    const g = this.add.graphics().setDepth(6); g.fillStyle(acc > 0.85 ? PAL.neon : acc > 0.5 ? PAL.sun2 : PAL.red).fillCircle(W / 2, 330, 4);
-    txt(this, W / 2, 360, acc > 0.85 ? 'great' : acc > 0.5 ? 'ok' : 'sloppy', 11, acc > 0.85 ? PAL.neon : acc > 0.5 ? PAL.sun2 : PAL.red).setDepth(6).setName('fb');
+    const g = this.add.graphics().setDepth(6);
+    plate(this, txt(this, W / 2, 366, acc > 0.85 ? 'great' : acc > 0.5 ? 'ok' : 'sloppy', 11, acc > 0.85 ? PAL.neon : acc > 0.5 ? PAL.sun2 : PAL.red).setDepth(7).setName('fb'));
     if (acc < 0.5) this.frame.shake();
     this.stepIdx++; this.drawPlate();
     this.time.delayedCall(700, () => { g.destroy(); this.children.list.filter(o => o.name === 'fb').forEach(o => o.destroy()); this.nextStep(); });
@@ -149,9 +151,18 @@ export class CookingScene extends Phaser.Scene {
     g.fillStyle(PAL.white); R(bx, -bladeH, 4, bladeH - 8);                                                  // cutting edge highlight
     g.fillStyle(PAL.gray1); R(bx + bladeW - 4, -bladeH, 4, bladeH - 10);                                    // spine shade
     g.fillStyle(PAL.ink); R(bx - 4, -bladeH - 10, bladeW + 8, 10);                                          // bolster
+    g.fillStyle(PAL.ink); R(bx - 4, -bladeH - 46, bladeW + 8, 40);                                         // handle outline
     g.fillStyle(PAL.earth0); R(bx - 2, -bladeH - 44, bladeW + 4, 36);                                       // handle
     g.fillStyle(PAL.earth1); R(bx, -bladeH - 42, 4, 32);                                                    // handle highlight
     g.fillStyle(PAL.gray2); R(bx + 4, -bladeH - 36, 4, 4); R(bx + 4, -bladeH - 22, 4, 4);                   // rivets
+  }
+
+  /** A light maple chopping board (top x, y, w x h) with an ink outline, a lit top edge, grain and a darker front lip. */
+  private drawBoard(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
+    g.fillStyle(PAL.ink, 0.45).fillRect(x + 4, y + 6, w, h + 6); g.fillStyle(PAL.ink).fillRect(x - 2, y - 2, w + 4, h + 10);
+    g.fillStyle(PAL.earth3).fillRect(x, y, w, h); g.fillStyle(PAL.sun3).fillRect(x, y, w, 2).fillRect(x, y, 2, h); g.fillStyle(PAL.earth2).fillRect(x, y + h, w, 6); g.fillStyle(PAL.earth1).fillRect(x, y + h + 4, w, 2);
+    for (let i = 0; i < 4; i++) g.fillStyle(PAL.earth2).fillRect(x + 10 + ((i * 37) % 30), y + 12 + i * Math.floor((h - 18) / 4), w - 40, 1);
+    g.fillStyle(PAL.ink).fillRect(x + w - 16, y + 8, 8, 6); g.fillStyle(PAL.earth1).fillRect(x + w - 15, y + 9, 6, 4);   // the hanging hole
   }
 
   // --- CHOP: tapping. Each tap is one cut at the next dotted line; the piece separates with a hop. Score = cuts done × rhythm evenness.
@@ -163,11 +174,11 @@ export class CookingScene extends Phaser.Scene {
     const tick = this.time.addEvent({ delay: 16, loop: true, callback: () => {
       drop = Math.max(0, drop - 0.1); for (let i = 0; i < hops.length; i++) hops[i] = Math.max(0, hops[i] - 0.06);
       this.work.clear();
-      this.work.fillStyle(PAL.earth2).fillRoundedRect(x0 - 30, y - 40, len + 60, 90, 6); this.work.fillStyle(PAL.earth1).fillRect(x0 - 30, y + 44, len + 60, 6);   // board
+      this.drawBoard(this.work, x0 - 30, y - 40, len + 60, 84);   // board
       for (let i = 0; i <= need; i++) {                                                                // pieces, left to right
         const sx = i === 0 ? x0 : cutX(i - 1), ex = i === need ? x1 : cutX(i); const loose = i < cuts;
         const ox = loose ? -6 * (cuts - i) : 0, hop = Math.sin(hops[i] * Math.PI) * 12; const px = sx + ox + (loose ? 2 : 0), pw = ex - sx - (loose ? 4 : 0), py = y - h / 2 - hop;
-        this.work.fillStyle(look.edge).fillRect(px, py, pw, h); this.work.fillStyle(look.body).fillRect(px + 3, py + 3, pw - 6, h - 6);
+        this.work.fillStyle(PAL.ink).fillRect(px - 1, py - 1, pw + 2, h + 2); this.work.fillStyle(look.edge).fillRect(px, py, pw, h); this.work.fillStyle(look.body).fillRect(px + 3, py + 3, pw - 6, h - 6);
         this.work.fillStyle(look.inner, 0.7).fillRect(px + 6, py + 8, Math.max(2, pw - 12), 6);
         if (loose) { this.work.fillStyle(look.inner).fillRect(px + pw - 4, py + 3, 4, h - 6); }         // cut face
       }
@@ -194,8 +205,8 @@ export class CookingScene extends Phaser.Scene {
     const knife = this.add.graphics().setDepth(5);
     const draw = () => {
       this.work.clear();
-      this.work.fillStyle(PAL.earth2).fillRoundedRect(cx - sw / 2 - 30, y0 - 22, sw + 60, sh + 50, 6); this.work.fillStyle(PAL.earth1).fillRect(cx - sw / 2 - 30, y1 + 22, sw + 60, 6);   // board
-      this.work.fillStyle(look.edge).fillRoundedRect(cx - sw / 2, y0, sw, sh, 10); this.work.fillStyle(look.body).fillRoundedRect(cx - sw / 2 + 4, y0 + 4, sw - 8, sh - 8, 8);
+      this.drawBoard(this.work, cx - sw / 2 - 30, y0 - 22, sw + 60, sh + 44);   // board
+      this.work.fillStyle(PAL.ink).fillRoundedRect(cx - sw / 2 - 2, y0 - 2, sw + 4, sh + 4, 11); this.work.fillStyle(look.edge).fillRoundedRect(cx - sw / 2, y0, sw, sh, 10); this.work.fillStyle(look.body).fillRoundedRect(cx - sw / 2 + 4, y0 + 4, sw - 8, sh - 8, 8);
       for (let i = 0; i < 4; i++) this.work.fillStyle(look.inner, 0.55).fillRect(cx - sw / 2 + 14, y0 + 14 + i * 18, sw - 28, 4);                           // grain / flesh stripes
       for (const m of marks) { this.work.fillStyle(PAL.ink, 0.85); for (let i = 1; i < m.length; i++) { const a = m[i - 1], b = m[i]; const steps = 4; for (let k = 0; k < steps; k++) { const t = k / steps; this.work.fillRect(Math.round(a.x + (b.x - a.x) * t) - 1, a.y + (b.y - a.y) * t, 3, (b.y - a.y) / steps + 1); } } }   // finished cuts
       if (slices < need) {
@@ -235,9 +246,10 @@ export class CookingScene extends Phaser.Scene {
   // --- STIR: drag circles around the bowl.
   private stepStir(st: DishStep) {
     const cx = W / 2, cy = 450; let lastA: number | null = null, acc = 0; const need = st.count * Math.PI * 2; const spoon = this.add.graphics().setDepth(5); let ang = 0;
-    const draw = () => { this.work.clear(); this.work.fillStyle(PAL.ink).fillCircle(cx, cy, 72); this.work.fillStyle(PAL.gray0).fillCircle(cx, cy, 68); this.work.fillStyle(PAL.sun1).fillCircle(cx, cy, 56);
+    const draw = () => { this.work.clear(); this.work.fillStyle(PAL.ink, 0.45).fillCircle(cx + 5, cy + 7, 72); this.work.fillStyle(PAL.ink).fillCircle(cx, cy, 72); this.work.fillStyle(PAL.sea0).fillCircle(cx, cy, 69); this.work.fillStyle(PAL.sea2).fillCircle(cx - 2, cy - 2, 66); this.work.fillStyle(PAL.sea1).fillCircle(cx, cy, 64);   // a glazed bowl, rim lit top-left
+      this.work.fillStyle(PAL.ink).fillCircle(cx, cy, 57); this.work.fillStyle(PAL.sun0).fillCircle(cx, cy, 56); this.work.fillStyle(PAL.sun1).fillCircle(cx + 3, cy + 3, 52); this.work.fillStyle(PAL.sun2).fillRect(cx + 18, cy + 26, 6, 3).fillRect(cx - 30, cy + 10, 4, 3);
       this.work.lineStyle(3, PAL.sun2, 0.6); for (let i = 0; i < 3; i++) this.work.strokeCircle(cx, cy, 20 + i * 14 + Math.sin(acc + i) * 3);
-      spoon.clear(); spoon.fillStyle(PAL.earth3).fillCircle(cx + Math.cos(ang) * 40, cy + Math.sin(ang) * 40, 7); spoon.fillStyle(PAL.earth2).fillRect(cx + Math.cos(ang) * 40 - 2, cy + Math.sin(ang) * 40 - 40, 4, 40); this.meter.set(acc / need); };
+      spoon.clear(); { const sx = Math.round(cx + Math.cos(ang) * 40), sy = Math.round(cy + Math.sin(ang) * 40); spoon.fillStyle(PAL.ink).fillRect(sx - 4, sy - 42, 8, 42).fillCircle(sx, sy, 9); spoon.fillStyle(PAL.earth2).fillRect(sx - 2, sy - 40, 4, 40).fillCircle(sx, sy, 7); spoon.fillStyle(PAL.earth3).fillRect(sx - 2, sy - 40, 2, 38).fillCircle(sx - 2, sy - 2, 3); }   /* wooden spoon */ this.meter.set(acc / need); };
     draw();
     const move = (p: Phaser.Input.Pointer) => { if (!this.frame.active || !p.isDown) return; const a = Math.atan2(p.y - cy, p.x - cx); if (lastA !== null) { let d = a - lastA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; acc += Math.abs(d) * (1 - 0.3 * this.frame.hard); ang = a; } lastA = a; draw(); if (acc >= need) this.endStep(1); };
     const up = () => { lastA = null; };
@@ -253,8 +265,9 @@ export class CookingScene extends Phaser.Scene {
     let t = 0, hits = 0, tries = 0; const need = st.count; const win = 0.14 * this.win() + 0.05; const spd = 1.4 * this.frame.speed;
     const tick = this.time.addEvent({ delay: 16, loop: true, callback: () => {
       t += 0.016 * spd; const ph = (Math.sin(t * Math.PI - Math.PI / 2) + 1) / 2; // 0 in pan, 1 at peak
-      this.work.clear(); this.work.fillStyle(PAL.gray0).fillEllipse(W / 2, 500, 150, 30); this.work.fillStyle(PAL.ink).fillRect(W / 2 + 70, 494, 70, 8);
-      this.work.fillStyle(PAL.sun2).fillEllipse(W / 2, 490 - ph * 120, 80, 22 - ph * 6);
+      this.work.clear(); this.work.fillStyle(PAL.ink).fillRect(W / 2 + 66, 492, 76, 12); this.work.fillStyle(PAL.earth0).fillRect(W / 2 + 74, 494, 66, 8); this.work.fillStyle(PAL.earth1).fillRect(W / 2 + 74, 494, 66, 2);   // the handle
+      this.work.fillStyle(PAL.ink).fillEllipse(W / 2, 502, 158, 38); this.work.fillStyle(PAL.gray1).fillEllipse(W / 2, 500, 152, 32); this.work.fillStyle(PAL.night1).fillEllipse(W / 2, 502, 136, 22); this.work.fillStyle(PAL.gray2).fillRect(W / 2 - 60, 488, 40, 2);   // pan: lit rim, dark well
+      { const py = 490 - ph * 120, pw = 80, phh = 22 - ph * 6; this.work.fillStyle(PAL.ink).fillEllipse(W / 2, py, pw + 4, phh + 4); this.work.fillStyle(PAL.sun1).fillEllipse(W / 2, py, pw, phh); this.work.fillStyle(PAL.sun2).fillEllipse(W / 2 - 4, py - 2, pw - 14, phh - 8); this.work.fillStyle(PAL.earth2).fillRect(W / 2 + 8, py - 2, 6, 2).fillRect(W / 2 - 16, py + 2, 4, 2); }   // the pancake, browned spots
       this.work.fillStyle(PAL.neon, 0.25).fillRect(W / 2 - 60, 490 - 120 - 14, 120, 28);
       (this.work as any).ph = ph;
     } });
@@ -267,9 +280,9 @@ export class CookingScene extends Phaser.Scene {
   // --- SEASON: tap exactly N times then wait.
   private stepSeason(st: DishStep) {
     let taps = 0; const need = st.count; let idle: Phaser.Time.TimerEvent | undefined;
-    const draw = () => { this.work.clear(); this.work.fillStyle(PAL.gray2).fillRect(W / 2 - 14, 400, 28, 50); this.work.fillStyle(PAL.gray1).fillRect(W / 2 - 14, 400, 28, 8);
+    const draw = () => { this.work.clear(); this.work.fillStyle(PAL.ink).fillRect(W / 2 - 16, 396, 32, 56); this.work.fillStyle(PAL.white).fillRect(W / 2 - 14, 408, 28, 42); this.work.fillStyle(PAL.gray2).fillRect(W / 2 + 6, 408, 8, 42); this.work.fillStyle(PAL.gray1).fillRect(W / 2 - 14, 398, 28, 10); this.work.fillStyle(PAL.gray2).fillRect(W / 2 - 14, 398, 28, 2); for (let k = 0; k < 3; k++) this.work.fillStyle(PAL.ink).fillRect(W / 2 - 8 + k * 7, 402, 2, 2); this.work.fillStyle(PAL.red).fillRect(W / 2 - 14, 420, 28, 8);   // shaker: glass body, steel cap, label
       for (let i = 0; i < taps; i++) this.work.fillStyle(i < need ? PAL.white : PAL.red).fillCircle(W / 2 - 60 + (i % 8) * 17, 480 + Math.floor(i / 8) * 14, 3);
-      txt(this, W / 2, 380, `${need} shakes`, 10, PAL.gray2).setName('sn'); this.meter.set(Math.min(1, taps / need), taps > need ? PAL.red : PAL.neon); };
+      plate(this, txt(this, W / 2, 372, `${need} shakes`, 10, PAL.white).setDepth(7).setName('sn')); this.meter.set(Math.min(1, taps / need), taps > need ? PAL.red : PAL.neon); };
     draw();
     const h = () => { taps++; this.children.list.filter(o => o.name === 'sn').forEach(o => o.destroy()); draw(); this.frame.shake(40, 0.001); idle?.remove(); idle = this.time.delayedCall(1100 + this.frame.hard * 300, () => this.endStep(1 - Math.abs(taps - need) / need)); };
     this.frame.onTap(h);
@@ -281,11 +294,11 @@ export class CookingScene extends Phaser.Scene {
   private stepPour(_st: DishStep) {
     let fill = 0, holding = false, done = false; const bandW = 0.16 * this.win() + 0.05; const bandC = 0.72; const rate = 0.55 * this.frame.speed;
     const tick = this.time.addEvent({ delay: 16, loop: true, callback: () => { if (holding) fill = Math.min(1.05, fill + 0.016 * rate);
-      this.work.clear(); this.work.fillStyle(PAL.gray2).fillRect(W / 2 - 40, 380, 80, 130); this.work.fillStyle(PAL.night1).fillRect(W / 2 - 36, 384, 72, 122);
+      this.work.clear(); this.work.fillStyle(PAL.ink).fillRect(W / 2 - 42, 378, 84, 134); this.work.fillStyle(PAL.gray2).fillRect(W / 2 - 40, 380, 80, 130); this.work.fillStyle(PAL.night1).fillRect(W / 2 - 36, 384, 72, 122); for (let k = 1; k < 6; k++) this.work.fillStyle(PAL.gray1).fillRect(W / 2 - 36, 384 + k * 20, 10, 1);   // measuring jug with ticks
       this.work.fillStyle(PAL.neon, 0.35).fillRect(W / 2 - 36, 506 - (bandC + bandW / 2) * 122, 72, bandW * 122);
       this.work.fillStyle(PAL.sea2).fillRect(W / 2 - 36, 506 - Math.min(1, fill) * 122, 72, Math.min(1, fill) * 122);
-      if (holding) { this.work.fillStyle(PAL.sea3).fillRect(W / 2 - 3, 340, 6, 506 - Math.min(1, fill) * 122 - 340); }
-      this.work.fillStyle(PAL.gray1).fillRect(W / 2 - 60, 330, 120, 14); this.meter.set(Math.min(1, fill), PAL.sea2, [bandC - bandW / 2, bandC + bandW / 2]);
+      if (holding) { this.work.fillStyle(PAL.sea3).fillRect(W / 2 - 3, 352, 6, 506 - Math.min(1, fill) * 122 - 352); }
+      this.work.fillStyle(PAL.white, 0.5).fillRect(W / 2 - 34, 388, 3, 110); this.meter.set(Math.min(1, fill), PAL.sea2, [bandC - bandW / 2, bandC + bandW / 2]);
       if (fill > 1.04 && !done) { done = true; this.endStep(0.1); } } });
     const down = () => { if (this.frame.active) holding = true; }; const up = () => { if (!holding || done) return; holding = false; done = true; const d = Math.abs(fill - bandC); this.endStep(d <= bandW / 2 ? 1 : clamp(1 - (d - bandW / 2) / 0.3, 0, 0.7)); };
     this.input.on('pointerdown', down); this.input.on('pointerup', up);

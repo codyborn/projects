@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { Audio } from '../audio/synth';
 import { PAL } from '../core/palette';
 import { MINIGAME_KEYS, type MinigameLaunch } from '../core/types';
-import { MinigameFrame, Meter, W, H, clamp, normalizeLaunch, panel, txt, pixTexture } from './_shared';
+import { MinigameFrame, Meter, W, H, clamp, normalizeLaunch, txt } from './_shared';
+import { sprSheet, sprCanvas, kiteSkyTex, kiteHeroTex, plate } from './workout/art';
+import { labelHeight, type Label } from '../ui/theme';
 
 /**
  * KITEBOARDING, one loop: HOLD anywhere and the kite steers toward your finger across the wind window; keep it in the glowing
@@ -17,7 +19,7 @@ export class KiteScene extends Phaser.Scene {
   private kiteA = 0; private zoneC = 0; private zoneTarget = 0; private zoneW = 0.4; speed = 0; private elapsed = 0;
   held = false; fingerX = W / 2; airborne = 0; private hang = 0; airTotal = 0; clean = 0; wipeouts = 0; private recover = 0; private hop = 0; private jumps = 0;
   private waveOff = 0; private tick?: Phaser.Time.TimerEvent; private msg!: Phaser.GameObjects.Text; private rider!: Phaser.GameObjects.Sprite; private spray: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
-  waiting = true; private card: Phaser.GameObjects.GameObject[] = []; private gust = 0; private cityName = '';
+  waiting = true; private card: Phaser.GameObjects.GameObject[] = []; private hintT!: Phaser.GameObjects.Text; private statT!: Phaser.GameObjects.Text; private dropT!: Phaser.GameObjects.Text; private riderCanvas!: HTMLCanvasElement; private gust = 0; private cityName = '';
   constructor() { super(MINIGAME_KEYS.kite); }
   init(data: any) {
     this.launch = normalizeLaunch(data); const p = this.launch.payload || {}; this.cityName = String(p.cityName || p.city || '').toUpperCase();
@@ -25,35 +27,36 @@ export class KiteScene extends Phaser.Scene {
   }
   create() {
     this.frame = new MinigameFrame(this, this.launch, 'Kiteboarding'); this.frame.musicLoop = 'water'; this.frame.ambience = 'wind'; this.frame.capSec = DUR + 1; this.cameras.main.setBackgroundColor(PAL.sky1);
-    this.g = this.add.graphics().setDepth(3); this.meter = new Meter(this, 40, 604, W - 80, 10, PAL.neon); this.zoneW = 0.3 * this.frame.window + 0.14;
+    this.add.image(W / 2, 160, kiteSkyTex(this)).setDepth(1);   /* the static sky, beach and palms; the water and swell are drawn live */
+    this.g = this.add.graphics().setDepth(3); this.meter = new Meter(this, 40, 612, W - 80, 10, PAL.neon); this.zoneW = 0.3 * this.frame.window + 0.14;
     this.buildRider(); this.rider = this.add.sprite(W / 2, 470, 'kb_rider', 0).setOrigin(0.5, 1).setDepth(6).setScale(3);
-    this.msg = txt(this, W / 2, 130, '', 14, PAL.white).setDepth(8);
+    this.msg = plate(this, txt(this, W / 2, 130, '', 14, PAL.white).setDepth(8));
+    this.hintT = plate(this, txt(this, W / 2, 558, '', 9, PAL.gray2).setDepth(8)); this.statT = plate(this, txt(this, W / 2, 586, '', 9, PAL.gray2).setDepth(8)); this.dropT = plate(this, txt(this, W / 2, 300, 'press to drop', 8, PAL.white).setDepth(8)).setVisible(false);
     this.frame.hud(); this.frame.setProgress(this.cityName || 'WIND DAY');
     this.frame.scoreNow = () => this.score();
-    this.frame.intro('Wind at 2 pm, like a train timetable. Read the card, then ride.', () => { this.frame.pauseCap(); this.showCard(); }, { auto: true });
+    this.frame.intro('Wind at 2 pm, like a train timetable. Read the card, then ride.', () => this.startRun(), { title: 'Kiteboarding', hero: { key: kiteHeroTex(this, this.riderCanvas), scale: 3 }, extra: (s, add) => this.cardRows(s, add) });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tick?.remove());
   }
   private score() { return clamp((this.airTotal / 13) * 70 + Math.min(30, this.clean * 6) - this.wipeouts * 6, 0, 100); }
 
-  // ---------- instruction card ----------
-  private showCard() {
-    const s = this; const add = (o: Phaser.GameObjects.GameObject) => { this.card.push(o); return o; };
-    add(s.add.rectangle(W / 2, H / 2, W, H, PAL.night0, 0.9).setDepth(900)); add(panel(s, 16, 96, W - 32, 470, PAL.night2).setDepth(901));
-    add(txt(s, W / 2, 124, 'KITEBOARDING', 10, PAL.gray2).setDepth(902)); add(txt(s, W / 2, 150, this.cityName || 'WIND DAY', 24, PAL.sun3).setDepth(902));
-    const ic = s.add.graphics().setDepth(902); add(ic);
-    const row = (y: number, draw: () => void, label: string) => { ic.fillStyle(PAL.night3).fillRect(34, y - 22, 48, 44); draw(); add(txt(s, 94, y, label, 10, PAL.white, 'left').setDepth(902)); };
-    row(212, () => { ic.fillStyle(PAL.neon).fillCircle(58, 212, 9); ic.fillStyle(PAL.night3).fillCircle(58, 212, 5); ic.fillStyle(PAL.neon).fillRect(40, 226, 36, 3); }, 'HOLD anywhere\nthe kite follows your finger\nleft and right');
-    row(272, () => { ic.fillStyle(PAL.sun2).fillRect(40, 282, 36, 3); ic.fillStyle(PAL.sun2).fillRect(40, 282, 22, 3); ic.fillStyle(PAL.neon).fillRect(40, 268, 8, 10).fillRect(50, 262, 8, 16).fillRect(60, 256, 8, 22); }, 'KEEP IT IN THE GLOW\nthe power zone fills\nyour SPEED');
-    row(332, () => { ic.fillStyle(PAL.white).fillTriangle(58, 316, 48, 332, 68, 332); ic.fillStyle(PAL.white).fillRect(55, 332, 6, 12); }, 'RELEASE to jump, more speed = more air\npress again in the air to drop faster');
-    row(392, () => { ic.lineStyle(3, PAL.sea3).beginPath(); for (let x = 0; x <= 40; x += 2) { const y = 396 + Math.sin(x / 6) * 6; if (x === 0) ic.moveTo(38 + x, y); else ic.lineTo(38 + x, y); } ic.strokePath(); ic.fillStyle(PAL.sun2).fillCircle(58, 386, 3); }, 'release on a CREST for a bonus\nland in a trough = wipeout');
-    add(txt(s, W / 2, 440, `${DUR} seconds of wind. Air time and clean landings score.`, 9, PAL.sun1).setDepth(902));
-    const btn = s.add.rectangle(W / 2, 510, 200, 52, PAL.sun0).setDepth(902).setStrokeStyle(2, PAL.ink).setInteractive({ useHandCursor: true }); add(btn); add(txt(s, W / 2, 510, 'READY', 18, PAL.white).setDepth(903));
-    s.tweens.add({ targets: btn, scaleX: 1.04, scaleY: 1.06, yoyo: true, repeat: -1, duration: 600 });
-    btn.on('pointerdown', () => this.startRun()); const kb = this.input.keyboard; kb?.once('keydown-SPACE', () => this.startRun()); kb?.once('keydown-ENTER', () => this.startRun());
+  // ---------- instruction card rows (the READY card's extras: an icon tile and its line per control, then the scoring line) ----------
+  private cardRows(s: Phaser.Scene, add: (o: Phaser.GameObjects.GameObject) => void) {
+    const top = H / 2 - 170; let y = top + 140;
+    const row = (draw: (g: Phaser.GameObjects.Graphics) => void, label: string) => {
+      const l = txt(s, 94, 0, label, 10, PAL.white, 'left') as unknown as Label; l.setOrigin(0, 0); (l as any).setWordWrapWidth(W - 30 - 94); const h = Math.max(44, Math.ceil(labelHeight(l)));
+      const g = s.add.graphics().setPosition(34, y); g.fillStyle(PAL.ink).fillRect(-1, -1, 50, 46); g.fillStyle(PAL.night3).fillRect(0, 0, 48, 44); g.fillStyle(PAL.gray0).fillRect(0, 0, 48, 1).fillRect(0, 0, 1, 44); draw(g);
+      l.setPosition(94, y + Math.max(0, (44 - labelHeight(l)) / 2)); add(s.add.rectangle(W / 2, y + h / 2, W - 60, h).setAlpha(0.001)); add(g); add(l as any); y += h + 8;
+    };
+    row(g => { g.fillStyle(PAL.ink).fillCircle(24, 18, 11); g.fillStyle(PAL.neon).fillCircle(24, 18, 9); g.fillStyle(PAL.night3).fillCircle(24, 18, 5); g.fillStyle(PAL.neon).fillRect(6, 34, 36, 3); }, 'HOLD anywhere\nthe kite follows your finger\nleft and right');
+    row(g => { g.fillStyle(PAL.sun2).fillRect(6, 36, 36, 3); g.fillStyle(PAL.ink).fillRect(5, 13, 30, 21); g.fillStyle(PAL.neon).fillRect(6, 24, 8, 10).fillRect(16, 18, 8, 16).fillRect(26, 14, 8, 20); g.fillStyle(PAL.sea3).fillRect(6, 24, 8, 2).fillRect(16, 18, 8, 2).fillRect(26, 14, 8, 2); }, 'KEEP IT IN THE GLOW\nthe power zone fills\nyour SPEED');
+    row(g => { g.fillStyle(PAL.ink).fillTriangle(24, 4, 12, 22, 36, 22).fillRect(19, 22, 10, 16); g.fillStyle(PAL.white).fillTriangle(24, 7, 15, 20, 33, 20).fillRect(21, 20, 6, 16); }, 'RELEASE to jump, more speed = more air\npress again in the air to drop faster');
+    row(g => { g.lineStyle(3, PAL.sea3).beginPath(); for (let x = 0; x <= 40; x += 2) { const yy = 28 + Math.sin(x / 6) * 6; if (x === 0) g.moveTo(4 + x, yy); else g.lineTo(4 + x, yy); } g.strokePath(); g.fillStyle(PAL.ink).fillCircle(24, 14, 4); g.fillStyle(PAL.sun2).fillCircle(24, 14, 3); }, 'release on a CREST for a bonus\nland in a trough = wipeout');
+    const last = txt(s, W / 2, y + 10, `${DUR} seconds of wind. Air time and clean landings score.`, 9, PAL.sun1); add(last);
   }
   /** Dismiss the card and start the 35 s of wind (also called by the harness). */
   startRun() {
-    if (!this.waiting) return; this.waiting = false; this.card.forEach(o => o.destroy()); this.card = []; this.frame.resumeCap();
+    if (!this.waiting) return; if (!this.frame.active) { this.frame.ready(); return; }   /* harness: press READY on the card; it calls back here */
+    this.waiting = false; this.card.forEach(o => o.destroy()); this.card = [];
     this.time.delayedCall(60, () => {   // a beat so the READY tap itself is not read as the first hold
       this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { this.held = true; this.fingerX = p.x; });
       this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (this.held) this.fingerX = p.x; });
@@ -106,11 +109,6 @@ export class KiteScene extends Phaser.Scene {
   // ---------- drawing ----------
   private draw(inZone: boolean) {
     const g = this.g; g.clear();
-    // sky bands, sun, far shore
-    const skies = [PAL.sky0, PAL.sky1, PAL.sky1, PAL.sky2, PAL.sky3]; skies.forEach((c, i) => g.fillStyle(c).fillRect(0, 26 + i * 60, W, 60));
-    g.fillStyle(PAL.sun3).fillCircle(290, 120, 22); g.fillStyle(PAL.sun2, 0.5).fillCircle(290, 120, 28);
-    g.fillStyle(PAL.earth3).fillRect(0, 300, W, 12); for (let i = 0; i < 9; i++) { const x = i * 44 + 10; g.fillStyle(PAL.earth2).fillTriangle(x, 300, x + 30, 300, x + 16, 288 - (i % 3) * 5); }
-    for (let i = 0; i < 5; i++) { const x = 30 + i * 78; g.fillStyle(PAL.grass0).fillRect(x, 282, 2, 20); g.fillStyle(PAL.grass1).fillTriangle(x - 8, 284, x + 10, 284, x + 1, 274).fillTriangle(x - 9, 280, x + 11, 280, x + 1, 288); }
     // water with rolling swell: three crest layers, foam on the tops
     g.fillStyle(PAL.sea1).fillRect(0, 312, W, H - 312);
     for (let layer = 0; layer < 3; layer++) {
@@ -142,26 +140,21 @@ export class KiteScene extends Phaser.Scene {
     const lift = air * (60 + this.speed * 60); const landing = this.airborne > 0 && this.airborne < 0.25;
     this.rider.setFrame(this.recover > 0 ? 2 : this.airborne > 0 ? (landing ? 2 : 1) : 0).setPosition(W / 2, 470 - lift - wp * 4).setAngle(this.airborne > 0 ? -ka * 18 : -ka * 8).setAlpha(this.recover > 0 ? 0.6 : 1);
     if (this.recover > 0) g.fillStyle(PAL.white, 0.7).fillEllipse(W / 2, 470, 70, 16);
-    if (this.airborne > 0 && this.jumps <= 2) { const hy = 470 - lift - 84 + Math.sin(this.elapsed * 10) * 3; g.fillStyle(this.held ? PAL.neon : PAL.white).fillTriangle(W / 2, hy + 12, W / 2 - 8, hy, W / 2 + 8, hy).fillRect(W / 2 - 2, hy - 10, 4, 10); txt(this, W / 2, hy - 20, 'press to drop', 8, PAL.white).setDepth(8).setName('kb_drop'); }
-    this.children.list.filter(o => o.name === 'kb_drop').slice(0, this.airborne > 0 && this.jumps <= 2 ? -1 : undefined).forEach(o => o.destroy());
+    if (this.airborne > 0 && this.jumps <= 2) { const hy = 470 - lift - 84 + Math.sin(this.elapsed * 10) * 3; g.fillStyle(this.held ? PAL.neon : PAL.white).fillTriangle(W / 2, hy + 12, W / 2 - 8, hy, W / 2 + 8, hy).fillRect(W / 2 - 2, hy - 10, 4, 10); this.dropT.setPosition(W / 2, hy - 24); }
+    this.dropT.setVisible(this.airborne > 0 && this.jumps <= 2);
     // spray
     for (const sp of this.spray) g.fillStyle(PAL.white, Math.min(1, sp.t * 2)).fillRect(sp.x, sp.y, 3, 3);
-    // labels
-    txt(this, W - 12, 586, `AIR ${this.airTotal.toFixed(1)}s  ·  ${this.clean} clean${this.wipeouts ? `  ·  ${this.wipeouts} wipeout${this.wipeouts > 1 ? 's' : ''}` : ''}`, 9, PAL.gray2, 'right').setDepth(8).setName('kb_lbl');
-    this.children.list.filter(o => o.name === 'kb_lbl').slice(0, -1).forEach(o => o.destroy());
-    txt(this, 40, 586, this.held ? (inZone ? 'POWER' : 'find the glow') : 'HOLD to power up', 9, this.held && inZone ? PAL.neon : PAL.gray2, 'left').setDepth(8).setName('kb_hint');
-    this.children.list.filter(o => o.name === 'kb_hint').slice(0, -1).forEach(o => o.destroy());
+    // labels: the control hint, then the tally, each on its own plate
+    const hint = this.held ? (inZone ? 'POWER' : 'find the glow') : 'HOLD to power up'; if (this.hintT.text !== hint) { this.hintT.setText(hint); (this.hintT as any).setTint(this.held && inZone ? PAL.neon : PAL.gray2); }
+    const stat = `AIR ${this.airTotal.toFixed(1)}s  ·  ${this.clean} clean${this.wipeouts ? `  ·  ${this.wipeouts} wipeout${this.wipeouts > 1 ? 's' : ''}` : ''}`; if (this.statT.text !== stat) this.statT.setText(stat);
   }
   private buildRider() {
-    if (this.textures.exists('kb_rider')) return;
     const map: Record<string, number> = { h: PAL.sun0, s: PAL.earth3, k: PAL.ink, w: PAL.white, b: PAL.night3, r: PAL.red, g: PAL.gray2, n: PAL.neon };
     // 20x28: helmet, arms up to the bar, harness, twin-tip board with an edge; frames: riding, tucked, landing
     const ride = ['.......hhhhhh.......', '......hhhhhhhh......', '......hssssssh......', '......ssskksss......', '..k....ssssss....k..', '..k.....kkkk.....k..', '..k....kkkkkk....k..', '...k..kkkkkkkk..k...', '....kkkkkkkkkkkk....', '.....kkrrrrrrkk.....', '......krrrrrrk......', '......krrrrrrk......', '......kbbbbbbk......', '......bbbbbbbb......', '......bbbbbbbb......', '......bbb..bbb......', '......bbb..bbb......', '......bbb..bbb......', '......www..www......', '......www..www......', '....nnnnnnnnnnnn....', '..nnnnnnnnnnnnnnnn..', '.nnnnnnnnnnnnnnnnnn.', '..kkkkkkkkkkkkkkkk..', '....................', '....................', '....................', '....................'];
     const tuck = ['.......hhhhhh.......', '......hhhhhhhh......', '......hssssssh......', '......ssskksss......', '..k....ssssss....k..', '..k.....kkkk.....k..', '..k....kkkkkk....k..', '...k..kkkkkkkk..k...', '....kkkkkkkkkkkk....', '.....kkrrrrrrkk.....', '......krrrrrrk......', '......krrrrrrk......', '......kbbbbbbk......', '.....bbbbbbbbbb.....', '....bbbbbbbbbbbb....', '...bbbb......bbbb...', '..www..........www..', '.nnnnnnnnnnnnnnnnnn.', 'nnnnnnnnnnnnnnnnnnnn', '.kkkkkkkkkkkkkkkkkk.', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................'];
     const land = ['.......hhhhhh.......', '......hhhhhhhh......', '......hssssssh......', '......ssskksss......', '..k....ssssss....k..', '..k.....kkkk.....k..', '..k....kkkkkk....k..', '...k..kkkkkkkk..k...', '....kkkkkkkkkkkk....', '.....kkrrrrrrkk.....', '......krrrrrrk......', '......krrrrrrk......', '......kbbbbbbk......', '......bbbbbbbb......', '.....bbbbbbbbbb.....', '....bbbb....bbbb....', '...bbbb......bbbb...', '..www..........www..', '..www..........www..', '.nnnnnnnnnnnnnnnnnnn', 'nnnnnnnnnnnnnnnnnnnn', 'kkkkkkkkkkkkkkkkkkkk', '....................', '....................', '....................', '....................', '....................', '....................'];
-    const frames = [ride, tuck, land]; const fw = 20, fh = 28; const g = this.add.graphics();
-    frames.forEach((rows, fi) => rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.' && map[ch] !== undefined) g.fillStyle(map[ch]).fillRect(fi * fw + x, y, 1, 1); })));
-    g.generateTexture('kb_rider', fw * frames.length, fh); g.destroy(); const tex = this.textures.get('kb_rider'); for (let i = 0; i < frames.length; i++) tex.add(i, 0, i * fw, 0, fw, fh);
-    void pixTexture;
+    sprSheet(this, 'kb_rider', [ride, tuck, land], map, 1, { shade: true });   /* 22 x 30 frames with the ink outline, shaded top-left */
+    this.riderCanvas = sprCanvas(ride, map, 1, { shade: true });
   }
 }

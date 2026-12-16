@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Audio } from '../audio/synth';
 import type { Leg, Region, MinigameResult } from '../core/types';
-import { PAL, txt } from '../ui/theme';
+import { PAL, txt, drawFrame, measureText, tagRect } from '../ui/theme';
 import { Sim, Data, getRun, putRun } from '../ui/simBridge';
 import { launchOnTop } from '../ui/overlay';
 import { buildTravelScape, type TravelScape } from '../art/skyline';
@@ -16,10 +16,13 @@ export class TravelScene extends Phaser.Scene {
     const tod = (['day', 'dusk', 'night', 'dawn'] as const)[run.day % 4];
     this.scape?.destroy(); this.scape = buildTravelScape(this, run.cityId, data.leg.to, data.leg.transport, tod, 360, 640, from?.region as Region | undefined, to?.region as Region | undefined);
     this.craft = this.scape.vehicle;
-    /* a dark plate keeps the route line and the day count readable over a bright sky */
-    this.add.rectangle(180, 71, 360, 52, PAL.night0, 0.45).setOrigin(0.5);
-    txt(this, 180, 60, `${from?.name ?? run.cityId} → ${to?.name ?? data.leg.to}`, 11, PAL.white, { align: 'center', wrap: 340 }).setOrigin(0.5);
-    txt(this, 180, 82, `${data.leg.days} day${data.leg.days > 1 ? 's' : ''} by ${data.leg.transport}`, 10, PAL.gray2).setOrigin(0.5);
+    /* a framed plate keeps the route line and the day count readable over the sky; it is sized to the wrapped text, so a long pair of names wraps instead of spilling */
+    const route = `${from?.name ?? run.cityId} → ${to?.name ?? data.leg.to}`, sub = `${data.leg.days} day${data.leg.days > 1 ? 's' : ''} by ${data.leg.transport}`;
+    const PX = 20, PW = 320, IN = 12, TOP = 28, wrapW = PW - IN * 2;
+    const th = measureText(route, 12, wrapW).h, sh = measureText(sub, 8, wrapW).h, PH = 9 + th + 4 + sh + 9;
+    const g = this.add.graphics(); drawFrame(g, PX, TOP, PW, PH, { fill: PAL.night1, border: PAL.gray1, alpha: 0.92 }); tagRect(g, PX, TOP, PW, PH);
+    txt(this, 180, TOP + 9, route, 12, PAL.white, { align: 'center', wrap: wrapW }).setOrigin(0.5, 0);
+    txt(this, 180, TOP + 9 + th + 4, sub, 8, PAL.sun2, { align: 'center', wrap: wrapW }).setOrigin(0.5, 0);
     /* the leg resolves up front so the gate dash can run before the vehicle leaves: the taxi died on the way to the airport,
        so the sprint through the terminal belongs before the flight, not after it */
     this.settle(data.leg);
