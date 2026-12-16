@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PAL } from '../../core/palette';
 import { px, P, outline, RAMPS } from '../../art/pixel';
+import { droneKey, DRONE_TILTS } from './tilt';
 
 /** Drone-flight pixel art: the drone (two rotor frames), the birds (two wing frames each), all char maps with a 1px ink
  *  outline; plus crisp helpers for the sky and the photo rings (no anti-aliased paths, palette only). */
@@ -14,12 +15,11 @@ function tiltRows(rows: string[], t: number) {
   const w = Math.max(...rows.map(r => r.length)), cx = (w - 1) / 2, m = Math.abs(t), out = Array.from({ length: rows.length + 2 * m }, () => Array(w).fill('.'));
   rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') out[y + m + Math.round(t * (x - cx) / cx)][x] = c; })); return out.map(r => r.join(''));
 }
-/** Texture key of the drone, rotor frame f, tilt -1..1 (negative = nose up). */
-export const droneKey = (f: number, t: number) => `dr_drone${f}${t ? (t < 0 ? 'm' : 'p') + Math.abs(t) : ''}`;
+export { droneKey, droneTilt } from './tilt';
 export function buildDroneArt(scene: Phaser.Scene) {
   const D = { p: PAL.gray2, P: PAL.white, G: PAL.gray1, W: PAL.white, w: PAL.gray2, g: PAL.gray1, x: PAL.gray0, R: PAL.red, L: PAL.sky2, k: PAL.ink, s: PAL.sun2 };
   const body = ['....G.........G....', '..xGGGGGGGGGGGGGx..', '..WWWWWWWWWWWWWWw..', '..wwwwwwwwRwwwwwg..', '...gggggggggggggg..', '.......xxkLLk......', '....x...xkkk....x..', '...xx...........xx.'];
-  [['PPpppp......PPpppp.', ...body], ['..Ppp..........Ppp.', ...body]].forEach((rows, f) => { for (let t = -1; t <= 1; t++) olTex(scene, droneKey(f, t), t ? tiltRows(rows, t) : rows, D); });
+  [['PPpppp......PPpppp.', ...body], ['..Ppp..........Ppp.', ...body]].forEach((rows, f) => { for (const t of DRONE_TILTS) olTex(scene, droneKey(f, t), t ? tiltRows(rows, t) : rows, D); });
   const B = { B: PAL.gray2, b: PAL.gray1, W: PAL.white, Y: PAL.sun2, E: PAL.earth0, e: PAL.earth1, w: PAL.earth3, K: PAL.ink, k: PAL.night2, O: PAL.sun1, o: PAL.sun0, r: PAL.red };
   olTex(scene, 'dr_gull0', ['B.........B..', 'BB.......BB..', '.BBb...bBB...', '..BbWWWbB.....', '...WWWWWWYY...', '....bbWW......'], B);
   olTex(scene, 'dr_gull1', ['.............', '...WWWWWW.....', 'bBBBWWWWWWYY..', 'B..bbWWbBBBB..', '.......b...B..'], B);

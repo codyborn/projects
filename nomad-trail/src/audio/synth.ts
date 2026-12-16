@@ -74,7 +74,7 @@ class AudioEngine {
   get sfxLevel() { return this.selection.gain?.sfx ?? 0.35; }
   /** Create or resume the context. Safe to call on every gesture. */
   init() {
-    if (this.ready) { if (this.ctx?.state === 'suspended') this.ctx.resume().then(() => { if (this.loop !== 'none') this.startCandidate(this.candidateFor(this.loop)); }).catch(() => {}); return; }
+    if (this.ready) { if (this.ctx?.state === 'suspended' && !this.inBackground) this.wake().then(() => { if (this.inBackground) return; if (this.loop !== 'none') this.startCandidate(this.candidateFor(this.loop)); }).catch(() => {}); return; }
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext; if (!AC) return;
     this.ctx = new AC(); this.master = this.ctx!.createGain(); this.master.gain.value = this.muted ? 0 : MASTER; this.master.connect(this.ctx!.destination);
     this.musicGain = this.ctx!.createGain(); this.musicGain.gain.value = this.musicLevel; this.musicGain.connect(this.master);
@@ -83,10 +83,31 @@ class AudioEngine {
     this.ambGain = this.ctx!.createGain(); this.ambGain.gain.value = 0; this.ambGain.connect(this.master); this.ambPlayer = new FilePlayer(this.ctx!, this.ambGain); this.ready = true; this.unlockedAt = performance.now();
     for (const id of Object.values(this.selection.sfx)) { const c = sfxCandidateById(id); if (c?.file) void this.clip(c.file); }   /* a recorded effect must be ready before its first play */
     this.timer = window.setInterval(() => this.tracker?.tick(), 60);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {}); });
+    /* Leaving the app (home, app switch, lock, closing the tab or PWA) must silence it: the browser keeps a running
+       AudioContext playing in the background, so freeze the whole graph (music, ambience, effects, scheduled tracker
+       notes) and pick up where it left off on return. visibilitychange covers Android Chrome and iOS 13+ PWAs;
+       pagehide / freeze catch bfcache and lifecycle freezes. */
+    const hide = () => this.background(true), show = () => this.background(false);
+    document.addEventListener('visibilitychange', () => this.background(document.visibilityState === 'hidden'));
+    window.addEventListener('pagehide', hide); document.addEventListener('freeze', hide);
+    window.addEventListener('pageshow', () => { if (document.visibilityState === 'visible') show(); }); document.addEventListener('resume', () => { if (document.visibilityState === 'visible') show(); });
     if (this.loop !== 'none') this.startCandidate(this.candidateFor(this.loop));
     if (this.amb !== 'none') this.playAmbience(this.amb, true);
     this.warm();
+  }
+  /** Suspend the context while the page is hidden; on return resume it only if sound is on (a muted player's context
+   *  stays asleep until unmuted or the next tap). Exposed for tests as `inBackground`. */
+  inBackground = false;
+  private background(hidden: boolean) {
+    this.inBackground = hidden; const ctx = this.ctx; if (!ctx || ctx.state === 'closed') return;
+    /* Always suspend, even if the state still reads 'suspended': a resume from a quick return (or a tap) may still be
+       pending, and would otherwise finish and play on while hidden. Suspending a suspended context is a no-op. */
+    if (hidden) { ctx.suspend().catch(() => {}); return; }
+    if (!this.muted && ctx.state !== 'running') this.wake().catch(() => {});
+  }
+  /** Resume the context, then put it straight back to sleep if the page went hidden while the resume was pending. */
+  private wake(): Promise<void> {
+    const ctx = this.ctx!; return ctx.resume().then(() => { if (this.inBackground && ctx.state !== 'closed') return ctx.suspend(); });
   }
   /** Pull the rest of the soundtrack down in the background so a scene change never waits on the network.
    *  Fetching needs no AudioContext, so this starts at load rather than at the unlocking tap; two at a time, and
@@ -130,6 +151,7 @@ class AudioEngine {
   }
   setMuted(m: boolean) {
     this.muted = m; if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : MASTER, this.ctx.currentTime, 0.05);
+    if (!m && this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !this.inBackground) this.wake().catch(() => {});   /* asleep since a hidden spell while muted */
     try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); s.muted = m; localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ }
   }
   toggleMuted() { this.setMuted(!this.muted); return this.muted; }

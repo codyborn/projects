@@ -5,7 +5,7 @@ import { MINIGAME_KEYS, type MinigameLaunch, type City } from '../core/types';
 import { MinigameFrame, W, H, clamp, normalizeLaunch, txt, pixTexture } from './_shared';
 import { SETS, pickSet, terrainH, farH, propAt, h32, type DroneSet, type PropKind, type HazardKind } from './drone/sets';
 import { makeHazard, boxes, cableY, plumeUp, plumeWarn, kiteSwing, balloonY, MOVER_SPEED, ZONES, type Hazard } from './drone/hazards';
-import { buildDroneArt, skyBands, crispRing, droneKey, pixLine } from './drone/art';
+import { buildDroneArt, skyBands, crispRing, droneKey, droneTilt, pixLine } from './drone/art';
 import { darker as darkerOf } from '../art/pixel';
 import { lighter as lighterOf } from '../art/pixel';
 import { drawFrame, tagRect, labelWidth, labelHeight, setLabelWrap, type Label } from '../ui/theme';
@@ -138,7 +138,7 @@ export class DroneScene extends Phaser.Scene {
     if (this.y < 40) { this.y = 40; this.vy = Math.max(0, this.vy); }
     const gy = this.groundY(this.x) - 8; const water = this.waterAt(this.x + this.scroll) ? BASE - 10 : Infinity; const floor = Math.min(gy, water);
     if (this.y > floor) { this.y = floor; this.vy = -150; this.hurt(); }   // ground / water contact is a hit
-    this.drone.setPosition(Math.round(this.x), Math.round(this.y)); this.anim += dt * 24; this.drone.setTexture(droneKey(Math.floor(this.anim) % 2, Math.round(clamp(this.vy / 12, -12, 12) / 8)));   // pre-sheared tilt frames, never a rotated texture
+    this.drone.setPosition(Math.round(this.x), Math.round(this.y)); this.anim += dt * 24; this.drone.setTexture(droneKey(Math.floor(this.anim), droneTilt(this.vy)));   // pre-sheared tilt frames, never a rotated texture
     // the camera fires forward by itself; double shot spreads two
     this.fireT -= dt; if (this.fireT <= 0 && !this.landing) { this.fireT = 0.55; if (this.doubleT > 0) this.shots.push({ x: this.x + 12, y: this.y - 4, vy: -18 }, { x: this.x + 12, y: this.y + 4, vy: 18 }); else this.shots.push({ x: this.x + 12, y: this.y, vy: 0 }); }
     for (const sh of this.shots) { sh.x += 270 * dt; sh.y += sh.vy * dt; } this.shots = this.shots.filter(sh => sh.x < W + 10);

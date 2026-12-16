@@ -14,7 +14,10 @@ export class RouteScene extends Phaser.Scene {
   constructor() { super(RouteScene.KEY); }
   private preview = false;
   create(data: { preview?: boolean } = {}) {
-    this.preview = !!data.preview; this.moreUp = this.moreDown = false; this.arrows = undefined;
+    /* Phaser hands create() the LAST start data when start() / restart() passes none, so after a look at City > MAP
+       ({ preview: true }) every later MOVE ON / Pack / Continue opened a preview: no GO plates, and rows that ignore taps.
+       Consume the flag so only the caller that asks for a preview gets one. */
+    this.preview = !!data.preview; this.sys.settings.data = {}; this.moreUp = this.moreDown = false; this.arrows = undefined;
     rect(this, 0, 0, 360, 640, PAL.night0); this.cameras.main.fadeIn(250);
     const run = getRun(this); if (!this.preview) { run.phase = 'route'; putRun(this, run); }
     this.hud = new Hud(this); this.hud.refresh(run);
@@ -68,11 +71,11 @@ export class RouteScene extends Phaser.Scene {
       this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { s0 = p.y >= LIST_Y && p.y <= LIST_B ? p.y : -1; from = start; });
       this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (!p.isDown || s0 < 0) return; const k = Math.round((s0 - p.y) / 48); if (from + k !== start) { layout(from + k); Audio.playSfx('tap', 20); } });
       this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => layout(start + Math.sign(dy))); }
-    if (!legs.length) { new Button(this, 180, 400, 'WAIT A WEEK HERE', () => { for (let i = 0; i < 7; i++) Sim.cityAction(run, 'rest'); putRun(this, run); this.scene.restart(); }, { w: 240, fill: PAL.dusk0 }); txt(this, 180, 432, 'Some legs only open in season (treks, campervans, Oktoberfest).', 8, PAL.gray2, { align: 'center', wrap: 300 }).setOrigin(0.5, 0); }
+    if (!legs.length) { new Button(this, 180, 400, 'WAIT A WEEK HERE', () => { for (let i = 0; i < 7; i++) Sim.cityAction(run, 'rest'); putRun(this, run); this.scene.restart({ preview: this.preview }); }, { w: 240, fill: PAL.dusk0 }); txt(this, 180, 432, 'Some legs only open in season (treks, campervans, Oktoberfest).', 8, PAL.gray2, { align: 'center', wrap: 300 }).setOrigin(0.5, 0); }
     /* a solid band under the buttons: the leg list scrolls past it and used to show through beside them */
     { const g = this.add.graphics().setDepth(5); g.fillStyle(PAL.night0, 1).fillRect(0, LIST_B + 2, 360, 640 - LIST_B - 2); g.fillStyle(PAL.ink, 1).fillRect(0, LIST_B + 2, 360, 1); g.fillStyle(PAL.night3, 1).fillRect(0, LIST_B + 3, 360, 1); }
     new Button(this, 72, 612, this.preview ? '← BACK' : '← STAY', () => this.scene.start('City'), { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
-    if (this.scene.get('Passport')) new Button(this, 288, 612, 'PASSPORT', () => this.scene.start('Passport', { back: 'Route' }), { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
+    if (this.scene.get('Passport')) new Button(this, 288, 612, 'PASSPORT', () => { const preview = this.preview; this.scene.start('Passport', { onClose: () => this.scene.start('Route', { preview }) }); }, { w: 120, h: 44, size: 10, fill: PAL.night2 }).setDepth(6);
   }
   /** Finger-drag spin for the globe: horizontal drag turns longitude, vertical drag tilts a little (clamped); release
    *  keeps the spin going with inertia, the tilt eases back; a short tap re-centers on the current city. The drag only
