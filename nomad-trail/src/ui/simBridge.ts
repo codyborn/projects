@@ -24,7 +24,13 @@ export interface SimApi {
   previewMinigame(state: RunState, key: string, result: MinigameResult): string[];
   setPack(state: RunState, packed: PackedItem[]): { ok: boolean; errors: string[]; weights: { checked: number; backpack?: number } };
   availableLegs(state: RunState): Leg[];
-  travelTo(state: RunState, cityId: string): { state: RunState; events: string[]; minigame?: { key: string; payload?: any; difficulty: number } };
+  travelTo(state: RunState, cityId: string, transport?: string): { state: RunState; events: string[]; minigame?: { key: string; payload?: any; difficulty: number }; error?: string };
+  /** a ticket needs cash in hand (the flight home excepted) */
+  canAfford(state: RunState, leg: Leg): boolean;
+  /** What the ticket still needs before you can buy it (0 when you can). */
+  shortfall(state: RunState, leg: Leg): number;
+  /** what Explore costs today on top of the day */
+  exploreCost(state: RunState): number;
   cityAction(state: RunState, action: CityAction): { state: RunState; events: string[]; minigame?: { key: string; payload?: any; difficulty: number; extraLives?: number }; error?: string };
   applyMinigameResult(state: RunState, key: string, result: MinigameResult): RunState;
   resolveChoice(state: RunState, eventId: string, choiceIdx: number): RunState;
@@ -63,7 +69,10 @@ export const Sim: SimApi = {
   previewMinigame: (state, key, result) => E.previewMinigame(state, key, result),
   setPack: (state, packed) => { const r = E.setPack(state, packed); if (r.ok && r.state) Object.assign(state, r.state); return { ok: r.ok, errors: r.errors, weights: r.weights }; },
   availableLegs: (state) => E.availableLegs(state),
-  travelTo: (state, cityId) => { const r = E.travelTo(state, cityId); if (r.error) console.warn('travelTo:', r.error); return { state: r.state, events: r.events.map((e: any) => e.id), minigame: r.minigame }; },
+  travelTo: (state, cityId, transport) => { const r = E.travelTo(state, cityId, transport as any); if (r.error) console.warn('travelTo:', r.error); return { state: r.state, events: r.events.map((e: any) => e.id), minigame: r.minigame, error: r.error }; },
+  canAfford: (state, leg) => (E.canAfford ? E.canAfford(state, leg as any) : true),
+  shortfall: (state, leg) => (E.shortfall ? E.shortfall(state, leg as any) : 0),
+  exploreCost: (state) => (E.exploreCost && E.CITY?.[state.cityId] ? E.exploreCost(E.CITY[state.cityId]) : 0),
   cityAction: (state, action) => { const r = E.cityAction(state, action); return { state: r.state, events: r.events.map((e: any) => e.id), minigame: r.minigame, error: r.error }; },
   applyMinigameResult: (state, key, result) => E.applyMinigameResult(state, key, result).state,
   resolveChoice: (state, eventId, idx) => { const r = E.resolveChoice(state, eventId, idx); if (r.error) console.warn('resolveChoice:', r.error); return r.state; },

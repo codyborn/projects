@@ -221,7 +221,7 @@ function hkJunkTexture(scene: Phaser.Scene, tod: TimeOfDay, flip: boolean): stri
   scene.textures.addCanvas(key, m); return key;
 }
 /** Cities that paint their own ground in the near layer (ocean to the bottom, resort tiles). */
-const NO_GROUND = new Set(['orangecounty', 'roatan', 'miami', 'laventana', 'hyeres', 'scotland', 'montana', 'patagonia', 'iguazu', 'chiangmai', 'lasvegas', 'joshuatree', 'lapaz', 'iceland', 'salzkammergut', 'dakhla', 'hongkong', 'minakami', 'riviera']);
+const NO_GROUND = new Set(['orangecounty', 'roatan', 'miami', 'laventana', 'hyeres', 'scotland', 'montana', 'patagonia', 'iguazu', 'chiangmai', 'lasvegas', 'joshuatree', 'lapaz', 'iceland', 'salzkammergut', 'dakhla', 'hongkong', 'minakami', 'riviera', 'tabernash', 'puertosancarlos', 'carvoeiro', 'cannes', 'aviemore', 'glencoe', 'oban', 'achensee', 'zermatt', 'jokulsarlon', 'nikko']);
 /** Blocky 3x5 letters for signs. */
 const GLYPH3: Record<string, string[]> = { L: ['100','100','100','100','111'], A: ['010','101','111','101','101'], S: ['111','100','111','001','111'], V: ['101','101','101','101','010'], E: ['111','100','110','100','111'], G: ['111','100','101','101','111'], ' ': ['000','000','000','000','000'] };
 function signText(ctx: Ctx, x: number, y: number, txt: string, c: number, sc = 1) { let cx = x; for (const ch of txt) { const g = GLYPH3[ch] ?? GLYPH3[' ']; for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) if (g[r][k] === '1') R(ctx, cx + k * sc, y + r * sc, sc, sc, c); cx += 4 * sc; } }
@@ -252,6 +252,38 @@ function canopy(ctx: Ctx, w: number, hy: number, r: ReturnType<typeof rng>, amp:
 /** Small birds: two-stroke chevrons. */
 function birds(ctx: Ctx, w: number, y0: number, r: ReturnType<typeof rng>, n: number, c: number) { for (let i = 0; i < n; i++) { const x = r.int(10, w - 10), y = y0 - r.int(0, 30); line(ctx, x - 3, y - 2, x, y, c); line(ctx, x, y, x + 3, y - 2, c); } }
 function loungeChair(ctx: Ctx, x: number, y: number, stripe: number) { R(ctx, x, y + 8, 26, 2, PAL.gray0); R(ctx, x + 2, y + 10, 2, 4, PAL.gray0); R(ctx, x + 22, y + 10, 2, 4, PAL.gray0); for (let i = 0; i < 16; i += 2) R(ctx, x + 4 + i, y + 4, 2, 4, i % 4 ? PAL.white : stripe); for (let i = 0; i < 8; i++) R(ctx, x + 18 + i, y + 4 - i, 2, 2, i % 2 ? PAL.white : stripe); }
+
+/* ---- v1.6 cities: small landmark painters ---- */
+/** An Alpine chalet: stone footing, dark timber walls, a balcony rail, lit windows and a wide low roof. */
+function chalet(ctx: Ctx, x: number, base: number, bw: number, bh: number, tod: TimeOfDay, win: number, c: number) {
+  const day = tod === 'day', wood = day ? PAL.earth0 : darker(c), stone = day ? PAL.gray2 : c, roof = day ? PAL.gray0 : darker(c), top = base - bh;
+  R(ctx, x, top, bw, bh, wood); R(ctx, x, base - 5, bw, 5, stone); R(ctx, x, top, 1, bh - 5, day ? PAL.earth1 : c);
+  R(ctx, x - 2, top + Math.round(bh * 0.45), bw + 4, 1, day ? PAL.earth2 : c); for (let k = 0; k < bw + 4; k += 3) P(ctx, x - 2 + k, top + Math.round(bh * 0.45) + 1, day ? PAL.earth1 : c, 1, 2);   // balcony
+  for (let wx = x + 3; wx < x + bw - 4; wx += 6) { R(ctx, wx, top + 3, 3, 3, tod === 'day' ? PAL.night2 : win); R(ctx, wx, top + Math.round(bh * 0.45) + 4, 3, 3, tod === 'day' ? PAL.night2 : win); }
+  for (let k = 0; k * 4 < bw + 8; k++) R(ctx, x - 4 + k * 2, top - 1 - k, bw + 8 - k * 4, 1, k === 0 ? PAL.ink : roof);
+  if (!day) P(ctx, x - 4, top - 1, lighter(roof)); else P(ctx, x - 4, top - 1, PAL.gray1);
+}
+/** A tall Japanese cedar or Scots pine silhouette. flat=true: the Scots pine's bare trunk and flat-topped clumps. */
+function tallTree(ctx: Ctx, x: number, base: number, h: number, c: number, r: ReturnType<typeof rng>, flat = false) {
+  const lt = lighter(c);
+  if (!flat) { for (let y = 0; y < h; y++) { const hw = Math.max(0, Math.round((y / h) * 4)) + (y > h * 0.2 ? 1 : 0); R(ctx, x - hw, base - h + y, hw * 2 + 1, 1, c); if (y % 5 === 2 && hw > 1) P(ctx, x - hw, base - h + y, lt); } return; }
+  R(ctx, x, base - h, 2, h, darker(c)); P(ctx, x, base - h, lt);
+  for (let k = 0; k < 3; k++) { const cy = base - h + k * 5 - 2, cw = r.int(5, 9), off = r.int(-3, 3); R(ctx, x + off - cw, cy, cw * 2, 3, c); R(ctx, x + off - cw + 2, cy - 1, cw * 2 - 4, 1, c); P(ctx, x + off - cw + 2, cy - 1, lt); }
+}
+/** A small open fishing boat (a panga) seen side-on. */
+function panga(ctx: Ctx, x: number, wl: number, tod: TimeOfDay, flip = false) {
+  const hull = tod === 'night' ? PAL.gray1 : PAL.white, stripe = tod === 'night' ? PAL.night3 : PAL.sky1;
+  for (let k = 0; k < 5; k++) R(ctx, x + (flip ? 0 : k), wl - 5 + k, 30 - k, 1, k === 2 ? stripe : hull);
+  R(ctx, x + (flip ? 25 : 1), wl - 8, 4, 3, hull); R(ctx, x + (flip ? 1 : 26), wl - 9, 3, 5, PAL.gray0); R(ctx, x + 12, wl - 7, 3, 2, PAL.gray0);   // raised bow, outboard
+}
+/** A drifting iceberg: lit white on the left, glacier blue in shade, a thin reflection under it. */
+function iceberg(ctx: Ctx, x: number, wl: number, bw: number, bh: number, tod: TimeOfDay, r: ReturnType<typeof rng>) {
+  const lit = tod === 'night' ? PAL.gray1 : PAL.white, blue = tod === 'night' ? PAL.night3 : PAL.sky2, deep = tod === 'night' ? PAL.night2 : PAL.sea2;
+  const peak = r.int(Math.round(bw * 0.25), Math.round(bw * 0.6));
+  for (let i = 0; i < bw; i++) { const t = i < peak ? i / peak : 1 - (i - peak) / (bw - peak), h = Math.max(1, Math.round(bh * (0.35 + 0.65 * t)) + (i % 5 === 0 ? -1 : 0));
+    R(ctx, x + i, wl - h, 1, h, i < peak ? lit : blue); if (i >= peak && h > 3 && (i + h) % 4 === 0) P(ctx, x + i, wl - h + 2, deep); }
+  R(ctx, x + 1, wl, bw - 2, 1, blue); for (let i = 2; i < bw - 2; i += 3) P(ctx, x + i, wl + 1, blue);
+}
 
 const CITY: Record<string, Drawer> = {
   tokyo: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') buildings(ctx, w, hy, c, win, r, 40, 110, 8, 18, 0.5);
@@ -468,11 +500,131 @@ const CITY: Record<string, Drawer> = {
     else if (L === 'mid') { let x = r.int(0, 10); while (x < w) { const bw = r.int(26, 44), bh = r.int(40, 70); gothic(ctx, x, hy, bw, bh, c, win, r.chance(0.5)); x += bw + r.int(2, 6); } }
     else { for (let x = 0; x < w; x += 22) { const bh = r.int(20, 30); R(ctx, x, hy - bh, 20, bh, c); for (let s = 0; s < 5; s++) R(ctx, x + s * 2, hy - bh - 3 - s * 3, 20 - s * 4, 3, c); for (let wy = hy - bh + 4; wy < hy - 4; wy += 7) { R(ctx, x + 5, wy + 1, 2, 4, win); P(ctx, x + 6, wy, win); R(ctx, x + 12, wy + 1, 2, 4, win); P(ctx, x + 13, wy, win); } } } },
   nairobi: (ctx, w, hy, L, c, win, r) => { if (L === 'far') mountains(ctx, w, hy, c, r, 30, 90); else if (L === 'mid') { R(ctx, 0, hy - 2, w, 4, c); for (let i = 0; i < 5; i++) { const x = r.int(10, w - 10); R(ctx, x, hy - 18, 2, 16, c); R(ctx, x - 12, hy - 22, 26, 5, c); } } else { for (let i = 0; i < 4; i++) { const x = r.int(0, w); R(ctx, x, hy - 10, 12, 8, c); R(ctx, x + 2, hy - 14, 8, 4, c); line(ctx, x + 8, hy - 18, x + 8, hy - 14, c); } } },
-  santamonica: (ctx, w, hy, L, c, win, r, tod) => CITY.orangecounty(ctx, w, hy, L, c, win, r, tod),
+  /* ---- v1.6 cities ---- */
+  santamonica: (ctx, w, hy, L, c, win, r, tod) => { CITY.orangecounty(ctx, w, hy, L, c, win, r, tod);
+    if (L === 'near') for (const xc of [w / 4, w / 4 + w / 2]) { /* Pacific Park: a Ferris wheel at the far end of the pier, lit up after dark */
+      const cx = Math.round(xc + 3), cy = hy - 42 - 15, rad = 12, rim = tod === 'night' ? PAL.sun2 : tod === 'day' ? PAL.white : PAL.sun3, frame = tod === 'day' ? PAL.gray0 : PAL.ink;
+      line(ctx, cx - 7, hy - 42, cx, cy, frame); line(ctx, cx + 7, hy - 42, cx, cy, frame);
+      for (let a = 0; a < 8; a++) { const ang = a / 8 * Math.PI * 2; line(ctx, cx, cy, cx + Math.round(Math.cos(ang) * rad), cy + Math.round(Math.sin(ang) * rad), frame); }
+      for (let a = 0; a < 72; a++) { const ang = a / 72 * Math.PI * 2; P(ctx, cx + Math.round(Math.cos(ang) * rad), cy + Math.round(Math.sin(ang) * rad), rim); }
+      for (let a = 0; a < 8; a++) { const ang = a / 8 * Math.PI * 2 + 0.2; R(ctx, cx + Math.round(Math.cos(ang) * rad) - 1, cy + Math.round(Math.sin(ang) * rad), 2, 2, [PAL.red, PAL.sun2, PAL.sky1, PAL.pink][a % 4]); }
+      P(ctx, cx, cy, rim); } },
+  denver: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') mountains(ctx, w, hy, c, r, 62, 52, PAL.white);   /* the Front Range, a long way off across the plain */
+    else if (L === 'mid') { buildings(ctx, w, hy, c, win, r, 8, 22, 12, 22, 0.3);
+      const x0 = Math.floor(w * 0.3); let x = x0; while (x < x0 + 150) { const bw = r.int(12, 20), bh = r.int(48, 96); R(ctx, x, hy - bh, bw, bh + 2, c); R(ctx, x, hy - bh, 1, bh, lighter(c)); R(ctx, x + bw - 1, hy - bh, 1, bh, darker(c));
+        for (let wy = hy - bh + 4; wy < hy - 3; wy += 4) for (let wx = x + 2; wx < x + bw - 2; wx += 3) if (r.chance(0.4)) P(ctx, wx, wy, win); x += bw + r.int(1, 3); }
+      const cx = x0 + 64, bh = 104; R(ctx, cx, hy - bh + 8, 22, bh - 6, c); circle(ctx, cx + 11, hy - bh + 9, 11, c); R(ctx, cx - 1, hy - bh + 9, 24, 11, c);   /* the rounded "cash register" tower */
+      R(ctx, cx + 2, hy - bh + 2, 18, 1, lighter(c)); for (let wy = hy - bh + 14; wy < hy - 3; wy += 4) for (let wx = cx + 3; wx < cx + 20; wx += 3) if (r.chance(0.45)) P(ctx, wx, wy, win); }
+    else trees(ctx, w, hy, c, r, 22, false); },
+  tabernash: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') mountains(ctx, w, hy, c, r, 62, 48, PAL.white);   /* the Divide, snow on every high slope */
+    else if (L === 'mid') { R(ctx, 0, hy - 3, w, 5, c); const x = Math.floor(w * 0.27), bw = 40, bh = 20, top = hy - bh, day = tod !== 'night';
+      const wall = day ? PAL.red : c, trim = day ? PAL.white : PAL.gray1, roof = day ? PAL.gray0 : darker(c);
+      R(ctx, x, top, bw, bh, wall); R(ctx, x - 1, top, 1, bh, PAL.ink); R(ctx, x + bw, top, 1, bh, PAL.ink); for (let k = 0; k < bw; k += 4) R(ctx, x + k, top, 1, bh, day ? PAL.dusk1 : darker(c));   /* board-and-batten red barn */
+      for (let k = 0; k < 16; k++) { const half = k < 7 ? 6 + k * 2 : 20 + Math.round((k - 7) * 0.3); R(ctx, x + bw / 2 - half, top - 16 + k, half * 2, 1, k === 0 ? PAL.ink : roof); }   /* gambrel roof */
+      const dx = x + bw / 2 - 7; R(ctx, dx, hy - 13, 14, 13, trim); R(ctx, dx + 1, hy - 12, 12, 12, wall); line(ctx, dx + 1, hy - 12, dx + 12, hy - 1, trim); line(ctx, dx + 12, hy - 12, dx + 1, hy - 1, trim);   /* the X door */
+      R(ctx, x + bw / 2 - 3, top - 10, 6, 5, trim); R(ctx, x + bw / 2 - 2, top - 9, 4, 3, tod === 'day' ? PAL.night2 : win);   /* hay loft */
+      for (let i = 0; i < 12; i++) { let tx = r.int(0, w); if (tx > x - 24 && tx < x + bw + 24) tx = (tx + bw + 60) % w; const h = r.int(12, 26); for (let y = 0; y < h; y++) { const hw = Math.max(0, Math.round((y / h) * 5)); R(ctx, tx - hw, hy - h + y, hw * 2 + 1, 1, c); } } }
+    else { grassGround(ctx, w, hy - 40, tod, r); for (let x = 0; x < w; x += 20) { R(ctx, x, hy - 12, 1, 12, c); line(ctx, x, hy - 10, x + 20, hy - 10, c); line(ctx, x, hy - 5, x + 20, hy - 5, c); } } },
+  puertosancarlos: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') mountains(ctx, w, hy, c, r, 26, 80);
+    else if (L === 'mid') { water(ctx, w, hy - 24, 24, tod, r);   /* Magdalena Bay: a gray whale surfacing beside the pangas */
+      const wx = Math.floor(w * 0.16), wl = hy - 6, back = tod === 'night' ? PAL.night3 : PAL.gray0, lit = tod === 'night' ? PAL.gray0 : PAL.gray1;
+      for (let i = 0; i < 52; i++) { const h = Math.round(Math.sin(i / 52 * Math.PI) * 8); R(ctx, wx + i, wl - h, 1, h + 1, back); if (i % 5 === 2 && h > 2) P(ctx, wx + i, wl - h + 1, lit); }
+      const tx = wx + 72; R(ctx, tx, wl - 9, 3, 9, back); R(ctx, tx - 8, wl - 13, 8, 4, back); R(ctx, tx + 3, wl - 13, 8, 4, back); R(ctx, tx - 9, wl - 14, 3, 1, lit); R(ctx, tx + 8, wl - 14, 3, 1, lit);   /* the fluke */
+      for (let k = 0; k < 8; k++) { P(ctx, wx + 8 + (k % 3) - 1, wl - 11 - k * 2, tod === 'night' ? PAL.gray1 : PAL.white); if (k > 4) P(ctx, wx + 8 + (k % 2 ? 3 : -3), wl - 11 - k * 2, tod === 'night' ? PAL.gray1 : PAL.white); }   /* the spout */
+      panga(ctx, wx + 130, hy - 14, tod); panga(ctx, wx + 200, hy - 10, tod, true); panga(ctx, wx + 420, hy - 16, tod); }
+    else { beachGround(ctx, w, hy, tod, r); for (const x of [Math.floor(w * 0.12), Math.floor(w * 0.62)]) panga(ctx, x, hy + 4, tod, x > w / 2); } },
+  sintra: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') { const px = Math.floor(w * 0.4), prof: number[] = [], gc = tod === 'day' ? PAL.grass0 : tod === 'night' ? PAL.night2 : PAL.dusk0; c = gc;   /* a wooded ridge with Pena Palace on its summit */
+      for (let x = 0; x < w; x++) { const d = Math.min(Math.abs(x - px), w - Math.abs(x - px)); const y = Math.round(hy - 22 - 30 * Math.exp(-Math.pow(d / 60, 2)) - 6 * Math.sin(x / 37) * Math.sin(x / 13)); prof.push(y); R(ctx, x, y, 1, hy - y + 2, c); }
+      ridgeLight(ctx, prof, hy, c); for (let x = 0; x < w; x += 3) if (r.chance(0.5)) circle(ctx, x, prof[x] + 1, r.int(2, 3), c);   /* tree tops on the skyline */
+      const top = prof[px] + 2, day = tod !== 'night', yel = day ? PAL.sun2 : PAL.sun1, red = day ? PAL.red : PAL.dusk1, stone = day ? PAL.gray2 : PAL.gray1;
+      R(ctx, px - 24, top - 10, 48, 10, stone); for (let k = 0; k < 12; k++) R(ctx, px - 24 + k * 4, top - 12, 2, 2, stone);
+      R(ctx, px - 20, top - 24, 18, 14, red); for (let k = 0; k < 5; k++) R(ctx, px - 20 + k * 4, top - 26, 2, 2, red); R(ctx, px - 20, top - 24, 1, 14, lighter(red));
+      R(ctx, px + 4, top - 34, 9, 24, yel); R(ctx, px + 4, top - 34, 1, 24, PAL.sun3); circle(ctx, px + 8, top - 35, 5, yel); R(ctx, px + 7, top - 44, 2, 5, yel); P(ctx, px + 6, top - 38, PAL.sun3);   /* the yellow clock tower and its dome */
+      circle(ctx, px - 11, top - 26, 4, stone); R(ctx, px - 12, top - 33, 2, 4, stone);
+      for (let wy = top - 20; wy < top - 12; wy += 5) for (let wx = px - 17; wx < px - 4; wx += 5) R(ctx, wx, wy, 2, 3, tod === 'day' ? PAL.night2 : win); R(ctx, px + 6, top - 28, 4, 4, tod === 'day' ? PAL.white : win);
+      const mx = px - 150; for (let x = mx - 40; x < mx + 40; x++) { const y = prof[((x % w) + w) % w]; R(ctx, x, y - 5, 1, 5, stone); if (x % 5 < 2) R(ctx, x, y - 7, 1, 2, stone); }   /* the Moorish castle walls along the ridge */
+      if (tod !== 'night') for (let y = hy - 16; y < hy - 6; y += 2) for (let x = (y & 2) ? 1 : 0; x < w; x += 2) if (((x >> 4) + (y >> 1)) % 3 === 0) P(ctx, x, y, tod === 'day' ? PAL.white : PAL.dusk3); }   /* the fog bank */
+    else if (L === 'mid') { const gc = tod === 'day' ? PAL.grass0 : c; canopy(ctx, w, hy, r, 16, [gc, lighter(gc)]); R(ctx, 0, hy - 4, w, 6, gc);
+      for (let i = 0; i < 4; i++) { const x = r.int(10, w - 30), bh = r.int(12, 18), col = tod === 'night' ? c : r.pick([PAL.sun3, PAL.pink, PAL.white, PAL.dusk3]); R(ctx, x, hy - bh, 16, bh, col); for (let k = 0; k < 5; k++) R(ctx, x - 1 + k, hy - bh - 1 - k, 18 - k * 2, 1, tod === 'night' ? darker(c) : PAL.dusk1); R(ctx, x + 4, hy - bh + 4, 3, 3, tod === 'day' ? PAL.night2 : win); } }
+    else trees(ctx, w, hy, c, r, 26, false); },
+  carvoeiro: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') mountains(ctx, w, hy, c, r, 14, 90);
+    else if (L === 'mid') { water(ctx, w, hy - 26, 26, tod, r);   /* gold cliffs with sea caves and arches, a small beach between them, whitewashed houses on top */
+      const day = tod !== 'night', lit = day ? PAL.sun3 : PAL.night3, rock = day ? PAL.earth3 : c, shade = day ? PAL.earth2 : darker(c), sand = day ? PAL.sun3 : PAL.night3;
+      let x = -r.int(0, 20); while (x < w) { const cw = r.int(60, 110), ch = r.int(26, 40);
+        for (let i = 0; i < cw; i++) { const t = i / cw, h = Math.round(ch * Math.min(1, Math.min(t, 1 - t) * 6)) + (i % 7 === 0 ? -1 : 0); R(ctx, x + i, hy - h, 1, h + 2, i < 3 || (i % 9 === 0 && h > 6) ? lit : (t > 0.75 ? shade : rock)); if (h > 8 && (i * 7 + h) % 13 === 0) P(ctx, x + i, hy - h + r.int(3, h - 2), shade); }
+        if (r.chance(0.7)) { const ax = x + r.int(Math.round(cw * 0.3), Math.round(cw * 0.6)), aw = r.int(6, 10), ah = r.int(8, 13); for (let k = 0; k < ah; k++) { const hw = Math.round(aw / 2 * Math.sqrt(Math.min(1, (ah - k) / 3))); R(ctx, ax + aw / 2 - hw, hy - k, hw * 2, 1, day ? PAL.night2 : PAL.night0); } }
+        if (r.chance(0.5)) for (let k = 0; k < 3; k++) { const hx = x + 12 + k * 13, ht = hy - ch; if (hx > x + cw - 14) break; R(ctx, hx, ht - 8, 10, 8, day ? PAL.white : PAL.gray1); R(ctx, hx - 1, ht - 9, 12, 1, day ? PAL.dusk1 : darker(c)); R(ctx, hx + 3, ht - 5, 3, 3, tod === 'day' ? PAL.sky1 : win); }
+        const gap = r.int(24, 46); R(ctx, x + cw, hy - 3, gap, 5, sand); x += cw + gap; } }
+    else { beachGround(ctx, w, hy, tod, r); for (const x of [Math.floor(w * 0.08), Math.floor(w * 0.22), Math.floor(w * 0.58)]) loungeChair(ctx, x, hy - 2, PAL.sky1); } },
+  cannes: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') mountains(ctx, w, hy, c, r, 40, 34);   /* the Esterel */
+    else if (L === 'mid') { water(ctx, w, hy - 16, 16, tod, r); const sx = Math.floor(w * 0.42), day = tod !== 'night', wall = day ? PAL.white : PAL.gray1;
+      for (let i = -50; i < 50; i++) { const h = Math.round(30 * Math.cos(i / 50 * Math.PI / 2)); R(ctx, sx + i, hy - 16 - h, 1, h, c); }   /* Le Suquet hill */
+      R(ctx, sx - 4, hy - 82, 10, 38, day ? PAL.gray2 : c); for (let k = 0; k < 3; k++) R(ctx, sx - 4 + k * 4, hy - 85, 2, 3, day ? PAL.gray2 : c); R(ctx, sx - 4, hy - 82, 1, 38, lighter(day ? PAL.gray2 : c)); R(ctx, sx - 1, hy - 74, 3, 4, tod === 'day' ? PAL.night2 : win);   /* the old watchtower */
+      let x = 0; while (x < w * 0.95) { if (x > sx - 60 && x < sx + 50) { x = sx + 50; continue; } const bw = r.int(26, 46), bh = r.int(18, 30); R(ctx, x, hy - 16 - bh, bw, bh, wall); R(ctx, x + bw - 1, hy - 16 - bh, 1, bh, PAL.gray2);   /* palace hotels along the Croisette */
+        for (let wy = hy - 13 - bh; wy < hy - 19; wy += 5) for (let wx = x + 3; wx < x + bw - 3; wx += 4) P(ctx, wx, wy, tod === 'day' ? PAL.sky1 : win, 2, 2);
+        if (r.chance(0.4)) { circle(ctx, x + 5, hy - 17 - bh, 4, day ? PAL.gray1 : c); circle(ctx, x + bw - 6, hy - 17 - bh, 4, day ? PAL.gray1 : c); } x += bw + r.int(3, 8); }
+      for (let i = 0; i < 6; i++) { const yx = r.int(0, w); R(ctx, yx, hy - 9, 10, 3, PAL.white); R(ctx, yx + 2, hy - 11, 5, 2, PAL.white); R(ctx, yx + 5, hy - 20, 1, 9, PAL.white); } }
+    else { beachGround(ctx, w, hy, tod, r); palms(ctx, w, hy, c, r, 4, tod, [Math.floor(w * 0.04), Math.floor(w * 0.3), Math.floor(w * 0.54), Math.floor(w * 0.8)]);
+      for (const x of [Math.floor(w * 0.12), Math.floor(w * 0.39), Math.floor(w * 0.64)]) loungeChair(ctx, x, hy - 2, PAL.red); } },
+  aviemore: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') peaks(ctx, w, hy, c, r, 58, 96, PAL.white, 0.78);   /* the Cairngorm plateau, snow lying late in the corries */
+    else if (L === 'mid') { water(ctx, w, hy - 8, 8, tod, r); for (let i = 0; i < 26; i++) { const x = r.int(0, w); tallTree(ctx, x, hy - 6, r.int(18, 34), c, r, true); } }   /* Scots pines along the loch */
+    else { grassGround(ctx, w, hy - 40, tod, r); for (let i = 0; i < w / 6; i++) R(ctx, r.int(0, w), hy - 40 + r.int(4, 70), r.int(2, 4), 2, tod === 'night' ? PAL.night1 : r.pick([PAL.dusk2, PAL.grass0, PAL.pink])); } },
+  glencoe: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') { const mc = tod === 'day' ? PAL.night3 : tod === 'night' ? PAL.night2 : PAL.dusk0; mountains(ctx, w, hy, mc, r, 88, 34); mountains(ctx, w, hy + 6, darker(mc), r, 46, 44); }   /* steep bare walls on both sides of the glen */
+    else if (L === 'mid') { mountains(ctx, w, hy, c, r, 22, 70); water(ctx, w, hy - 5, 5, tod, r);
+      const x = Math.floor(w * 0.3), day = tod !== 'night'; R(ctx, x, hy - 14, 26, 10, day ? PAL.white : PAL.gray1); R(ctx, x - 1, hy - 14, 1, 10, PAL.ink);   /* a lone white cottage by the river */
+      for (let k = 0; k < 6; k++) R(ctx, x - 2 + k, hy - 15 - k, 30 - k * 2, 1, day ? PAL.gray0 : darker(c)); R(ctx, x + 20, hy - 24, 3, 6, day ? PAL.gray0 : c); R(ctx, x + 5, hy - 11, 3, 3, tod === 'day' ? PAL.night2 : win); R(ctx, x + 14, hy - 11, 3, 3, tod === 'day' ? PAL.night2 : win); }
+    else { grassGround(ctx, w, hy - 40, tod, r); for (let i = 0; i < w / 5; i++) { const x = r.int(0, w), y = hy - 40 + r.int(4, 70); R(ctx, x, y, r.int(2, 4), 2, tod === 'night' ? PAL.night1 : r.pick([PAL.dusk2, PAL.dusk3, PAL.pink])); } } },   /* heather */
+  oban: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') mountains(ctx, w, hy, c, r, 44, 70);   /* the hills of Mull across the sound */
+    else if (L === 'mid') { water(ctx, w, hy - 12, 12, tod, r); const day = tod !== 'night', stone = day ? PAL.gray2 : PAL.gray1, hx = Math.floor(w * 0.42);
+      for (let i = -90; i < 90; i++) { const h = Math.round(44 * Math.cos(i / 90 * Math.PI / 2)); R(ctx, hx + i, hy - 12 - h, 1, h, c); }   /* the hill behind the bay */
+      const ty = hy - 56; R(ctx, hx - 30, ty - 18, 60, 18, stone); R(ctx, hx - 30, ty - 18, 60, 1, lighter(stone));   /* McCaig's Tower: a ring of arches on the hilltop */
+      for (const ry of [ty - 15, ty - 7]) for (let k = 0; k < 9; k++) { const ax = hx - 27 + k * 6 + (ry === ty - 7 ? 0 : 1); R(ctx, ax, ry + 1, 3, 5, day ? PAL.sky2 : PAL.night1); P(ctx, ax + 1, ry, day ? PAL.sky2 : PAL.night1); }
+      let x = 0; while (x < w) { const bw = r.int(12, 20), bh = r.int(14, 24), col = day ? r.pick([PAL.white, PAL.gray2, PAL.sun3, PAL.white]) : c;   /* the harbor front */
+        R(ctx, x, hy - 12 - bh, bw, bh, col); for (let k = 0; k < 4; k++) R(ctx, x - 1 + k, hy - 13 - bh - k, bw + 2 - k * 2, 1, day ? PAL.gray0 : darker(c)); R(ctx, x + 2, hy - 15 - bh - 3, 2, 4, day ? PAL.gray0 : c);
+        for (let wy = hy - 9 - bh; wy < hy - 15; wy += 6) for (let wx = x + 2; wx < x + bw - 3; wx += 5) R(ctx, wx, wy, 2, 3, tod === 'day' ? PAL.night2 : win); x += bw + r.int(0, 2); } }
+    else { waterToBottom(ctx, w, hy - 40, tod, r);   /* the island ferry: black hull, white decks, red funnel */
+      for (const fx of [Math.floor(w * 0.18), Math.floor(w * 0.68)]) { const wl = hy - 22, day = tod !== 'night';
+        R(ctx, fx - 1, wl - 9, 104, 10, PAL.ink); R(ctx, fx, wl - 8, 102, 8, day ? PAL.night1 : PAL.night0); for (let k = 0; k < 4; k++) R(ctx, fx + 102 + k, wl - 8 + k * 2, 1, 8 - k * 2, PAL.night1);
+        R(ctx, fx + 12, wl - 21, 74, 12, day ? PAL.white : PAL.gray1); R(ctx, fx + 22, wl - 29, 40, 8, day ? PAL.white : PAL.gray1); for (let k = 0; k < 11; k++) R(ctx, fx + 15 + k * 6, wl - 17, 3, 3, tod === 'day' ? PAL.night2 : win);
+        R(ctx, fx + 64, wl - 38, 10, 17, PAL.red); R(ctx, fx + 64, wl - 38, 10, 3, PAL.ink); R(ctx, fx + 64, wl - 38, 2, 17, lighter(PAL.red)); R(ctx, fx + 4, wl - 2, 96, 1, PAL.red); } } },
+  achensee: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') { const mc = tod === 'day' ? PAL.night3 : tod === 'night' ? PAL.night2 : PAL.dusk0; peaks(ctx, w, hy, mc, r, 80, 38, PAL.white, 0.84); R(ctx, 0, hy - 2, w, 4, mc); }   /* the Karwendel */
+    else if (L === 'mid') { trees(ctx, w, hy - 20, c, r, 34); R(ctx, 0, hy - 20, w, 6, c); water(ctx, w, hy - 14, 14, tod, r); R(ctx, 0, hy - 21, w, 1, PAL.gray0);   /* the lake, and the steam railway along its shore */
+      const lx = Math.floor(w * 0.22), base = hy - 21, ink = PAL.ink, day = tod !== 'night';
+      R(ctx, lx, base - 10, 20, 8, ink); R(ctx, lx + 1, base - 9, 18, 1, PAL.gray0); R(ctx, lx + 16, base - 17, 9, 15, ink); R(ctx, lx + 18, base - 15, 4, 4, day ? PAL.sun3 : win); R(ctx, lx + 3, base - 16, 3, 6, ink); R(ctx, lx + 2, base - 17, 5, 1, ink);
+      for (const k of [4, 11]) { circle(ctx, lx + k, base - 2, 2, PAL.red); P(ctx, lx + k, base - 2, ink); }
+      for (let k = 0; k < 5; k++) circle(ctx, lx + 4 - k * 5, base - 21 - k * 3, 2 + Math.min(3, k), tod === 'night' ? PAL.gray1 : PAL.white);   /* steam */
+      for (const cx of [lx + 27, lx + 51]) { R(ctx, cx, base - 14, 22, 12, day ? PAL.red : PAL.dusk1); R(ctx, cx - 1, base - 15, 24, 1, PAL.gray0); R(ctx, cx, base - 4, 22, 1, PAL.sun2); for (let k = 0; k < 4; k++) R(ctx, cx + 2 + k * 5, base - 12, 3, 4, tod === 'day' ? PAL.white : win); circle(ctx, cx + 4, base - 1, 1, ink); circle(ctx, cx + 17, base - 1, 1, ink); } }
+    else { grassGround(ctx, w, hy - 40, tod, r); for (let x = 0; x < w; x += 18) { R(ctx, x, hy - 30, 1, 10, c); line(ctx, x, hy - 28, x + 18, hy - 28, c); } } },
+  zermatt: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') { const mc = tod === 'day' ? PAL.night3 : tod === 'night' ? PAL.night2 : PAL.dusk0; peaks(ctx, w, hy, mc, r, 58, 26, PAL.white, 0.72); R(ctx, 0, hy - 2, w, 4, mc);
+      /* the Matterhorn: one lopsided pyramid high above the ridge, the summit hooked to the left, snow lying on the lit face */
+      const mx = Math.floor(w * 0.42), top = hy - 94, snow = tod === 'night' ? PAL.gray1 : PAL.white, lit = lighter(mc), streak = tod === 'day' ? PAL.gray1 : darker(mc);
+      for (let y = top; y < hy; y++) { const t = (y - top) / (hy - top), sx = mx - Math.round(Math.max(0, 0.16 - t) * 40), left = sx - Math.round(t * 46 + t * t * 22), right = sx + Math.round(t * 34 + t * t * 34), ridge = sx + Math.round(t * 9);
+        R(ctx, left, y, right - left + 1, 1, mc); R(ctx, left, y, ridge - left, 1, lit); P(ctx, left, y, snow);
+        if (t < 0.7) for (let x = left + 1; x < ridge; x++) if (r.chance(0.75 * (1 - t / 0.7)) && (x + y) % 2 === 0 || t < 0.12) P(ctx, x, y, snow);
+        if (t < 0.6) for (let x = ridge + 2; x < right; x++) if ((x - Math.round(y * 0.6)) % 7 === 0) P(ctx, x, y, streak); } }
+    else if (L === 'mid') { mountains(ctx, w, hy, c, r, 30, 44); trees(ctx, w, hy, c, r, 30); let x = Math.floor(w * 0.04);   /* a car-free village of dark timber chalets */
+      while (x < w * 0.92) { const bw = r.int(18, 26); chalet(ctx, x, hy - r.int(0, 4), bw, r.int(16, 24), tod, win, c); x += bw + r.int(10, 40); } }
+    else { grassGround(ctx, w, hy - 40, tod, r); R(ctx, 0, hy - 30, w, 2, PAL.gray0); for (let x = 0; x < w; x += 5) R(ctx, x, hy - 28, 3, 1, PAL.earth0);   /* the Gornergrat rack railway and its red train */
+      for (const tx of [Math.floor(w * 0.2), Math.floor(w * 0.7)]) for (let k = 0; k < 2; k++) { const cx = tx + k * 34; R(ctx, cx - 1, hy - 47, 34, 18, PAL.ink); R(ctx, cx, hy - 46, 32, 16, tod === 'night' ? PAL.dusk1 : PAL.red); R(ctx, cx, hy - 46, 32, 1, lighter(PAL.red)); R(ctx, cx, hy - 36, 32, 2, PAL.white);
+        for (let k2 = 0; k2 < 4; k2++) R(ctx, cx + 2 + k2 * 8, hy - 44, 6, 6, tod === 'day' ? PAL.sky2 : win); circle(ctx, cx + 6, hy - 30, 2, PAL.ink); circle(ctx, cx + 26, hy - 30, 2, PAL.ink); } } },
+  jokulsarlon: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') { CITY.iceland(ctx, w, hy, L, c, win, r, tod);   /* the glacier tongue pouring down into the lagoon */
+      const gx = Math.floor(w * 0.3), ice = tod === 'night' ? PAL.gray1 : PAL.white, crev = tod === 'night' ? PAL.night3 : PAL.sky3, face = tod === 'night' ? PAL.night3 : PAL.sky2, deep = tod === 'night' ? PAL.night2 : PAL.sea2;
+      for (let k = 0; k < 34; k++) { const y = hy - 40 + k, half = 34 + Math.round(k * 2.4), lean = Math.round(k * 0.6); R(ctx, gx - half + lean, y, half * 2, 1, ice); for (let x = gx - half + lean + 3; x < gx + half + lean - 2; x += 6) if ((x + k * 2) % 4 !== 0) P(ctx, x + (k % 3), y, crev); }
+      for (let k = 0; k < 8; k++) { const y = hy - 6 + k, half = 34 + Math.round((34 + k) * 2.4), lean = 20; for (let x = gx - half + lean; x < gx + half + lean; x++) P(ctx, x, y, (x % 5 === 0 || (x * 3 + k) % 7 === 0) ? deep : face); } }
+    else if (L === 'mid') { water(ctx, w, hy - 18, 18, tod, r); let x = r.int(0, 20); while (x < w) { const bw = r.int(10, 30); iceberg(ctx, x, hy - r.int(2, 10), bw, r.int(5, 15), tod, r); x += bw + r.int(14, 50); } }
+    else { blackSand(ctx, w, hy - 40, tod, r); for (let i = 0; i < 16; i++) { const x = r.int(0, w), y = hy - 34 + r.int(0, 60), s = r.int(3, 9); iceberg(ctx, x, y, s + 2, s, tod, r); } } },   /* ice chunks stranded on the black-sand beach */
+  nikko: (ctx, w, hy, L, c, win, r, tod) => { if (L === 'far') { peaks(ctx, w, hy, c, r, 60, 34, PAL.white, 0.7);   /* Mount Nantai, a lone volcano over the forest */
+      const vx = Math.floor(w * 0.44), top = hy - 84, snow = tod === 'night' ? PAL.gray1 : PAL.white, vc = tod === 'day' ? PAL.night3 : tod === 'night' ? PAL.night2 : PAL.dusk0; for (let y = top; y < hy; y++) { const k = y - top, half = 5 + Math.round(k * 1.05 + k * k * 0.005); R(ctx, vx - half, y, half * 2, 1, vc); P(ctx, vx - half, y, lighter(vc)); if (k < 20) for (let x = vx - half + 1; x < vx + half; x++) if (x < vx + 2 || (x + k) % 3 === 0) P(ctx, x, y, snow); } }
+    else if (L === 'mid') { water(ctx, w, hy - 8, 8, tod, r); for (let i = 0; i < 64; i++) tallTree(ctx, r.int(0, w), hy - 6, r.int(26, 48), c, r);   /* cedars, and the vermilion Shinkyo bridge over the river */
+      const bx = Math.floor(w * 0.3), red = tod === 'night' ? PAL.dusk1 : PAL.red;
+      for (const px of [bx - 30, bx + 26]) { R(ctx, px, hy - 20, 5, 14, tod === 'day' ? PAL.gray1 : c); R(ctx, px, hy - 20, 1, 14, tod === 'day' ? PAL.gray2 : lighter(c)); }
+      for (let x = -46; x <= 46; x++) { const y = hy - 20 - Math.round(7 * (1 - Math.pow(x / 46, 2))); R(ctx, bx + x, y, 1, 3, red); if (x % 6 === 0) R(ctx, bx + x, y - 4, 1, 4, red); }
+      for (let x = -46; x <= 46; x++) P(ctx, bx + x, hy - 24 - Math.round(7 * (1 - Math.pow(x / 46, 2))), red); for (let x = -46; x <= 46; x += 2) P(ctx, bx + x, hy - 18 - Math.round(7 * (1 - Math.pow(x / 46, 2))), darker(red)); }
+    else waterToBottom(ctx, w, hy - 40, tod, r); },   /* the Daiya river */
   seattle: (ctx, w, hy, L, c, win, r) => { if (L === 'far') mountains(ctx, w, hy, c, r, 90, 60, PAL.white); else if (L === 'mid') { buildings(ctx, w, hy, c, win, r, 30, 90, 10, 20, 0.45); const x = Math.floor(w * 0.3); R(ctx, x, hy - 120, 3, 120, c); R(ctx, x - 10, hy - 126, 23, 6, c); } else trees(ctx, w, hy, c, r, 30); },
 };
 const REGION_FALLBACK: Record<Region, keyof typeof CITY> = { northamerica: 'boulder', mexico: 'laventana', southamerica: 'santiago', europe: 'madrid', alps: 'innsbruck', africa: 'dakhla', asia: 'bangkok', himalaya: 'kathmandu' };
-const ALIASES: Record<string, string> = { antibes: 'riviera', cannes: 'riviera', marseille: 'riviera', hyères: 'hyeres', aviemore: 'scotland', skye: 'scotland', glencoe: 'scotland', highlands: 'scotland', reykjavik: 'iceland', hallstatt: 'salzkammergut', nikko: 'innsbruck', denver: 'boulder', tabernash: 'montana', bozeman: 'montana', yorbalinda: 'orangecounty', oc: 'orangecounty', carvoeiro: 'riviera', sintra: 'lisbon', puertosancarlos: 'laventana', rotholz: 'innsbruck', vitalia: 'roatan', colonia: 'buenosaires', badgoisern: 'salzkammergut', gosau: 'salzkammergut', edgecity: 'patagonia' };
+const ALIASES: Record<string, string> = { antibes: 'riviera', marseille: 'riviera', hyères: 'hyeres', skye: 'scotland', highlands: 'scotland', reykjavik: 'iceland', hallstatt: 'salzkammergut', bozeman: 'montana', yorbalinda: 'orangecounty', oc: 'orangecounty', rotholz: 'innsbruck', vitalia: 'roatan', colonia: 'buenosaires', malaga: 'riviera', badgoisern: 'salzkammergut', gosau: 'salzkammergut', edgecity: 'patagonia' };
 
 export function resolveSkylineKey(cityId: string, region?: Region): string {
   const id = cityId.toLowerCase().replace(/[^a-z]/g, '');
@@ -730,8 +882,8 @@ export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCity
   const sil = SIL[tod], win = WIN[tod]; const air = transport === 'flight';
   const HY_FAR = air ? 330 : 300, HY_MID = air ? 372 : 340, HY_NEAR = 430; const LW = w * 2;
   const mk = (name: string, cw: number, ch: number, fn: (ctx: Ctx) => void) => { const k = `travel2_${fromKey}_${toKey}_${transport}_${tod}_${name}`; if (!scene.textures.exists(k)) scene.textures.addCanvas(k, makeCanvas(cw, ch, fn)); return k; };
-  const toHot = ['dakhla', 'casablanca', 'lasvegas', 'joshuatree', 'lapaz', 'laventana', 'bangkok', 'chiangmai', 'miami', 'roatan', 'iguazu'].includes(toKey);
-  const toCold = ['iceland', 'scotland', 'kathmandu', 'patagonia', 'innsbruck', 'salzkammergut', 'minakami', 'montana', 'boulder', 'montreal'].includes(toKey);
+  const toHot = ['dakhla', 'casablanca', 'lasvegas', 'joshuatree', 'lapaz', 'laventana', 'bangkok', 'chiangmai', 'miami', 'roatan', 'iguazu', 'puertosancarlos', 'carvoeiro'].includes(toKey);
+  const toCold = ['iceland', 'scotland', 'kathmandu', 'patagonia', 'innsbruck', 'salzkammergut', 'minakami', 'montana', 'boulder', 'montreal', 'tabernash', 'aviemore', 'glencoe', 'achensee', 'zermatt', 'jokulsarlon', 'denver'].includes(toKey);
   const stops = [...SKY[tod]]; if (tod === 'day') stops.push(toHot ? PAL.sun3 : toCold ? PAL.white : PAL.sky3); else if (tod === 'dusk' || tod === 'dawn') stops.push(toHot ? PAL.sun1 : PAL.dusk3); else stops.push(PAL.night3);
   const horizon = stops[stops.length - 1];
   /* sky: the departure palette on top, the destination's horizon tint at the bottom, hard bands with dithered seams */

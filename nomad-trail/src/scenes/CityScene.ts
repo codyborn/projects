@@ -88,7 +88,8 @@ export class CityScene extends Phaser.Scene {
         side.forEach((sd, k) => { this.btns.push(new Button(this, x - total / 2 + bw / 2 + k * (bw + gap), y, '', () => this.act(sd.a), { w: bw, h: 48, size: 12, iconKey: sd.key, iconScale: sd.scale, icon: this.textures.exists(sd.key) ? undefined : sd.alt, fill: PAL.night2 })); this.btnActs.push(sd.a); });
         return;
       }
-      this.btns.push(new Button(this, x, y, act.label, () => this.act(act.a), { w: 160, h: 48, size: 12, iconKey: act.a === 'map' ? 'ico_map' : this.textures.exists('ci_' + act.a) ? 'ci_' + act.a : undefined, fill: act.a === 'moveon' ? PAL.sea1 : PAL.night2 })); this.btnActs.push(act.a);
+      const cost = act.a === 'explore' ? Sim.exploreCost(run) : 0;   /* v1.6: a day out costs a little on top of the day */
+      this.btns.push(new Button(this, x, y, cost ? `${act.label} $${cost}` : act.label, () => this.act(act.a), { w: 160, h: 48, size: 12, iconKey: act.a === 'map' ? 'ico_map' : this.textures.exists('ci_' + act.a) ? 'ci_' + act.a : undefined, fill: act.a === 'moveon' ? PAL.sea1 : PAL.night2 })); this.btnActs.push(act.a);
     });
     this.btns.forEach(b => b.setDepth(10));   /* above the vista (depth 1), which is rebuilt on day changes and would otherwise cover them */
     txt(this, 180, 618, '1 action = 1 day · work week = 5 days', 8, PAL.gray1, { align: 'center', wrap: 344 }).setOrigin(0.5, 0).setDepth(5);

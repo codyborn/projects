@@ -100,11 +100,39 @@
         "days": 1,
         "energy": 22,
         "timezones": 3
+      },
+      {
+        "to": "newyork",
+        "transport": "train",
+        "days": 2,
+        "energy": 16,
+        "timezones": 0
+      },
+      {
+        "to": "lisbon",
+        "transport": "ship",
+        "days": 10,
+        "energy": 40,
+        "timezones": 5
+      },
+      {
+        "to": "buenosaires",
+        "transport": "ship",
+        "days": 11,
+        "energy": 44,
+        "timezones": 2
+      },
+      {
+        "to": "denver",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 2
       }
     ],
     "blurb": "Flashy cars, flashier people. No shortage of health food.",
     "stampIcon": "palm",
-    "costPerDay": 150,
+    "costPerDay": 170,
     "droneRule": "ok",
     "museum": "the Pérez Art Museum",
     "coast": true,
@@ -175,13 +203,6 @@
         "timezones": 5
       },
       {
-        "to": "montreal",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "boulder",
         "transport": "flight",
         "days": 1,
@@ -214,11 +235,53 @@
         "days": 1,
         "energy": 22,
         "timezones": 3
+      },
+      {
+        "to": "montreal",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "miami",
+        "transport": "train",
+        "days": 2,
+        "energy": 16,
+        "timezones": 0
+      },
+      {
+        "to": "london",
+        "transport": "ship",
+        "days": 9,
+        "energy": 36,
+        "timezones": 5
+      },
+      {
+        "to": "denver",
+        "transport": "train",
+        "days": 3,
+        "energy": 24,
+        "timezones": 2
+      },
+      {
+        "to": "santamonica",
+        "transport": "flight",
+        "days": 1,
+        "energy": 22,
+        "timezones": 3
+      },
+      {
+        "to": "denver",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 2
       }
     ],
     "blurb": "Where drivers act like get paid to honk their horns.",
     "stampIcon": "skyline",
-    "costPerDay": 180,
+    "costPerDay": 205,
     "droneRule": "banned",
     "museum": "the Met",
     "coast": true
@@ -284,13 +347,6 @@
         "timezones": 2
       },
       {
-        "to": "bozeman",
-        "transport": "car",
-        "days": 1,
-        "energy": 6,
-        "timezones": 0
-      },
-      {
         "to": "lasvegas",
         "transport": "flight",
         "days": 1,
@@ -303,12 +359,33 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "bozeman",
+        "transport": "car",
+        "days": 2,
+        "energy": 16,
+        "timezones": 0
+      },
+      {
+        "to": "denver",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "tabernash",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Where people line up to climb 14-ers like New Yorkers line up for the latest Stüssy merch.",
     "stampIcon": "flatirons",
     "altitude": 1655,
-    "costPerDay": 140,
+    "costPerDay": 160,
     "radon": 3,
     "outdoorsy": true,
     "droneRule": "ok",
@@ -375,13 +452,6 @@
         "timezones": 2
       },
       {
-        "to": "boulder",
-        "transport": "car",
-        "days": 1,
-        "energy": 6,
-        "timezones": 0
-      },
-      {
         "to": "montreal",
         "transport": "flight",
         "days": 1,
@@ -394,12 +464,26 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "boulder",
+        "transport": "car",
+        "days": 2,
+        "energy": 16,
+        "timezones": 0
+      },
+      {
+        "to": "denver",
+        "transport": "car",
+        "days": 2,
+        "energy": 16,
+        "timezones": 0
       }
     ],
     "blurb": "Where some animal is always watching you.",
     "stampIcon": "mountain",
     "altitude": 1461,
-    "costPerDay": 120,
+    "costPerDay": 140,
     "radon": 3,
     "outdoorsy": true,
     "droneRule": "ok",
@@ -455,17 +539,10 @@
         "timezones": 1
       },
       {
-        "to": "joshuatree",
-        "transport": "car",
-        "days": 1,
-        "energy": 6,
-        "timezones": 0
-      },
-      {
         "to": "orangecounty",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
         "timezones": 0
       },
       {
@@ -481,11 +558,32 @@
         "days": 2,
         "energy": 38,
         "timezones": 17
+      },
+      {
+        "to": "joshuatree",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "santamonica",
+        "transport": "bus",
+        "days": 1,
+        "energy": 12,
+        "timezones": 0
+      },
+      {
+        "to": "denver",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 1
       }
     ],
     "blurb": "Where the most interesting conversations happen at the bar at 5:00 am.",
     "stampIcon": "dice",
-    "costPerDay": 130,
+    "costPerDay": 150,
     "droneRule": "ok",
     "museum": "the Neon Museum",
     "casino": true
@@ -542,23 +640,30 @@
     },
     "legs": [
       {
-        "to": "lasvegas",
-        "transport": "car",
-        "days": 1,
-        "energy": 6,
-        "timezones": 0
-      },
-      {
         "to": "orangecounty",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "lasvegas",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "santamonica",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
         "timezones": 0
       }
     ],
     "blurb": "Bouldering by day, stars by night, a hot tub with a desert view.",
     "stampIcon": "cactus",
-    "costPerDay": 110,
+    "costPerDay": 125,
     "radon": 2,
     "outdoorsy": true,
     "droneRule": "ok"
@@ -629,13 +734,6 @@
         "timezones": 1
       },
       {
-        "to": "joshuatree",
-        "transport": "car",
-        "days": 1,
-        "energy": 6,
-        "timezones": 0
-      },
-      {
         "to": "lapaz",
         "transport": "flight",
         "days": 1,
@@ -660,7 +758,7 @@
         "to": "lasvegas",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
         "timezones": 0
       },
       {
@@ -690,11 +788,46 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "joshuatree",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "lapaz",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 1
+      },
+      {
+        "to": "tokyo",
+        "transport": "ship",
+        "days": 13,
+        "energy": 52,
+        "timezones": 17
+      },
+      {
+        "to": "santamonica",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "denver",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 1
       }
     ],
     "blurb": "Cookie cutter homes and the Pacific as their front door.",
     "stampIcon": "sun",
-    "costPerDay": 60,
+    "costPerDay": 70,
     "droneRule": "ok",
     "museum": "the Bowers Museum",
     "coast": true,
@@ -750,23 +883,23 @@
     "eventWeights": {},
     "legs": [
       {
-        "to": "newyork",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "bozeman",
         "transport": "flight",
         "days": 1,
         "energy": 18,
         "timezones": 2
+      },
+      {
+        "to": "newyork",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Tim Hortons but with French architecture.",
     "stampIcon": "maple",
-    "costPerDay": 110,
+    "costPerDay": 125,
     "radon": 2,
     "droneRule": "ok",
     "museum": "the Montreal Museum of Fine Arts",
@@ -841,7 +974,7 @@
         "to": "laventana",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
         "timezones": 0
       },
       {
@@ -850,11 +983,32 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "orangecounty",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 1
+      },
+      {
+        "to": "puertosancarlos",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "tokyo",
+        "transport": "ship",
+        "days": 15,
+        "energy": 60,
+        "timezones": 16
       }
     ],
     "blurb": "Whale sharks and the good kind of quiet.",
     "stampIcon": "whale",
-    "costPerDay": 65,
+    "costPerDay": 75,
     "droneRule": "ok",
     "coast": true,
     "seaSwim": true
@@ -922,7 +1076,7 @@
         "to": "lapaz",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
         "timezones": 0
       },
       {
@@ -931,11 +1085,18 @@
         "days": 1,
         "energy": 22,
         "timezones": 3
+      },
+      {
+        "to": "puertosancarlos",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Kiteboarding town. Dirt roads and wind every afternoon.",
     "stampIcon": "kite",
-    "costPerDay": 70,
+    "costPerDay": 80,
     "outdoorsy": true,
     "droneRule": "ok",
     "coast": true,
@@ -1006,11 +1167,18 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "santiago",
+        "transport": "ship",
+        "days": 9,
+        "energy": 36,
+        "timezones": 2
       }
     ],
     "blurb": "An island of biohackers, world class reefs, and one road.",
     "stampIcon": "reef",
-    "costPerDay": 90,
+    "costPerDay": 105,
     "droneRule": "ok",
     "coast": true,
     "seaSwim": true
@@ -1099,12 +1267,40 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "patagonia",
+        "transport": "bus",
+        "days": 3,
+        "energy": 36,
+        "timezones": 1
+      },
+      {
+        "to": "roatan",
+        "transport": "ship",
+        "days": 9,
+        "energy": 36,
+        "timezones": 2
+      },
+      {
+        "to": "buenosaires",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 1
+      },
+      {
+        "to": "puertosancarlos",
+        "transport": "flight",
+        "days": 1,
+        "energy": 22,
+        "timezones": 3
       }
     ],
     "blurb": "Parks with every sport imaginable.",
     "stampIcon": "andes",
     "altitude": 520,
-    "costPerDay": 90,
+    "costPerDay": 105,
     "radon": 1,
     "droneRule": "permit",
     "museum": "the Museum of Memory and Human Rights",
@@ -1168,11 +1364,25 @@
         "days": 1,
         "energy": 18,
         "timezones": 0
+      },
+      {
+        "to": "santiago",
+        "transport": "bus",
+        "days": 3,
+        "energy": 36,
+        "timezones": 1
+      },
+      {
+        "to": "buenosaires",
+        "transport": "bus",
+        "days": 4,
+        "energy": 48,
+        "timezones": 0
       }
     ],
     "blurb": "Mate in the mountains. What else do you need?",
     "stampIcon": "peaks",
-    "costPerDay": 110,
+    "costPerDay": 125,
     "outdoorsy": true,
     "droneRule": "permit",
     "animal": "a horse",
@@ -1244,13 +1454,6 @@
         "timezones": 0
       },
       {
-        "to": "iguazu",
-        "transport": "bus",
-        "days": 1,
-        "energy": 14,
-        "timezones": 0
-      },
-      {
         "to": "lisbon",
         "transport": "flight",
         "days": 2,
@@ -1270,11 +1473,46 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "iguazu",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 0
+      },
+      {
+        "to": "lisbon",
+        "transport": "ship",
+        "days": 14,
+        "energy": 56,
+        "timezones": 3
+      },
+      {
+        "to": "miami",
+        "transport": "ship",
+        "days": 11,
+        "energy": 44,
+        "timezones": 2
+      },
+      {
+        "to": "santiago",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 1
+      },
+      {
+        "to": "patagonia",
+        "transport": "bus",
+        "days": 4,
+        "energy": 48,
+        "timezones": 0
       }
     ],
     "blurb": "Chimichurri steak, mate and football.",
     "stampIcon": "tango",
-    "costPerDay": 80,
+    "costPerDay": 90,
     "droneRule": "permit",
     "museum": "MALBA",
     "coast": true,
@@ -1322,23 +1560,23 @@
     },
     "legs": [
       {
-        "to": "buenosaires",
-        "transport": "bus",
-        "days": 1,
-        "energy": 14,
-        "timezones": 0
-      },
-      {
         "to": "madrid",
         "transport": "flight",
         "days": 2,
         "energy": 22,
         "timezones": 4
+      },
+      {
+        "to": "buenosaires",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 0
       }
     ],
     "blurb": "Waterfalls that make Niagara look like a tap.",
     "stampIcon": "falls",
-    "costPerDay": 90,
+    "costPerDay": 105,
     "outdoorsy": true,
     "droneRule": "permit"
   },
@@ -1416,13 +1654,6 @@
         "timezones": 3
       },
       {
-        "to": "madrid",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 1
-      },
-      {
         "to": "casablanca",
         "transport": "flight",
         "days": 1,
@@ -1435,11 +1666,46 @@
         "days": 1,
         "energy": 18,
         "timezones": 0
+      },
+      {
+        "to": "madrid",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 1
+      },
+      {
+        "to": "miami",
+        "transport": "ship",
+        "days": 10,
+        "energy": 40,
+        "timezones": 5
+      },
+      {
+        "to": "buenosaires",
+        "transport": "ship",
+        "days": 14,
+        "energy": 56,
+        "timezones": 3
+      },
+      {
+        "to": "sintra",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "carvoeiro",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Hills, tiles, a tram that arrives when it feels like it.",
     "stampIcon": "tram",
-    "costPerDay": 110,
+    "costPerDay": 125,
     "droneRule": "ok",
     "museum": "the Tile Museum",
     "coast": true,
@@ -1511,6 +1777,13 @@
         "timezones": 4
       },
       {
+        "to": "marseille",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      },
+      {
         "to": "lisbon",
         "transport": "train",
         "days": 1,
@@ -1526,16 +1799,16 @@
       },
       {
         "to": "marseille",
-        "transport": "flight",
+        "transport": "train",
         "days": 1,
-        "energy": 18,
+        "energy": 8,
         "timezones": 0
       }
     ],
     "blurb": "Beautiful parks.",
     "stampIcon": "bull",
     "altitude": 650,
-    "costPerDay": 110,
+    "costPerDay": 125,
     "radon": 2,
     "droneRule": "permit",
     "museum": "the Prado"
@@ -1593,13 +1866,6 @@
     },
     "legs": [
       {
-        "to": "madrid",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "marseille",
         "transport": "flight",
         "days": 1,
@@ -1612,12 +1878,33 @@
         "days": 1,
         "energy": 18,
         "timezones": 0
+      },
+      {
+        "to": "madrid",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "casablanca",
+        "transport": "ferry",
+        "days": 2,
+        "energy": 12,
+        "timezones": 0
+      },
+      {
+        "to": "carvoeiro",
+        "transport": "bus",
+        "days": 1,
+        "energy": 12,
+        "timezones": 1
       }
     ],
     "blurb": "Order a drink, get fed. The Alhambra up the hill, the Sierra Nevada behind it.",
     "stampIcon": "alhambra",
     "altitude": 740,
-    "costPerDay": 90,
+    "costPerDay": 105,
     "radon": 2,
     "outdoorsy": true,
     "droneRule": "permit",
@@ -1689,20 +1976,6 @@
         "timezones": 0
       },
       {
-        "to": "brussels",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 1
-      },
-      {
-        "to": "edinburgh",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "reykjavik",
         "transport": "flight",
         "days": 1,
@@ -1715,11 +1988,53 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "edinburgh",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "brussels",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 1
+      },
+      {
+        "to": "amsterdam",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 1
+      },
+      {
+        "to": "newyork",
+        "transport": "ship",
+        "days": 9,
+        "energy": 36,
+        "timezones": 5
+      },
+      {
+        "to": "carvoeiro",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      },
+      {
+        "to": "achensee",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 1
       }
     ],
     "blurb": "A city that charges rent on the air, then apologizes for the weather.",
     "stampIcon": "bigben",
-    "costPerDay": 170,
+    "costPerDay": 195,
     "droneRule": "banned",
     "museum": "the British Museum",
     "casino": true
@@ -1787,11 +2102,18 @@
         "days": 1,
         "energy": 8,
         "timezones": 0
+      },
+      {
+        "to": "marseille",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Where fries are a food group and the waffles are load-bearing.",
     "stampIcon": "waffle",
-    "costPerDay": 120,
+    "costPerDay": 140,
     "droneRule": "permit",
     "museum": "the Magritte Museum"
   },
@@ -1847,6 +2169,13 @@
     },
     "legs": [
       {
+        "to": "seoul",
+        "transport": "flight",
+        "days": 2,
+        "energy": 26,
+        "timezones": 8
+      },
+      {
         "to": "brussels",
         "transport": "train",
         "days": 1,
@@ -1861,16 +2190,16 @@
         "timezones": 0
       },
       {
-        "to": "seoul",
-        "transport": "flight",
-        "days": 2,
-        "energy": 26,
-        "timezones": 8
+        "to": "london",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 1
       }
     ],
     "blurb": "Bikes have right of way over everything, including you.",
     "stampIcon": "bike",
-    "costPerDay": 140,
+    "costPerDay": 160,
     "droneRule": "permit",
     "museum": "the Rijksmuseum",
     "coast": true
@@ -1937,7 +2266,35 @@
         "timezones": 1
       },
       {
+        "to": "madrid",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "casablanca",
+        "transport": "ferry",
+        "days": 4,
+        "energy": 24,
+        "timezones": 0
+      },
+      {
         "to": "hyeres",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "brussels",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "cannes",
         "transport": "train",
         "days": 1,
         "energy": 8,
@@ -1946,7 +2303,7 @@
     ],
     "blurb": "The bouillabaisse is worth the detour. Nothing else here is in a hurry.",
     "stampIcon": "port",
-    "costPerDay": 110,
+    "costPerDay": 125,
     "droneRule": "permit",
     "museum": "MUCEM",
     "coast": true,
@@ -2019,11 +2376,18 @@
         "days": 1,
         "energy": 8,
         "timezones": 0
+      },
+      {
+        "to": "cannes",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Riviera views at village pace. The wild flamingos make the mosquitos almost worth it.",
     "stampIcon": "palm",
-    "costPerDay": 120,
+    "costPerDay": 140,
     "droneRule": "permit",
     "museum": "Villa Noailles",
     "coast": true,
@@ -2090,13 +2454,6 @@
         "timezones": 0
       },
       {
-        "to": "hyeres",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "munich",
         "transport": "train",
         "days": 1,
@@ -2109,11 +2466,32 @@
         "days": 1,
         "energy": 8,
         "timezones": 0
+      },
+      {
+        "to": "hyeres",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "cannes",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "zermatt",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Nice on one side, Monaco on the other, the sea every morning.",
     "stampIcon": "yacht",
-    "costPerDay": 140,
+    "costPerDay": 160,
     "droneRule": "permit",
     "museum": "the Picasso Museum",
     "coast": true,
@@ -2164,17 +2542,10 @@
     },
     "legs": [
       {
-        "to": "london",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "highlands",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
         "timezones": 0
       },
       {
@@ -2183,11 +2554,39 @@
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "london",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "aviemore",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "oban",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "glencoe",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "A castle on a volcano, and rain in every direction.",
     "stampIcon": "castle",
-    "costPerDay": 130,
+    "costPerDay": 150,
     "radon": 1,
     "droneRule": "ok",
     "museum": "the National Museum of Scotland",
@@ -2195,7 +2594,7 @@
   },
   {
     "id": "highlands",
-    "name": "Scottish Highlands",
+    "name": "Isle of Skye",
     "country": "UK",
     "region": "europe",
     "lat": 57.27,
@@ -2251,7 +2650,7 @@
         "to": "edinburgh",
         "transport": "car",
         "days": 1,
-        "energy": 6,
+        "energy": 8,
         "timezones": 0
       },
       {
@@ -2266,11 +2665,25 @@
           8,
           9
         ]
+      },
+      {
+        "to": "aviemore",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "glencoe",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
-    "blurb": "Aviemore, Skye, Glencoe. Twelve dry hours and worth every soaking.",
+    "blurb": "Sea cliffs, pinnacles and twelve dry hours a summer. Worth every soaking.",
     "stampIcon": "stag",
-    "costPerDay": 120,
+    "costPerDay": 140,
     "radon": 2,
     "outdoorsy": true,
     "droneRule": "ok",
@@ -2342,11 +2755,25 @@
         "days": 1,
         "energy": 18,
         "timezones": 0
+      },
+      {
+        "to": "jokulsarlon",
+        "transport": "campervan",
+        "days": 2,
+        "energy": 12,
+        "timezones": 0
+      },
+      {
+        "to": "aviemore",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
       }
     ],
     "blurb": "The ring road, a campervan, and a sun that refuses to set.",
     "stampIcon": "geyser",
-    "costPerDay": 170,
+    "costPerDay": 195,
     "outdoorsy": true,
     "droneRule": "permit",
     "museum": "Perlan",
@@ -2421,28 +2848,7 @@
         "timezones": 0
       },
       {
-        "to": "amsterdam",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "antibes",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
-        "to": "innsbruck",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
-        "to": "hallstatt",
         "transport": "train",
         "days": 1,
         "energy": 8,
@@ -2468,12 +2874,47 @@
         "days": 1,
         "energy": 22,
         "timezones": 5
+      },
+      {
+        "to": "amsterdam",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "innsbruck",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "hallstatt",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "achensee",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "zermatt",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Where sausage on a bread roll with a beer counts as a light snack.",
     "stampIcon": "pretzel",
     "altitude": 520,
-    "costPerDay": 130,
+    "costPerDay": 150,
     "radon": 2,
     "droneRule": "permit",
     "museum": "the Deutsches Museum"
@@ -2553,12 +2994,26 @@
         "days": 1,
         "energy": 8,
         "timezones": 0
+      },
+      {
+        "to": "achensee",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "zermatt",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Via ferrata on Saturdays, the climbing gym on Tuesdays, the Nordkette out every window.",
     "stampIcon": "edelweiss",
     "altitude": 574,
-    "costPerDay": 130,
+    "costPerDay": 150,
     "radon": 3,
     "outdoorsy": true,
     "droneRule": "permit",
@@ -2636,7 +3091,7 @@
     "blurb": "Lakes you can drink from and a tour bus every nine minutes.",
     "stampIcon": "lake",
     "altitude": 511,
-    "costPerDay": 120,
+    "costPerDay": 140,
     "radon": 3,
     "outdoorsy": true,
     "droneRule": "permit",
@@ -2742,11 +3197,60 @@
         "days": 1,
         "energy": 22,
         "timezones": 4
+      },
+      {
+        "to": "marseille",
+        "transport": "ferry",
+        "days": 4,
+        "energy": 24,
+        "timezones": 0
+      },
+      {
+        "to": "granada",
+        "transport": "ferry",
+        "days": 2,
+        "energy": 12,
+        "timezones": 0
+      },
+      {
+        "to": "dakhla",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 0
+      },
+      {
+        "to": "mumbai",
+        "transport": "ship",
+        "days": 12,
+        "energy": 48,
+        "timezones": 4.5
+      },
+      {
+        "to": "zermatt",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      },
+      {
+        "to": "cannes",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      },
+      {
+        "to": "sintra",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 1
       }
     ],
     "blurb": "Tagine on every corner and the slow realization that the movie was filmed in Burbank.",
     "stampIcon": "lantern",
-    "costPerDay": 70,
+    "costPerDay": 80,
     "droneRule": "banned",
     "museum": "the Hassan II Mosque",
     "animal": "a stray dog",
@@ -2834,11 +3338,25 @@
         "days": 2,
         "energy": 22,
         "timezones": 4
+      },
+      {
+        "to": "casablanca",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 0
+      },
+      {
+        "to": "mumbai",
+        "transport": "ship",
+        "days": 14,
+        "energy": 56,
+        "timezones": 4.5
       }
     ],
     "blurb": "A lagoon in the Sahara where the wind is the only punctual thing there.",
     "stampIcon": "dune",
-    "costPerDay": 70,
+    "costPerDay": 80,
     "outdoorsy": true,
     "droneRule": "banned",
     "animal": "a stray dog",
@@ -2934,11 +3452,39 @@
         "days": 1,
         "energy": 18,
         "timezones": 2
+      },
+      {
+        "to": "kathmandu",
+        "transport": "bus",
+        "days": 3,
+        "energy": 36,
+        "timezones": 0.5
+      },
+      {
+        "to": "casablanca",
+        "transport": "ship",
+        "days": 12,
+        "energy": 48,
+        "timezones": 4.5
+      },
+      {
+        "to": "dakhla",
+        "transport": "ship",
+        "days": 14,
+        "energy": 56,
+        "timezones": 4.5
+      },
+      {
+        "to": "bangkok",
+        "transport": "ship",
+        "days": 6,
+        "energy": 24,
+        "timezones": 1.5
       }
     ],
     "blurb": "Twenty million people and not one of them in a hurry to let you past. The sea is right there but it's not for swimming.",
     "stampIcon": "dome",
-    "costPerDay": 55,
+    "costPerDay": 65,
     "museum": "the Chhatrapati Shivaji museum",
     "animal": "street dogs",
     "coast": true,
@@ -3030,11 +3576,25 @@
         "days": 2,
         "energy": 38,
         "timezones": 17
+      },
+      {
+        "to": "santamonica",
+        "transport": "ship",
+        "days": 14,
+        "energy": 56,
+        "timezones": 17
+      },
+      {
+        "to": "nikko",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
       }
     ],
     "blurb": "Spicy food and damn good k-pop.",
     "stampIcon": "lantern",
-    "costPerDay": 110,
+    "costPerDay": 125,
     "radon": 1,
     "droneRule": "banned",
     "museum": "the Leeum",
@@ -3093,24 +3653,24 @@
     },
     "legs": [
       {
-        "to": "bangkok",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "hongkong",
         "transport": "flight",
         "days": 1,
         "energy": 18,
         "timezones": 1
+      },
+      {
+        "to": "bangkok",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "More cafes than people. Khao soi for breakfast.",
     "stampIcon": "temple",
     "altitude": 310,
-    "costPerDay": 60,
+    "costPerDay": 70,
     "droneRule": "permit",
     "museum": "the Lanna Folklife Museum",
     "animal": "a stray dog"
@@ -3189,13 +3749,6 @@
         "timezones": 1
       },
       {
-        "to": "chiangmai",
-        "transport": "train",
-        "days": 1,
-        "energy": 8,
-        "timezones": 0
-      },
-      {
         "to": "hongkong",
         "transport": "flight",
         "days": 1,
@@ -3208,11 +3761,32 @@
         "days": 1,
         "energy": 18,
         "timezones": 2
+      },
+      {
+        "to": "chiangmai",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "mumbai",
+        "transport": "ship",
+        "days": 6,
+        "energy": 24,
+        "timezones": 1.5
+      },
+      {
+        "to": "hongkong",
+        "transport": "ship",
+        "days": 4,
+        "energy": 16,
+        "timezones": 1
       }
     ],
     "blurb": "Where a taxi, a moving truck and the family mini-van are all just scooters.",
     "stampIcon": "tuktuk",
-    "costPerDay": 70,
+    "costPerDay": 80,
     "droneRule": "permit",
     "museum": "the Jim Thompson House",
     "animal": "a stray dog",
@@ -3318,11 +3892,32 @@
         "days": 1,
         "energy": 18,
         "timezones": 2
+      },
+      {
+        "to": "tokyo",
+        "transport": "ship",
+        "days": 5,
+        "energy": 20,
+        "timezones": 1
+      },
+      {
+        "to": "bangkok",
+        "transport": "ship",
+        "days": 4,
+        "energy": 16,
+        "timezones": 1
+      },
+      {
+        "to": "santamonica",
+        "transport": "ship",
+        "days": 17,
+        "energy": 68,
+        "timezones": 16
       }
     ],
     "blurb": "Skyscrapers with hiking trails behind them. Dim sum and stairs.",
     "stampIcon": "junk",
-    "costPerDay": 150,
+    "costPerDay": 170,
     "droneRule": "banned",
     "museum": "M+",
     "coast": true,
@@ -3422,11 +4017,53 @@
         "days": 1,
         "energy": 8,
         "timezones": 0
+      },
+      {
+        "to": "hongkong",
+        "transport": "ship",
+        "days": 5,
+        "energy": 20,
+        "timezones": 1
+      },
+      {
+        "to": "orangecounty",
+        "transport": "ship",
+        "days": 13,
+        "energy": 52,
+        "timezones": 17
+      },
+      {
+        "to": "nikko",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "santamonica",
+        "transport": "flight",
+        "days": 2,
+        "energy": 38,
+        "timezones": 17
+      },
+      {
+        "to": "lapaz",
+        "transport": "ship",
+        "days": 15,
+        "energy": 60,
+        "timezones": 16
+      },
+      {
+        "to": "puertosancarlos",
+        "transport": "ship",
+        "days": 15,
+        "energy": 60,
+        "timezones": 16
       }
     ],
     "blurb": "Convenience stores, alleys, animal cafes, and trains that apologize for being early.",
     "stampIcon": "torii",
-    "costPerDay": 160,
+    "costPerDay": 185,
     "droneRule": "banned",
     "museum": "the Ghibli Museum",
     "coast": true
@@ -3489,12 +4126,19 @@
         "days": 1,
         "energy": 8,
         "timezones": 0
+      },
+      {
+        "to": "nikko",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
       }
     ],
     "blurb": "Onsens, snow, and a vending machine on every mountain road.",
     "stampIcon": "onsen",
     "altitude": 500,
-    "costPerDay": 120,
+    "costPerDay": 140,
     "radon": 1,
     "outdoorsy": true,
     "droneRule": "permit",
@@ -3578,16 +4222,1245 @@
         "days": 1,
         "energy": 18,
         "timezones": 0
+      },
+      {
+        "to": "mumbai",
+        "transport": "bus",
+        "days": 3,
+        "energy": 36,
+        "timezones": 0.5
       }
     ],
     "blurb": "Permits, a duffel, and dal bhat power, twenty-four hour.",
     "stampIcon": "stupa",
     "altitude": 1400,
-    "costPerDay": 45,
+    "costPerDay": 50,
     "radon": 2,
     "outdoorsy": true,
     "droneRule": "permit",
     "museum": "the Patan Museum",
     "animal": "a stray dog"
+  },
+  {
+    "id": "santamonica",
+    "name": "Santa Monica",
+    "country": "USA",
+    "region": "northamerica",
+    "lat": 34.02,
+    "lon": -118.49,
+    "hero": false,
+    "suggestedStay": 8,
+    "climate": "temperate",
+    "timezone": -8,
+    "dishes": [
+      "fishtacos",
+      "chili"
+    ],
+    "activities": [
+      "swim",
+      "surf",
+      "trailrun",
+      "bands",
+      "yoga"
+    ],
+    "hazard": "wave",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "goodday": 1.5,
+      "sunburn": 1.3
+    },
+    "legs": [
+      {
+        "to": "orangecounty",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "joshuatree",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "lasvegas",
+        "transport": "bus",
+        "days": 1,
+        "energy": 12,
+        "timezones": 0
+      },
+      {
+        "to": "seoul",
+        "transport": "ship",
+        "days": 14,
+        "energy": 56,
+        "timezones": 17
+      },
+      {
+        "to": "hongkong",
+        "transport": "ship",
+        "days": 17,
+        "energy": 68,
+        "timezones": 16
+      },
+      {
+        "to": "tokyo",
+        "transport": "flight",
+        "days": 2,
+        "energy": 38,
+        "timezones": 17
+      },
+      {
+        "to": "newyork",
+        "transport": "flight",
+        "days": 1,
+        "energy": 22,
+        "timezones": 3
+      }
+    ],
+    "blurb": "A pier, a bike path along the sand and the Pacific at the end of every street.",
+    "stampIcon": "wave",
+    "costPerDay": 195,
+    "droneRule": "permit",
+    "coast": true,
+    "seaSwim": true
+  },
+  {
+    "id": "denver",
+    "name": "Denver",
+    "country": "USA",
+    "region": "northamerica",
+    "lat": 39.74,
+    "lon": -104.99,
+    "hero": false,
+    "suggestedStay": 8,
+    "climate": "temperate",
+    "timezone": -7,
+    "dishes": [
+      "greenchile",
+      "bisonburger"
+    ],
+    "activities": [
+      "trailrun",
+      "bands",
+      "hike",
+      "yoga"
+    ],
+    "hazard": "pigeon",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "sunburn": 1.3
+    },
+    "legs": [
+      {
+        "to": "boulder",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "tabernash",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "bozeman",
+        "transport": "car",
+        "days": 2,
+        "energy": 16,
+        "timezones": 0
+      },
+      {
+        "to": "lasvegas",
+        "transport": "bus",
+        "days": 2,
+        "energy": 24,
+        "timezones": 1
+      },
+      {
+        "to": "newyork",
+        "transport": "train",
+        "days": 3,
+        "energy": 24,
+        "timezones": 2
+      },
+      {
+        "to": "newyork",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 2
+      },
+      {
+        "to": "miami",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 2
+      },
+      {
+        "to": "orangecounty",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 1
+      }
+    ],
+    "blurb": "A mile up, with the Front Range lined up along the west edge of town.",
+    "stampIcon": "mountain",
+    "costPerDay": 160,
+    "altitude": 1609,
+    "radon": 2,
+    "droneRule": "ok",
+    "museum": "the Denver Art Museum"
+  },
+  {
+    "id": "tabernash",
+    "name": "Tabernash",
+    "country": "USA",
+    "region": "northamerica",
+    "lat": 39.99,
+    "lon": -105.84,
+    "hero": false,
+    "suggestedStay": 14,
+    "climate": "cold",
+    "timezone": -7,
+    "dishes": [
+      "bisonburger",
+      "chili"
+    ],
+    "activities": [
+      "ski",
+      "hike",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "snow",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "wildlife": 1.8,
+      "goodday": 1.3
+    },
+    "legs": [
+      {
+        "to": "denver",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "boulder",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      }
+    ],
+    "blurb": "A ranch valley under the Divide, with ski runs a short drive up the road.",
+    "stampIcon": "barn",
+    "costPerDay": 140,
+    "altitude": 2500,
+    "radon": 2,
+    "outdoorsy": true,
+    "droneRule": "ok",
+    "animal": "a horse"
+  },
+  {
+    "id": "puertosancarlos",
+    "name": "Puerto San Carlos",
+    "country": "Mexico",
+    "region": "mexico",
+    "lat": 24.79,
+    "lon": -112.11,
+    "hero": false,
+    "suggestedStay": 6,
+    "climate": "hot",
+    "timezone": -7,
+    "dishes": [
+      "bajatacos",
+      "tacos"
+    ],
+    "activities": [
+      "swim",
+      "hike",
+      "yoga"
+    ],
+    "hazard": "wave",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "foodpoisoning": 1.4,
+      "windday": 1.5
+    },
+    "legs": [
+      {
+        "to": "lapaz",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "laventana",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "santiago",
+        "transport": "flight",
+        "days": 1,
+        "energy": 22,
+        "timezones": 3
+      },
+      {
+        "to": "tokyo",
+        "transport": "ship",
+        "days": 15,
+        "energy": 60,
+        "timezones": 16
+      }
+    ],
+    "blurb": "A fishing town on Magdalena Bay. Gray whales come right up to the pangas.",
+    "stampIcon": "whale",
+    "costPerDay": 70,
+    "droneRule": "ok",
+    "coast": true,
+    "seaSwim": true
+  },
+  {
+    "id": "sintra",
+    "name": "Sintra",
+    "country": "Portugal",
+    "region": "europe",
+    "lat": 38.8,
+    "lon": -9.38,
+    "hero": false,
+    "suggestedStay": 6,
+    "climate": "temperate",
+    "timezone": 0,
+    "dishes": [
+      "pasteldenata",
+      "bacalhau"
+    ],
+    "activities": [
+      "hike",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "crowd",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "rain": 1.4,
+      "goodday": 1.3
+    },
+    "legs": [
+      {
+        "to": "lisbon",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "casablanca",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 1
+      }
+    ],
+    "blurb": "Painted palaces in the fog on a green ridge above the Atlantic.",
+    "stampIcon": "castle",
+    "costPerDay": 115,
+    "outdoorsy": true,
+    "droneRule": "permit",
+    "museum": "Pena Palace"
+  },
+  {
+    "id": "carvoeiro",
+    "name": "Carvoeiro",
+    "country": "Portugal",
+    "region": "europe",
+    "lat": 37.1,
+    "lon": -8.47,
+    "hero": false,
+    "suggestedStay": 8,
+    "climate": "hot",
+    "timezone": 0,
+    "dishes": [
+      "bacalhau",
+      "pasteldenata"
+    ],
+    "activities": [
+      "swim",
+      "surf",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "wave",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "sunburn": 1.5,
+      "goodday": 1.5
+    },
+    "legs": [
+      {
+        "to": "lisbon",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "granada",
+        "transport": "bus",
+        "days": 1,
+        "energy": 12,
+        "timezones": 1
+      },
+      {
+        "to": "london",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      }
+    ],
+    "blurb": "Gold cliffs, sea caves and one small beach tucked between them.",
+    "stampIcon": "wave",
+    "costPerDay": 105,
+    "droneRule": "ok",
+    "coast": true,
+    "seaSwim": true
+  },
+  {
+    "id": "cannes",
+    "name": "Cannes",
+    "country": "France",
+    "region": "europe",
+    "lat": 43.55,
+    "lon": 7.02,
+    "hero": false,
+    "suggestedStay": 8,
+    "climate": "hot",
+    "timezone": 1,
+    "dishes": [
+      "bouillabaisse",
+      "ratatouille"
+    ],
+    "activities": [
+      "swim",
+      "trailrun",
+      "bands",
+      "yoga"
+    ],
+    "hazard": "crowd",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "sunburn": 1.5,
+      "mosquito": 1.2
+    },
+    "legs": [
+      {
+        "to": "antibes",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "marseille",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "hyeres",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "zermatt",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "casablanca",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      }
+    ],
+    "blurb": "A palm-lined promenade, the old port, islands a short boat ride out.",
+    "stampIcon": "palm",
+    "costPerDay": 185,
+    "droneRule": "permit",
+    "museum": "the Musee de la Castre",
+    "coast": true,
+    "seaSwim": true
+  },
+  {
+    "id": "aviemore",
+    "name": "Aviemore",
+    "country": "UK",
+    "region": "europe",
+    "lat": 57.19,
+    "lon": -3.83,
+    "hero": false,
+    "suggestedStay": 12,
+    "climate": "cold",
+    "timezone": 0,
+    "dishes": [
+      "haggis",
+      "sundayroast"
+    ],
+    "activities": [
+      "hike",
+      "trailrun",
+      "ski",
+      "yoga"
+    ],
+    "hazard": "rock",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "rain": 2.0,
+      "wildlife": 1.5,
+      "goodday": 1.3
+    },
+    "legs": [
+      {
+        "to": "edinburgh",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "highlands",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "glencoe",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "reykjavik",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      }
+    ],
+    "blurb": "Pine forest and lochs at the foot of the Cairngorms.",
+    "stampIcon": "peak",
+    "costPerDay": 125,
+    "radon": 2,
+    "outdoorsy": true,
+    "droneRule": "ok",
+    "animal": "a reindeer"
+  },
+  {
+    "id": "glencoe",
+    "name": "Glencoe",
+    "country": "UK",
+    "region": "europe",
+    "lat": 56.68,
+    "lon": -5.1,
+    "hero": false,
+    "suggestedStay": 8,
+    "climate": "rainy",
+    "timezone": 0,
+    "dishes": [
+      "haggis",
+      "fishandchips"
+    ],
+    "activities": [
+      "hike",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "rock",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "rain": 3.0,
+      "goodday": 1.5
+    },
+    "legs": [
+      {
+        "to": "highlands",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "oban",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "edinburgh",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "aviemore",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      }
+    ],
+    "blurb": "A deep glen between steep, bare mountains. The weather changes by the hour.",
+    "stampIcon": "mountain",
+    "costPerDay": 125,
+    "radon": 2,
+    "outdoorsy": true,
+    "droneRule": "ok",
+    "animal": "a Highland cow"
+  },
+  {
+    "id": "oban",
+    "name": "Oban",
+    "country": "UK",
+    "region": "europe",
+    "lat": 56.41,
+    "lon": -5.47,
+    "hero": false,
+    "suggestedStay": 4,
+    "climate": "rainy",
+    "timezone": 0,
+    "dishes": [
+      "fishandchips",
+      "haggis"
+    ],
+    "activities": [
+      "swim",
+      "hike",
+      "yoga"
+    ],
+    "hazard": "pigeon",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "rain": 2.5
+    },
+    "legs": [
+      {
+        "to": "glencoe",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "edinburgh",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      }
+    ],
+    "blurb": "A harbor town where the ferries leave for the islands.",
+    "stampIcon": "port",
+    "costPerDay": 125,
+    "droneRule": "ok",
+    "coast": true
+  },
+  {
+    "id": "achensee",
+    "name": "Achensee",
+    "country": "Austria",
+    "region": "alps",
+    "lat": 47.45,
+    "lon": 11.71,
+    "hero": false,
+    "suggestedStay": 8,
+    "climate": "alpine",
+    "timezone": 1,
+    "dishes": [
+      "kaspressknoedel",
+      "kaiserschmarrn"
+    ],
+    "activities": [
+      "hike",
+      "swim",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "rock",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "goodday": 2.0,
+      "windday": 1.3
+    },
+    "legs": [
+      {
+        "to": "innsbruck",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "munich",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "london",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 1
+      }
+    ],
+    "blurb": "A long green lake in the Tyrol, with an old steam train up from the valley.",
+    "stampIcon": "lake",
+    "costPerDay": 140,
+    "altitude": 930,
+    "outdoorsy": true,
+    "droneRule": "permit",
+    "animal": "a Haflinger horse"
+  },
+  {
+    "id": "zermatt",
+    "name": "Zermatt",
+    "country": "Switzerland",
+    "region": "alps",
+    "lat": 46.02,
+    "lon": 7.75,
+    "hero": false,
+    "suggestedStay": 7,
+    "climate": "alpine",
+    "timezone": 1,
+    "dishes": [
+      "kaspressknoedel",
+      "kaiserschmarrn"
+    ],
+    "activities": [
+      "hike",
+      "ski",
+      "ferrata",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "rock",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "goodday": 2.0
+    },
+    "legs": [
+      {
+        "to": "innsbruck",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "munich",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "antibes",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "cannes",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "casablanca",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      }
+    ],
+    "blurb": "A car-free village under the Matterhorn. You arrive by train or not at all.",
+    "stampIcon": "peak",
+    "costPerDay": 230,
+    "altitude": 1620,
+    "radon": 2,
+    "outdoorsy": true,
+    "droneRule": "permit",
+    "museum": "the Matterhorn Museum",
+    "animal": "a Blacknose sheep"
+  },
+  {
+    "id": "jokulsarlon",
+    "name": "Jokulsarlon",
+    "country": "Iceland",
+    "region": "europe",
+    "lat": 64.05,
+    "lon": -16.18,
+    "hero": false,
+    "suggestedStay": 4,
+    "climate": "cold",
+    "timezone": 0,
+    "dishes": [
+      "plokkfiskur",
+      "lamb"
+    ],
+    "activities": [
+      "hike",
+      "yoga"
+    ],
+    "hazard": "ice",
+    "lodgings": [
+      {
+        "id": "campervan",
+        "name": "Campervan",
+        "cancelChance": 0.0,
+        "quiet": 2,
+        "moodPerDay": 4,
+        "energyPerDay": -1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      }
+    ],
+    "eventWeights": {
+      "windday": 2.0,
+      "rain": 1.5,
+      "goodday": 1.5
+    },
+    "legs": [
+      {
+        "to": "reykjavik",
+        "transport": "campervan",
+        "days": 2,
+        "energy": 12,
+        "timezones": 0
+      }
+    ],
+    "blurb": "A glacier lagoon where icebergs drift out to a black-sand beach.",
+    "stampIcon": "aurora",
+    "costPerDay": 185,
+    "outdoorsy": true,
+    "droneRule": "permit",
+    "animal": "an Icelandic horse",
+    "coast": true
+  },
+  {
+    "id": "nikko",
+    "name": "Nikko",
+    "country": "Japan",
+    "region": "asia",
+    "lat": 36.75,
+    "lon": 139.6,
+    "hero": false,
+    "suggestedStay": 6,
+    "climate": "temperate",
+    "timezone": 9,
+    "dishes": [
+      "soba",
+      "ramen"
+    ],
+    "activities": [
+      "hike",
+      "trailrun",
+      "yoga"
+    ],
+    "hazard": "crowd",
+    "lodgings": [
+      {
+        "id": "airbnb",
+        "name": "Airbnb",
+        "cancelChance": 0.08,
+        "quiet": 2,
+        "moodPerDay": 2,
+        "energyPerDay": 1
+      },
+      {
+        "id": "hotel",
+        "name": "Hotel",
+        "cancelChance": 0.01,
+        "quiet": 3,
+        "moodPerDay": 1,
+        "energyPerDay": 3
+      },
+      {
+        "id": "hostel",
+        "name": "Hostel dorm",
+        "cancelChance": 0.0,
+        "quiet": 0,
+        "moodPerDay": -2,
+        "energyPerDay": -2
+      }
+    ],
+    "eventWeights": {
+      "goodday": 1.8,
+      "rain": 1.3
+    },
+    "legs": [
+      {
+        "to": "tokyo",
+        "transport": "train",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "minakami",
+        "transport": "car",
+        "days": 1,
+        "energy": 8,
+        "timezones": 0
+      },
+      {
+        "to": "seoul",
+        "transport": "flight",
+        "days": 1,
+        "energy": 18,
+        "timezones": 0
+      }
+    ],
+    "blurb": "Shrines in tall cedar forest, and waterfalls up the mountain road.",
+    "stampIcon": "torii",
+    "costPerDay": 125,
+    "altitude": 630,
+    "outdoorsy": true,
+    "droneRule": "banned",
+    "animal": "a deer"
   }
 ]

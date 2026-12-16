@@ -1,6 +1,7 @@
 import type { RunState, GameEvent, Effects, EventChoice, City, ItemTag, Transport } from '../types';
 import { EVENTS, CITY, ITEM } from './data';
 import type { Rng } from './rng';
+import { soft } from './consts';
 
 export interface ResolvedEvent { id: string; title: string; text: string; effects: Effects; mitigated: boolean; choices?: EventChoice[]; pending: boolean; }
 export interface RollCtx { transport?: Transport; timezones?: number; overweightRatio?: number; lodgingCancel?: number; }
@@ -91,9 +92,9 @@ export function fmt(text: string, s: RunState, item?: string) {
 /** Applies an Effects block to the state in place. Returns the lost item name, if any. */
 export function applyEffects(s: RunState, e: Effects, rng: Rng): string | undefined {
   let lostName: string | undefined;
-  if (e.health) s.health = clamp(s.health + gain(s, e.health), 0, 100);
+  if (e.health) s.health = clamp(s.health + soft(s.health, gain(s, e.health)), 0, 100);
   if (e.energy) s.energy = clamp(s.energy + gain(s, e.energy), 0, energyCap(s));
-  if (e.mood) s.mood = clamp(s.mood + gain(s, e.mood), 0, 100);
+  if (e.mood) s.mood = clamp(s.mood + soft(s.mood, gain(s, e.mood)), 0, 100);
   if (e.days) { s.day += e.days; s.stayDays += e.days; s.cleanClothes = Math.max(0, s.cleanClothes - e.days); }
   if (e.bagLocked) s.bagLockedDays = Math.max(s.bagLockedDays, rng.int(1, 4));
   if (e.wheelBroken) s.wheelBroken = true;

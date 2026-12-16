@@ -1,4 +1,4 @@
-import type { RunState, PackedItem, Bag, ItemTag, CityAction, Ending, Leg, City, EventChoice, Continent } from '../types';
+import type { RunState, PackedItem, Bag, ItemTag, CityAction, Ending, Leg, City, EventChoice, Continent, Transport } from '../types';
 import { MINIGAME_KEYS, CONTINENT_OF, type MinigameResult } from '../types';
 import { ITEM, ITEMS, CITY, CITIES, EVENT, DISH, LEVEL_BY_CITY, PUZZLES } from './data';
 import { makeRng, hash32, type Rng } from './rng';
@@ -8,7 +8,7 @@ export const STR = STRINGS as typeof STRINGS;
 export function tpl(t: string, vars: Record<string, string | number>): string { return t.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)); }
 import { rollEvents, applyEffects, hasTag, hasFlag, setFlag, clamp, monthOf, energyCap, recomputeClothes, fmt, mitigatedLine, accessibleItems, visibleAchievements, availableChoices, forceEvent, forceOneOf, settle, settleLabel, gain, churn, LODGING_DEPENDENT, type ResolvedEvent } from './events';
 import { saveRun, loadRun, clearRun } from './save';
-import { GRID, TOTAL_DAYS, HOME_PROGRESS_DEG, HOME_CITY, HOME_MIN_CONTINENTS, START_MONEY, OVERDRAFT, WORK_PAY, DEFAULT_COST_PER_DAY, FARE, WORK_ENERGY, WORK_MOOD, weekdayOf, isWeekend, OUTDOOR_ACTIVITIES } from './consts';
+import { GRID, TOTAL_DAYS, HOME_PROGRESS_DEG, HOME_CITY, HOME_MIN_CONTINENTS, START_MONEY, OVERDRAFT, WORK_PAY, DEFAULT_COST_PER_DAY, FLIGHT, SLOW_FARE, SLOW_SPEED, SLOW_ENERGY, OPEN_SKY, STATS, soft, WORK_ENERGY, WORK_MOOD, weekdayOf, isWeekend, OUTDOOR_ACTIVITIES } from './consts';
 import { shelfPack, buildPack, randomPack, idsWeight } from './pack';
 export { GRID, TOTAL_DAYS, HOME_PROGRESS_DEG, HOME_CITY, HOME_MIN_CONTINENTS, START_MONEY, OVERDRAFT, WORK_PAY, weekdayOf, isWeekend } from './consts';
 export { shelfPack, buildPack, randomPack, type PackStyle } from './pack';
@@ -17,7 +17,8 @@ export const CONTINENTS_ALL: Continent[] = ['North America', 'South America', 'E
 export interface PackValidation { ok: boolean; errors: string[]; weights: Record<Bag, number>; ratio: number; state?: RunState; }
 export interface MinigameRequest { key: string; payload: any; difficulty: number; extraLives?: number; }
 export interface StepResult { state: RunState; events: ResolvedEvent[]; minigame?: MinigameRequest; error?: string; }
-export interface AvailableLeg extends Leg { city: City; home: boolean; }
+/** via / cost: a through ticket by way of a port you already passed (ground leg there, then its ship or ferry). */
+export interface AvailableLeg extends Leg { city: City; home: boolean; via?: string; cost?: number; }
 
 const clone = <T>(s: T): T => JSON.parse(JSON.stringify(s));
 const rngFor = (s: RunState, salt = 0): Rng => makeRng(hash32(s.seed, s.day, s.log.length, s.route.length, salt));
@@ -71,10 +72,21 @@ export const hasItem = (s: RunState, id: string) => accessibleItems(s).some(p =>
 export const dullKnives = (s: RunState) => hasFlag(s, 'dullknives_' + s.cityId) && !hasTag(s, 'knife');   // your own knife (once the suitcase is here) fixes it
 export const isOutdoorsy = (s: RunState) => !!CITY[s.cityId]?.outdoorsy;
 const km = (a: City, b: City) => { const r = Math.PI / 180; return 6371 * Math.acos(Math.min(1, Math.sin(a.lat * r) * Math.sin(b.lat * r) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.cos((a.lon - b.lon) * r))); };
-/** Fare for a leg, USD: base + per-km, by transport. The trek is a one-off permits-and-guide fee. */
-/** Fares grow faster than distance: a 1,000 km hop is cheap, a 9,000 km leap costs a week of work. Giant leaps stay possible if you saved. */
-export const LEAP_KM = 3000, LEAP_DIV = 8000;
-export function fareFor(from: City, leg: Leg): number { const [base, perKm] = FARE[leg.transport] ?? FARE.bus; const to = CITY[leg.to]; const d = to ? km(from, to) : 0; const leap = Math.max(0, d - LEAP_KM); return Math.round(base + perKm * d + perKm * leap * leap / LEAP_DIV); }  // linear to 3,000 km, then quadratic
+/** Fare for a leg, USD, rounded to $5. Speed costs money: a flight doubles in price every 2,500 km (Vegas ~$250, Tokyo
+ *  ~$2,575, half the globe ~$4,000+), while trains, buses and ships stay cheap but take days you cannot work. */
+export function fareFor(from: City, leg: Leg): number { const to = CITY[leg.to]; const d = to ? km(from, to) : 0;
+  if (typeof (leg as AvailableLeg).cost === 'number') return (leg as AvailableLeg).cost!;   // through tickets are priced when offered
+  if (leg.transport === 'flight') return Math.round(FLIGHT.base * Math.pow(2, d / FLIGHT.doubleKm) / 5) * 5;
+  const [b, perKm, perDay] = SLOW_FARE[leg.transport] ?? SLOW_FARE.bus; return Math.round((b + perKm * d + perDay * leg.days) / 5) * 5; }
+/** Days a ground or sea leg of this length takes (data uses the same rule; campervans and treks are set by hand). */
+export const slowDays = (transport: string, d: number) => SLOW_SPEED[transport] ? Math.max(1, Math.ceil(d / SLOW_SPEED[transport])) + (transport === 'ship' ? 1 : 0) : 1;
+export const slowEnergy = (transport: string, days: number) => (SLOW_ENERGY[transport] ?? 8) * days;
+/** What a ticket still needs, USD (0 = you can buy it). Cash in hand: the overdraft covers rent and food, not fares.
+ *  The flight home is the exception, up to the overdraft line: landing home past it used to end the run broke at the door. */
+export const shortfall = (s: RunState, leg: AvailableLeg) => Math.max(0, fareFor(CITY[s.cityId], leg) - s.money - (leg.home ? OVERDRAFT : 0));
+export const canAfford = (s: RunState, leg: AvailableLeg) => shortfall(s, leg) <= 0;
+/** What Explore costs today: a share of the city's daily cost (museum tickets, the bus out, lunch). */
+export const exploreCost = (c: City) => Math.round(STATS.exploreCost * (c.costPerDay ?? DEFAULT_COST_PER_DAY));
 /** Upcoming weekdays you could work, starting today. */
 export function nextWorkdays(s: RunState, n = 5): number[] { const out: number[] = []; for (let d = s.day; out.length < n && d < s.day + 14; d++) if (!isWeekend(d)) out.push(d); return out; }
 
@@ -143,8 +155,23 @@ function legsUnfiltered(s: RunState): AvailableLeg[] {
     if (l.months && !l.months.includes(monthOf(s.day + l.days))) continue;
     if (l.to === s.startCity && !homeUnlocked(s)) continue;         // no early return
     if (l.to !== s.startCity && s.visited.includes(l.to)) continue; // no revisits: the trail only goes forward
-    if (seen.has(l.to)) continue; seen.add(l.to);                    // one card per city even if the data lists a leg twice
+    const mk = l.to + (l.transport === 'flight' ? ':air' : ':ground'); if (seen.has(mk)) continue; seen.add(mk);   // one ground and one air card per city at most
     out.push({ ...l, city: to, home: l.to === s.startCity });
+  }
+  /* Through tickets: when no ground or sea card leads anywhere new, a ship or ferry from a port you already passed
+     (one ground leg back to it) is still the slow way out. Iguazu after Buenos Aires, Nikko after Tokyo. */
+  if (!directionUndecided(s) && !out.some(o => !o.home && o.transport !== 'flight' && corridorAllows(s, o.city))) {
+    for (const l of here.legs) {
+      const port = CITY[l.to]; if (!port || l.transport === 'flight' || l.to === s.startCity || !s.visited.includes(l.to)) continue;
+      for (const pl of port.legs) {
+        const to = CITY[pl.to]; if (!to || (pl.transport !== 'ship' && pl.transport !== 'ferry')) continue;
+        if (pl.to === s.startCity || pl.to === s.cityId || s.visited.includes(pl.to) || !corridorAllows(s, to)) continue;
+        if (CONTINENT_OF[to.region] === CONTINENT_OF[here.region] && aheadOf(s, here, to) < -20) continue;
+        const days = l.days + pl.days; if (pl.months && !pl.months.includes(monthOf(s.day + days))) continue;
+        const mk = pl.to + ':ground'; if (seen.has(mk)) continue; seen.add(mk);
+        out.push({ to: pl.to, transport: pl.transport, days, energy: l.energy + pl.energy, timezones: pl.timezones, city: to, home: false, via: port.id, cost: fareFor(here, l) + fareFor(port, pl) });
+      }
+    }
   }
   // Dead end (every neighbour already visited): you can always fly. Offer the 3 nearest unvisited cities ahead.
   if (!out.some(o => !o.home)) {
@@ -158,14 +185,19 @@ function legsUnfiltered(s: RunState): AvailableLeg[] {
     }
   }
   if (homeUnlocked(s) && s.cityId !== s.startCity && !out.some(o => o.home) && here.legs.some(l => l.transport === 'flight')) out.push(fallbackFlight(s, here, CITY[s.startCity], true));
-  // Giant leaps: always offer up to two long-haul flights (5,000 km+, the most forward progress) at superlinear fares.
+  /* Open sky: once the direction is set, any unvisited city in the corridor can be flown to, at the price of the
+     distance. Near hops, mid-range and far flights (bands in OPEN_SKY), most forward progress first in each band.
+     Nothing under 400 km: nobody flies Lisbon to Sintra. Shown whether or not you can pay: the card says what it needs. */
   if (!directionUndecided(s)) {
-    const have = new Set(out.map(o => o.to));
-    const leaps = CITIES.filter(c => c.id !== s.cityId && !s.visited.includes(c.id) && c.id !== s.startCity && !have.has(c.id) && km(here, c) >= 5000 && corridorAllows(s, c) && (aheadOf(s, here, c) >= 20 || CONTINENT_OF[c.region] !== CONTINENT_OF[here.region]))
+    const have = new Set(out.filter(o => o.transport === 'flight').map(o => o.to));
+    const cands = CITIES.filter(c => c.id !== s.cityId && !s.visited.includes(c.id) && c.id !== s.startCity && !have.has(c.id) && corridorAllows(s, c)
+        && (aheadOf(s, here, c) >= OPEN_SKY.minAhead || CONTINENT_OF[c.region] !== CONTINENT_OF[here.region]))
       .filter(c => { const l = c.legs.find(l => l.months); return !(l && !l.months!.includes(month)); })
-      .sort((a, b) => aheadOf(s, here, b) - aheadOf(s, here, a)).slice(0, 2);
-    for (const c of leaps) { const f = fallbackFlight(s, here, c, false); if (s.money >= fareFor(here, f) * 1.5) out.push({ ...f, energy: f.energy + 8, longHaul: true } as LongHaulLeg); }   // only if you saved up
+      .map(c => ({ c, d: km(here, c), a: aheadOf(s, here, c) })).filter(x => x.d >= FLIGHT.minKm);
+    for (const [lo, hi, n] of OPEN_SKY.bands) for (const { c } of cands.filter(x => x.d >= lo && x.d < hi).sort((p, q) => q.a - p.a).slice(0, n)) out.push(fallbackFlight(s, here, c, false));
   }
+  // long haul: any flight of 6,000 km or more is tagged and costs 8 more energy (the data's own legs included)
+  out = out.map(o => o.transport === 'flight' && !o.home && km(here, o.city) >= FLIGHT.longHaulKm ? ({ ...o, energy: o.energy + FLIGHT.longHaulEnergy, longHaul: true } as LongHaulLeg) : o);
   if (directionUndecided(s)) {
     /* First pick: the direction is still open, so both ways have to be *visible*. Sorting purely by distance buried
        every westward city behind eight closer eastward ones and the choice looked like no choice at all. Nearest
@@ -176,19 +208,26 @@ function legsUnfiltered(s: RunState): AvailableLeg[] {
     const deal: AvailableLeg[] = []; for (let i = 0; i < Math.max(east.length, west.length); i++) { if (east[i]) deal.push(east[i]); if (west[i]) deal.push(west[i]); }
     return deal;
   }
-  // rank: home flight first when available, then by forward progress; keep at most one sideways (< 8 degrees ahead) option; long hauls last
-  out.sort((a, b) => Number(b.home) - Number(a.home) || Number(!!(a as any).longHaul) - Number(!!(b as any).longHaul) || aheadOf(s, here, b.city) - aheadOf(s, here, a.city));
-  let sideways = 0;
-  out = out.filter(o => { if (o.home || (o as any).longHaul || aheadOf(s, here, o.city) >= 8 || CONTINENT_OF[o.city.region] !== CONTINENT_OF[here.region]) return true; return sideways++ < 1; });
-  return out;
+  /* rank: home flight first when available, then by forward progress, the slow and the fast way to the same city side by
+     side (ground first); keep at most three sideways (< 8 degrees ahead) cities; at most 14 cards, trimming the least
+     forward cards on this continent first (a step to the next continent is never trimmed) */
+  const rank = (o: AvailableLeg) => aheadOf(s, here, o.city);
+  out.sort((a, b) => Number(b.home) - Number(a.home) || rank(b) - rank(a) || a.to.localeCompare(b.to) || Number(a.transport === 'flight') - Number(b.transport === 'flight'));
+  const sameCont = (o: AvailableLeg) => !o.home && CONTINENT_OF[o.city.region] === CONTINENT_OF[here.region];
+  const side = new Set<string>();
+  out = out.filter(o => { if (!sameCont(o) || rank(o) >= 8 || side.has(o.to)) return true; if (side.size >= OPEN_SKY.sideways) return false; side.add(o.to); return true; });
+  for (let i = out.length - 1; out.length > OPEN_SKY.cap && i >= 0; i--) if (sameCont(out[i])) out.splice(i, 1);
+  return out.slice(0, OPEN_SKY.cap);
 }
 
 // ---------- Travel ----------
-export function travelTo(state: RunState, cityId: string): StepResult {
+export function travelTo(state: RunState, cityId: string, transport?: Transport): StepResult {
   if (state.phase !== 'route') return { state, events: [], error: 'not in route phase' };
   if (state.pendingEvent) return { state, events: [], error: 'resolve the pending event first' };
-  const leg = availableLegs(state).find(l => l.to === cityId);
+  const legs = availableLegs(state).filter(l => l.to === cityId);
+  const leg = transport ? legs.find(l => l.transport === transport) : legs[0];   /* no transport given: the first card listed (the ground one, when there are two) */
   if (!leg) return { state, events: [], error: 'no such leg from here' };
+  if (!canAfford(state, leg)) return { state, events: [], error: tpl(leg.home ? STR.route.declinedHome : STR.route.declined, { fare: fareFor(CITY[state.cityId], leg).toLocaleString('en-US') }) };
   const s = clone(state); const rng = rngFor(s, 1); const events: ResolvedEvent[] = [];
   const from = CITY[s.cityId];
   if (directionUndecided(s)) { s.direction = wrap(leg.city.lon - from.lon) >= 0 ? 'east' : 'west'; s.directionSet = true; }   // the first city decides
@@ -202,6 +241,9 @@ export function travelTo(state: RunState, cityId: string): StepResult {
   const fare = fareFor(from, leg); s.money -= fare; s.workStreak = 0;
   if (hasTag(s, 'luxury') && s.items.some(p => p.id === 'ereader')) s.mood = clamp(s.mood + gain(s, 2), 0, 100);
   s.mood = clamp(s.mood - fatigueMood - (s.wheelBroken ? 3 : 0), 0, 100);
+  /* days on a train, bus or ship: no rent, no slow wear, a little rest on board, a little cabin fever. And no work:
+     that is the real price of the slow way. */
+  if (leg.transport !== 'flight' && leg.days > 1) { const extra = leg.days - 1; s.energy = clamp(s.energy + STATS.transitEnergy * extra, 0, energyCap(s)); s.mood = clamp(s.mood - STATS.transitMood * extra, 0, 100); }
   s.day += leg.days; s.legsLast30.push(s.day); s.fatigue = churn(s);
   s.cleanClothes = Math.max(0, s.cleanClothes - leg.days);
   const ratio = weightRatio(s.items);
@@ -257,17 +299,17 @@ function tickDay(s: RunState, rng: Rng, opts: { rest?: boolean; work?: boolean }
     if (hasItem(s, 'airmonitor')) { if (s.stayDays === 1 && !hasFlag(s, 'radon_' + s.cityId)) { setFlag(s, 'radon_' + s.cityId, true); out.push(forceEvent(s, 'radonmonitor', rng)); } }
     else { s.health -= 0.15 * radon; if (radon >= 2 && s.stayDays === 5 && !hasFlag(s, 'radon_' + s.cityId)) { setFlag(s, 'radon_' + s.cityId, true); out.push(forceEvent(s, 'radonheadache', rng)); } }
   }
-  s.energy += gain(s, 5 + (lodging?.energyPerDay ?? 0));
-  s.mood += gain(s, lodging?.moodPerDay ?? 0) - 1;
+  s.energy += gain(s, STATS.regen + (lodging?.energyPerDay ?? 0));
+  s.mood += soft(s.mood, gain(s, lodging?.moodPerDay ?? 0)) - STATS.moodDrift;
   // slow wear: the year itself is the opponent. Routine (training, cooking, supplements) pushes back.
-  s.health -= 0.24 + s.day * 0.0026 + (s.energy < 40 ? (opts.work ? 0.15 : 0.35) : 0) + (hasTag(s, 'fitness') ? 0 : 0.2);   /* wear nudged up when the event rate went to 0.65 */   /* a laptop week indoors wears less than a tired day out */
-  if (coffeePacked(s)) { s.energy += gain(s, 15); s.mood += gain(s, 2); s.coffeeMornings += 1; }
+  s.health -= STATS.wear0 + s.day * STATS.wearDay + (s.energy < 40 ? (opts.work ? 0.15 : 0.35) : 0) + (hasTag(s, 'fitness') ? 0 : STATS.noFitness);   /* wear nudged up when the event rate went to 0.65 */   /* a laptop week indoors wears less than a tired day out */
+  if (coffeePacked(s)) { s.energy += gain(s, STATS.coffeeEnergy); s.mood += gain(s, STATS.coffeeMood); s.coffeeMornings += 1; }
   if (s.sickDays > 0) { s.sickDays -= 1; s.health -= 4; s.energy -= 5; }
   if (s.backInjuryDays > 0) s.backInjuryDays -= 1;
   if (s.bagLockedDays > 0) { s.bagLockedDays -= 1; if (s.bagLockedDays === 0) s.log.push({ day: s.day, city: s.cityId, text: STR.log.suitcaseArrives }); }
   if (s.energy < 25) { s.health -= 2; s.mood -= 3; }
   if (s.mood < 25) s.energy -= 3;
-  if (hasTag(s, 'health') && s.energy > 50) s.health += gain(s, 0.4);
+  if (hasTag(s, 'health') && s.energy > 50) s.health += soft(s.health, gain(s, STATS.healthTag));
   if (hasItem(s, 'travelkettle')) s.mood += gain(s, 1);                      // tea at night; the other thing it does lives in events.json
   s.health = clamp(s.health, 0, 100); s.energy = clamp(s.energy, 0, energyCap(s)); s.mood = clamp(s.mood, 0, 100);
   /* One event a day, whatever its source. A consequence parked by yesterday takes today's slot (and the tick really
@@ -325,9 +367,9 @@ export function cityAction(state: RunState, action: CityAction): StepResult {
       const game = hasFlag(s, 'coins_' + s.cityId) ? 'tetris' : 'carryon'; s.pendingConsole = game;
       return { state: s, events: [], minigame: { key: MINIGAME_KEYS.carryon, payload: { game, level: lvl, city: city.id, cityName: city.name, hazard: city.hazard, climate: city.climate, seed: hash32(s.seed, ci, s.day, 99) }, difficulty: diff } }; }
     case 'explore': {
-      s.workStreak = 0; events = tickDay(s, rng);
-      const bonus = outdoors && geared; s.energy = clamp(s.energy - (bonus ? 10 : 14), 0, energyCap(s)); s.mood = clamp(s.mood + gain(s, 5 + (bonus ? 5 : 0)), 0, 100);
-      s.log.push({ day: s.day, city: s.cityId, text: bonus ? `You go out with the whole kit. ${city.name} is built for it.` : DAILY.explore });
+      s.workStreak = 0; events = tickDay(s, rng); const spend = exploreCost(city); s.money -= spend;
+      const bonus = outdoors && geared; s.energy = clamp(s.energy - (bonus ? 10 : 14), 0, energyCap(s)); s.mood = clamp(s.mood + soft(s.mood, gain(s, 5 + (bonus ? 5 : 0))), 0, 100);
+      s.log.push({ day: s.day, city: s.cityId, text: (bonus ? `You go out with the whole kit. ${city.name} is built for it.` : DAILY.explore) + (spend ? tpl(STR.log.exploreSpend, { cost: spend }) : '') });
       if (outdoors && !geared && rng.chance(0.3)) { s.mood = clamp(s.mood - 3, 0, 100); s.log.push({ day: s.day, city: s.cityId, text: STR.log.wrongShoes }); }
       /* One event a day, and exploring is the day most likely to have one. The day tick gets first refusal; in a
          casino town a walk can end at the tables *instead of* whatever else the day held, never on top of it; then
@@ -413,7 +455,7 @@ export function minigameRewards(s: RunState, key: string, result: MinigameResult
   }
   /* A good session while you are bouncing between cities gives back less of itself. Scaled here rather than at the
      point of application so the result card promises exactly what lands. Money and lost days are not improvements. */
-  r.health = Math.round(gain(s, r.health)); r.mood = Math.round(gain(s, r.mood)); r.energy = Math.round(gain(s, r.energy));
+  r.health = Math.round(soft(s.health, gain(s, r.health))); r.mood = Math.round(soft(s.mood, gain(s, r.mood))); r.energy = Math.round(gain(s, r.energy));
   return r;
 }
 /** Result-card lines for a mini-game outcome, e.g. ["+5 health · +7 mood · -5 energy", "a day passes"]. */
@@ -525,7 +567,7 @@ export function checkEnding(s: RunState): Ending | undefined {
   const home = CITY[s.startCity].name;
   if (s.health <= 0) e = { kind: 'hospital', text: tpl(STR.endings.hospital, { day: s.day, city: CITY[s.cityId].name, home }), score: 0 };
   else if (s.mood <= 0) e = { kind: 'flewhome', text: tpl(STR.endings.flewhome, { day: s.day, city: CITY[s.cityId].name, home }), score: 0 };
-  else if (s.money < -OVERDRAFT) e = { kind: 'broke', text: tpl(STR.endings.broke, { day: s.day, city: CITY[s.cityId].name, home }), score: 0 };
+  else if (s.money < -OVERDRAFT && !(s.cityId === s.startCity && s.route.length > 1 && homeUnlocked(s))) e = { kind: 'broke', text: tpl(STR.endings.broke, { day: s.day, city: CITY[s.cityId].name, home }), score: 0 };
   else if (s.day > TOTAL_DAYS) e = { kind: 'outofdays', text: tpl(STR.endings.outofdays, { day: s.day, city: CITY[s.cityId].name, home, degrees: Math.round(Math.max(0, HOME_PROGRESS_DEG + 60 - progress(s))) }), score: 0 };
   else if (s.cityId === s.startCity && s.route.length > 1 && homeUnlocked(s)) e = { kind: 'win', text: tpl(STR.endings.win, { day: s.day, city: CITY[s.cityId].name, home, cities: s.visited.length, daysLeft: 365 - s.day, lost: s.lostItems.length, roomWord: s.lostItems.length === 1 ? 'a room' : 'rooms' }), score: 0 };
   if (e) { e.cause = endingCause(s, e.kind); s.ending = e; s.phase = 'ended'; s.pendingEvent = undefined; e.score = score(s); s.log.push({ day: s.day, city: s.cityId, text: e.text }); }
@@ -558,7 +600,7 @@ export const Sim = {
   GRID, TOTAL_DAYS, HOME_CITY, HOME_MIN_CONTINENTS, HOME_PROGRESS_DEG, CONTINENTS_ALL, START_MONEY, OVERDRAFT, WORK_PAY, CITIES, CITY, ITEM, DISH, LEVEL_BY_CITY,
   createRun, validatePack, setPack, bagWeight, weightRatio, totalWeight, coffeePacked, bundles, hasTag, hasFlag, hasItem, dullKnives, minigameRewards, previewMinigame, workDaysAhead, corridorAllows, nextContinent, isOutdoorsy,
   fmt, mitigatedLine,
-  shelfPack, buildPack, randomPack, idsWeight, weekdayOf, isWeekend, nextWorkdays, fareFor, directionUndecided, setDirection,
+  shelfPack, buildPack, randomPack, idsWeight, weekdayOf, isWeekend, nextWorkdays, fareFor, canAfford, shortfall, exploreCost, slowDays, directionUndecided, setDirection,
   availableLegs, travelTo, cityAction, applyMinigameResult, resolveChoice, pendingChoices, checkEnding, score, progress, homeUnlocked, homeRequirements, continentsVisited, endingCause, monthOf,
   visibleAchievements, energyCap, accessibleItems, settle, settleLabel, churn,
   save: saveRun, load: loadRun, clear: clearRun,

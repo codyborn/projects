@@ -8,14 +8,14 @@ Call `generateAllArt(scene)` once in BootScene (from `src/art`). Idempotent. The
 ## Sprites (texture keys)
 - Nomad sheets `nomad_<variant>` variants: base, suitcase, brokenwheel, limp, shell, shell_suitcase. 24x32. Anims `nomad_<variant>_idle`, `nomad_<variant>_walk`.
 - Bags: `suitcase` (40x56), `suitcase_broken`, `backpack` (32x40).
-- Transport (48x20): `tr_plane tr_train tr_bus tr_ferry tr_campervan tr_trek tr_car` (matches `Transport` type: `'tr_' + transport`).
+- Transport (48x20): `tr_plane tr_train tr_bus tr_ferry tr_ship tr_campervan tr_trek tr_car` (matches `Transport` type: `'tr_' + transport`). The ship (v1.6, ocean crossings) travels on the ferry's sea band in `TravelScene`.
 - Stat icons 10x10: `ic_heart ic_bolt ic_smile ic_shirt ic_weight ic_day ic_coffee ic_bag ic_pack ic_gold ic_mute ic_sound`.
 - `itemIcon(scene,item)` -> `item_<id>` 16x16. `itemTile(scene,item,cellPx)` -> `itemtile_<id>_<cell>` sized w*cell x h*cell for the packing grid.
 - `stampTexture(scene, city, gold)` -> `stamp_<id>_plain|gold` 44x44. `drawStampGlyph(ctx, iconKey, cx, cy, color)` glyph keys: palm skyline tram mountain peak torii whale kite wave stupa dune aurora cactus dome castle temple tower lake barn flatiron dice leaf bridge sun (default: globe).
 - Coffee kit: `cf_grinder` (2 frames), `cf_kettle`, `cf_dripper`, `cf_cup` (5 fill frames), `cf_steam`, `dot`, `px1`.
 
 ## Skylines
-`buildSkyline(scene, cityIdOrRegion, tod:'dawn'|'day'|'dusk'|'night', climate, w=360, h=640, horizonY=0.62h, region?) -> Skyline { container, layers, sky, horizonY, scroll(dx), update(dt), setTimeOfDay(t), destroy() }`. Call `update(dt)` each frame for rain/neon; `scroll(dx)` for parallax (travel scenes). Unknown ids fall back via aliases then region. `SKYLINE_KEYS` lists the hero drawers (~40 cities).
+`buildSkyline(scene, cityIdOrRegion, tod:'dawn'|'day'|'dusk'|'night', climate, w=360, h=640, horizonY=0.62h, region?) -> Skyline { container, layers, sky, horizonY, scroll(dx), update(dt), setTimeOfDay(t), destroy() }`. Call `update(dt)` each frame for rain/neon; `scroll(dx)` for parallax (travel scenes). Unknown ids fall back via aliases then region. `SKYLINE_KEYS` lists the hero drawers. v1.6 added drawers for santamonica (pier plus Ferris wheel), denver, tabernash (red barn), puertosancarlos (whale and pangas), sintra (Pena Palace, fog), carvoeiro (gold cliffs and caves), cannes (Le Suquet, the Croisette), aviemore (Scots pines), glencoe, oban (McCaig's Tower, the ferry), achensee (steam train), zermatt (the Matterhorn, chalets, Gornergrat train), jokulsarlon (glacier front, icebergs) and nikko (Nantai, cedars, Shinkyo bridge), with helpers `chalet`, `tallTree`, `panga`, `iceberg`.
 
 ## Globe
 `drawGlobe(scene,cx,cy,r,cities,visitedIds,currentId,routeIds,rotation) -> { image, redraw(rot,...), project(lat,lon,rot), rotationFor(lon), pulse(dt), destroy() }`. `renderGlobe(ctx,...)` and `globeCanvas(size,...)` for offscreen use. Tilt fixed at 0.35 rad.

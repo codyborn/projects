@@ -14,7 +14,7 @@ export class TravelScene extends Phaser.Scene {
     const run = getRun(this); const from = Data.city(run.cityId); const to = Data.city(data.leg.to);
     /* a cozy pixel landscape: the departure skyline slides out on the far layer and the destination's slides in, mid hills and the ground wrap under the vehicle */
     const tod = (['day', 'dusk', 'night', 'dawn'] as const)[run.day % 4];
-    this.scape?.destroy(); this.scape = buildTravelScape(this, run.cityId, data.leg.to, data.leg.transport, tod, 360, 640, from?.region as Region | undefined, to?.region as Region | undefined);
+    this.scape?.destroy(); this.scape = buildTravelScape(this, run.cityId, data.leg.to, data.leg.transport === 'ship' ? 'ferry' : data.leg.transport, tod, 360, 640, from?.region as Region | undefined, to?.region as Region | undefined);
     this.craft = this.scape.vehicle;
     /* a framed plate keeps the route line and the day count readable over the sky; it is sized to the wrapped text, so a long pair of names wraps instead of spilling */
     const route = `${from?.name ?? run.cityId} → ${to?.name ?? data.leg.to}`, sub = `${data.leg.days} day${data.leg.days > 1 ? 's' : ''} by ${data.leg.transport}`;
@@ -60,7 +60,7 @@ export class TravelScene extends Phaser.Scene {
   /** Run the leg through the sim up front: the gate dash needs its answer before the vehicle moves. */
   private settle(leg: Leg) {
     const run = getRun(this); const before = { locked: run.bagLockedDays, wheel: run.wheelBroken };
-    const res = Sim.travelTo(run, leg.to); putRun(this, res.state);
+    const res = Sim.travelTo(run, leg.to, leg.transport);   /* two cards can go to the same city (ground and air) */ putRun(this, res.state);
     /* no baggage bulletin and no travel aphorism: the HUD already says the bag is delayed, and the trip reads better
        as a picture of a plane crossing a landscape than as two lines of text over it */
     void before; this.pending = { res };

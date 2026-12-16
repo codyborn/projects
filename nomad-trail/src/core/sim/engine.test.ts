@@ -6,7 +6,7 @@ import { makeRng } from './rng';
 import { mitigatedLine } from './events';
 import { rollEvents, eventChance, monthOf, LODGING_DEPENDENT } from './events';
 import { shelfPack, buildPack, randomPack, playRun } from '../../../sim/policy';
-import { START_MONEY, OVERDRAFT, WORK_PAY, WORK_ENERGY, isWeekend, weekdayOf } from './consts';
+import { START_MONEY, OVERDRAFT, WORK_PAY, WORK_ENERGY, isWeekend, weekdayOf, STATS, soft } from './consts';
 import { CONTINENT_OF } from '../types';
 import type { PackedItem, RunState, ItemTag } from '../types';
 
@@ -19,8 +19,8 @@ function packed(items = basic()): RunState { const s = Sim.createRun(42, undefin
 const HEAVY = ['dronekit', 'books', 'hikingboots', 'adventure', 'protein', 'clothes1', 'clothes2', 'hostgifts', 'laptopkit', 'coffeekit'];
 /** WORK WEEK: the engine hands back the puzzle; apply it with a score (1 = solved: +100/day, 0.6..0.94 = hinted: +25/day, <0.5 = wrong: -75/day) to run the week. Default 0.8. */
 function workWeek(s: RunState, score = 0.8): RunState { const r = Sim.cityAction(s, 'work'); if (r.error) throw new Error(r.error); return Sim.applyMinigameResult(r.state, 'Work', { score, perfect: score >= 0.95, failed: score < 0.5 }).state; }
-/** Travel along the first offered leg, resolving any pending choice. */
-function hop(s: RunState, pick = 0): RunState { const legs = Sim.availableLegs({ ...s, phase: 'route' }); let r = Sim.travelTo({ ...s, phase: 'route' }, legs[Math.min(pick, legs.length - 1)].to).state; if (r.pendingEvent) r = Sim.resolveChoice(r, r.pendingEvent, 0).state; return r; }
+/** Travel along the first offered one-day leg you can pay for (a quick hop, not a ship), resolving any pending choice. */
+function hop(s: RunState, pick = 0): RunState { const r0 = { ...s, phase: 'route' as const }; const all = Sim.availableLegs(r0); const quick = all.filter(l => l.days === 1 && Sim.canAfford(r0, l)); const legs = quick.length ? quick : all; const leg = legs[Math.min(pick, legs.length - 1)]; let r = Sim.travelTo(r0, leg.to, leg.transport).state; if (r.pendingEvent) r = Sim.resolveChoice(r, r.pendingEvent, 0).state; return r; }
 
 describe('data integrity', () => {
   it('items are ~30 generic bundles with valid footprints and no brand names', () => {
@@ -50,12 +50,16 @@ describe('data integrity', () => {
   it('city blurbs describe places, not in-game events', () => {
     for (const c of CITIES) expect(c.blurb, c.id).not.toMatch(/airbnb|cancel|otter|hospital|kettle|burn/i);
   });
-  it('legs are symmetric, seasonal where they should be, and flights take 1 day (2 for long-haul)', () => {
+  it('legs are symmetric, seasonal where they should be, flights take 1 day (2 for long-haul), the slow way takes days by mode', () => {
     for (const c of CITIES) for (const l of c.legs) {
       expect(CITY[l.to].legs.some(b => b.to === c.id), `${l.to} back to ${c.id}`).toBe(true);
       if (l.transport === 'flight') expect(l.days === 1 || (l.days === 2 && (l.timezones > 6 || true)), `${c.id}->${l.to} ${l.days}d`).toBe(true);
       if (l.transport === 'flight' && l.timezones <= 3) { const a = CITY[c.id], b = CITY[l.to]; const km = 6371 * Math.acos(Math.min(1, Math.sin(a.lat * Math.PI / 180) * Math.sin(b.lat * Math.PI / 180) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.cos((a.lon - b.lon) * Math.PI / 180))); if (km < 4000) expect(l.days, `${c.id}->${l.to}`).toBe(1); }
-      if (l.transport !== 'flight') expect(l.days).toBe(1);   // the Manaslu trek lives inside the Kathmandu stay now
+      /* v1.6: ground and sea legs take ceil(km / speed) days (ships +1 for the ports), the same rule the fares use; campervans are set by hand.
+         The Manaslu trek still lives inside the Kathmandu stay. */
+      if (l.transport !== 'flight' && l.transport !== 'campervan') { const a = CITY[c.id], b = CITY[l.to]; const km = 6371 * Math.acos(Math.min(1, Math.sin(a.lat * Math.PI / 180) * Math.sin(b.lat * Math.PI / 180) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.cos((a.lon - b.lon) * Math.PI / 180)));
+        expect(l.days, `${c.id}->${l.to} ${l.transport}`).toBe(Sim.slowDays(l.transport, km)); }
+      expect(l.transport).not.toBe('trek');
     }
     expect(CITY.highlands.legs.find(l => l.to === 'reykjavik')!.months).toEqual([6, 7, 8, 9]);
   });
@@ -117,14 +121,15 @@ describe('packing', () => {
 });
 
 describe('travel and route', () => {
-  it('offers forward legs ranked by progress, at most one sideways option, never home early, never revisits', () => {
-    const s = packed(); const legs = Sim.availableLegs(s).filter(l => !(l as any).longHaul); const here = CITY[HOME_CITY];   // leaps are listed after the normal legs and priced separately
+  it('offers forward legs ranked by progress, at most three sideways cities, never home early, never revisits', () => {
+    const s = packed(); const legs = Sim.availableLegs(s); const here = CITY[HOME_CITY];   // v1.6: long hauls are ranked with everything else
     const ahead = (to: string) => { const d = ((CITY[to].lon - here.lon + 540) % 360) - 180; return s.direction === 'east' ? d : -d; };
     expect(legs.length).toBeGreaterThan(1); expect(legs.some(l => l.to === HOME_CITY)).toBe(false);
     for (let i = 1; i < legs.length; i++) expect(ahead(legs[i - 1].to)).toBeGreaterThanOrEqual(ahead(legs[i].to));
     for (const l of legs) expect(ahead(l.to)).toBeGreaterThanOrEqual(-20);
-    expect(legs.filter(l => ahead(l.to) < 8).length).toBeLessThanOrEqual(1);
-    const r = Sim.travelTo(s, legs[0].to); expect(r.error).toBeUndefined(); expect(r.state.phase).toBe('city'); expect(r.state.stamps[legs[0].to]).toBe('plain');
+    expect(new Set(legs.filter(l => ahead(l.to) < 8 && CONTINENT_OF[l.city.region] === CONTINENT_OF[here.region]).map(l => l.to)).size).toBeLessThanOrEqual(3);
+    expect(legs.length).toBeLessThanOrEqual(14);
+    const cheap = legs.find(l => Sim.canAfford(s, l))!; const r = Sim.travelTo(s, cheap.to, cheap.transport); expect(r.error).toBeUndefined(); expect(r.state.phase).toBe('city'); expect(r.state.stamps[cheap.to]).toBe('plain');
     expect(Sim.availableLegs({ ...r.state, phase: 'route' }).some(l => l.to === HOME_CITY && !l.home)).toBe(false);
     const west = Sim.setPack(Sim.createRun(5, undefined, 'west'), basic()).state!; expect(Sim.availableLegs(west).map(l => l.to)).toContain('tokyo');
   });
@@ -272,7 +277,7 @@ describe('events', () => {
 
 describe('city loop, minigames, endings', () => {
   it('actions cost days, laundry resets clothes, and nothing stops you leaving the day you arrive', () => {
-    let s = hop(packed()); s = { ...s, day: 5 };   // day 5 is a Monday
+    let s = hop(packed()); s = { ...s, day: 5, energy: 90, mood: 80 };   // day 5 is a Monday; rested, so the week is not cut short
     /* round 102: there is no minimum stay. Leaving immediately is allowed; what it costs is settle() */
     expect(Sim.cityAction(s, 'moveon').error).toBeUndefined();
     expect(Sim.cityAction(s, 'moveon').state.phase).toBe('route');
@@ -336,8 +341,8 @@ describe('city loop, minigames, endings', () => {
   it('dull knives: flagged on arrival at some Airbnbs, cook gets tighter windows, the adventure knife cancels it', () => {
     const base = packed(); let flagged: any, mitigated = 0, dull = 0;
     for (let seed = 1; seed < 80; seed++) {
-      const s = { ...hop({ ...base, seed }), seed, phase: 'route' as const }; const dest = Sim.availableLegs(s).find(l => CITY[l.to].lodgings[0]?.id === 'airbnb'); if (!dest) continue;
-      const r = Sim.travelTo(s, dest.to); const ev = r.events.find(e => e.id === 'dullknives'); if (!ev) continue;
+      const s = { ...hop({ ...base, seed }), seed, phase: 'route' as const }; const dest = Sim.availableLegs(s).find(l => CITY[l.to].lodgings[0]?.id === 'airbnb' && Sim.canAfford(s, l)); if (!dest) continue;
+      const r = Sim.travelTo(s, dest.to, dest.transport); const ev = r.events.find(e => e.id === 'dullknives'); if (!ev) continue;
       if (ev.mitigated) mitigated++; else { dull++; flagged = r.state; }
     }
     expect(dull).toBeGreaterThan(5); expect(mitigated).toBe(0);
@@ -346,8 +351,8 @@ describe('city loop, minigames, endings', () => {
     // the adventure bundle carries a knife: the event still tells the story, but nothing is flagged
     const knife = packed(withExtras('adventure')); let seen = 0;
     for (let seed = 1; seed < 80; seed++) {
-      const s = { ...hop({ ...knife, seed }), seed, phase: 'route' as const }; const dest = Sim.availableLegs(s).find(l => CITY[l.to].lodgings[0]?.id === 'airbnb'); if (!dest) continue;
-      const r = Sim.travelTo(s, dest.to); const ev = r.events.find(e => e.id === 'dullknives'); if (!ev || r.state.bagLockedDays > 0) continue; seen++;   // knife in a delayed suitcase = no knife
+      const s = { ...hop({ ...knife, seed }), seed, phase: 'route' as const }; const dest = Sim.availableLegs(s).find(l => CITY[l.to].lodgings[0]?.id === 'airbnb' && Sim.canAfford(s, l)); if (!dest) continue;
+      const r = Sim.travelTo(s, dest.to, dest.transport); const ev = r.events.find(e => e.id === 'dullknives'); if (!ev || r.state.bagLockedDays > 0) continue; seen++;   // knife in a delayed suitcase = no knife
       expect(ev.mitigated).toBe(true); expect(Sim.dullKnives(r.state)).toBe(false);
     }
     expect(seen).toBeGreaterThan(3);
@@ -456,17 +461,80 @@ describe('round 3: money, weekends, streaks, weight, outdoors, radon', () => {
     let s = bare; for (let i = 0; i < 4; i++) s = Sim.cityAction(s, 'rest').state; const fifth = Sim.cityAction(s, 'rest'); expect(fifth.events.some(e => e.id === 'radonheadache')).toBe(true);
     const lisbon = Sim.cityAction({ ...inCity([], 'lisbon', 5), stayDays: 0 }, 'rest'); expect(lisbon.events.some(e => e.id.startsWith('radon'))).toBe(false);
   });
-  it('the headless first-timer fails 45 to 65% with broke under a sixth of failures; the learned player still wins', () => {
+  it('the headless first-timer mostly fails, the bank is not the main killer, and the learned player who works still wins', () => {
     const outs = Array.from({ length: 120 }, (_, i) => playRun(1000 + i * 7919, 'random'));
     const fails = outs.filter(o => o.ending !== 'win'); const broke = fails.filter(o => o.ending === 'broke').length;
     /* round 97: Cody asked for a harder game, so the band moved up with it — dearer travel and slower recovery.
        Round 102 moved the money guard with it. With no minimum stay, a player who does not watch the balance moves
        more and — because a frazzled run recovers too slowly to hold a work week together — earns less while doing it,
        so some failures that used to be hospital admissions are now overdrafts. What still has to hold is that the
-       bank is not the main way the trail kills you: measured 240 runs, hospital 100 against broke 20. */
-    expect(fails.length / outs.length).toBeGreaterThan(0.45); expect(fails.length / outs.length).toBeLessThan(0.70);
-    expect(broke / Math.max(1, fails.length)).toBeLessThan(0.25);
+       bank is not the main way the trail kills you: measured 240 runs, hospital 100 against broke 20.
+       v1.6 ("a little bit harder"): exponential fares, dearer days, softer recovery. Target 70-85% (sim/stats.ts);
+       the test band is wider so the city list can grow without re-tuning it. Measured 120 runs: 82%. */
+    expect(fails.length / outs.length).toBeGreaterThan(0.65); expect(fails.length / outs.length).toBeLessThan(0.90);
+    expect(broke / Math.max(1, fails.length)).toBeLessThan(0.30);
     expect(broke * 2).toBeLessThan(fails.filter(o => o.ending === 'hospital').length);
-    const smart = Array.from({ length: 30 }, (_, i) => playRun(1000 + i * 7919, 'smart')); expect(smart.filter(o => o.ending === 'win').length / 30).toBeGreaterThan(0.7);
+    const smart = Array.from({ length: 30 }, (_, i) => playRun(1000 + i * 7919, 'smart')); expect(smart.filter(o => o.ending === 'win').length / 30).toBeGreaterThanOrEqual(0.9);
+    // and nobody gets round without opening the laptop
+    const idle = Array.from({ length: 20 }, (_, i) => playRun(1000 + i * 7919, 'smart', { noWork: true })); expect(idle.filter(o => o.ending === 'win').length).toBe(0); expect(idle.every(o => o.ending === 'broke')).toBe(true);
+  });
+});
+
+describe('v1.6 harder economy', () => {
+  it('soft(): gains land in full up to 60, then shrink to a fifth at 100; losses are untouched', () => {
+    expect(soft(40, 10)).toBe(10); expect(soft(STATS.softLo, 10)).toBe(10);
+    expect(soft(80, 10)).toBeCloseTo(6, 5); expect(soft(100, 10)).toBeCloseTo(2, 5);
+    expect(soft(95, -10)).toBe(-10); expect(soft(90, 0)).toBe(0);
+    // the result card promises what lands: a workout at mood 95 is worth less than at mood 50
+    const lo = Sim.minigameRewards({ ...packed(), mood: 50, health: 50 }, 'Workout', { score: 1, perfect: true, failed: false });
+    const hi = Sim.minigameRewards({ ...packed(), mood: 95, health: 95 }, 'Workout', { score: 1, perfect: true, failed: false });
+    expect(hi.mood).toBeLessThan(lo.mood); expect(hi.health).toBeLessThan(lo.health);
+  });
+  it('explore costs a fifth of the day rate on top of the day itself', () => {
+    const s = { ...hop(packed()), day: 5, energy: 90 }; const c = CITY[s.cityId]; const r = Sim.cityAction(s, 'explore');
+    expect(Sim.exploreCost(c)).toBe(Math.round(0.2 * c.costPerDay!)); expect(s.money - r.state.money).toBe(c.costPerDay! + Sim.exploreCost(c));
+    expect(r.state.log[r.state.log.length - 1].text).toContain(`$${Sim.exploreCost(c)}`);
+  });
+  it('a ticket needs cash in hand; the overdraft covers rent, and the flight home is exempt', () => {
+    const s = packed(); const leg = Sim.availableLegs(s).find(l => !l.home)!; const fare = Sim.fareFor(CITY[s.cityId], leg);
+    expect(Sim.canAfford({ ...s, money: fare }, leg)).toBe(true); expect(Sim.canAfford({ ...s, money: fare - 5 }, leg)).toBe(false);
+    const r = Sim.travelTo({ ...s, money: -500 }, leg.to, leg.transport); expect(r.error).toMatch(/declines/); expect(r.state.money).toBe(-500);
+    const home = { ...s, direction: 'west' as const, money: -500, cityId: 'lasvegas', route: [HOME_CITY, 'tokyo', 'bangkok', 'kathmandu', 'munich', 'lisbon', 'casablanca', 'miami', 'lasvegas'], visited: [HOME_CITY, 'tokyo', 'bangkok', 'kathmandu', 'munich', 'lisbon', 'casablanca', 'miami', 'lasvegas'] } as RunState;
+    const h = Sim.availableLegs(home).find(l => l.home)!; expect(Sim.canAfford(home, h)).toBe(true); expect(Sim.travelTo(home, h.to, h.transport).error).toBeUndefined();
+    // ... but only down to the overdraft line: a flight home that would land you broke at the door shows NEED instead
+    const hf = Sim.fareFor(CITY.lasvegas, h), edge = { ...home, money: hf - Sim.OVERDRAFT };
+    expect(Sim.canAfford(edge, h)).toBe(true); expect(Sim.shortfall({ ...edge, money: edge.money - 5 }, h)).toBe(5);
+    const no = Sim.travelTo({ ...edge, money: edge.money - 5 }, h.to, h.transport); expect(no.error).toMatch(/flight home/); expect(no.state.cityId).toBe('lasvegas');
+    const yes = Sim.travelTo(edge, h.to, h.transport).state; expect(yes.cityId).toBe(HOME_CITY); expect(yes.ending?.kind).not.toBe('broke');
+  });
+  it('the slow way always exists: a through ticket by ship from a port you already passed', () => {
+    // Iguazu heading east after Buenos Aires: the only ground leg goes back to a visited port, so its ship to Lisbon is offered from here
+    const vis = [HOME_CITY, 'lapaz', 'santiago', 'buenosaires', 'iguazu'];
+    const s = Sim.setDirection({ ...packed(), cityId: 'iguazu', visited: vis, route: vis, money: 1500, phase: 'route' as const }, 'east');
+    const legs = Sim.availableLegs(s); const ship = legs.find(l => l.to === 'lisbon' && l.transport === 'ship')!;
+    expect(ship).toBeDefined(); expect(ship.via).toBe('buenosaires'); expect(Sim.canAfford(s, ship)).toBe(true);
+    const bus = CITY.iguazu.legs.find(l => l.to === 'buenosaires')!, sea = CITY.buenosaires.legs.find(l => l.to === 'lisbon' && l.transport === 'ship')!;
+    expect(ship.days).toBe(bus.days + sea.days); expect(Sim.fareFor(CITY.iguazu, ship)).toBe(Sim.fareFor(CITY.iguazu, bus) + Sim.fareFor(CITY.buenosaires, sea));
+    const r = Sim.travelTo(s, 'lisbon', 'ship'); expect(r.error).toBeUndefined(); expect(r.state.cityId).toBe('lisbon');
+    expect(s.money - r.state.money).toBe(Sim.fareFor(CITY.iguazu, ship)); expect(r.state.day).toBe(s.day + ship.days);
+    // Tokyo east with Santa Monica, Seoul and Hong Kong behind you: a ship to La Paz, not only flights
+    const v2 = [HOME_CITY, 'santamonica', 'lapaz', 'santiago', 'buenosaires', 'lisbon', 'casablanca', 'mumbai', 'hongkong', 'seoul', 'tokyo'].filter(c => c !== 'lapaz');
+    const t = Sim.setDirection({ ...packed(), cityId: 'tokyo', visited: v2, route: v2, money: 1500, phase: 'route' as const }, 'east');
+    expect(Sim.availableLegs(t).some(l => l.transport === 'ship' && l.to === 'lapaz' && Sim.canAfford(t, l))).toBe(true);
+    // and Minakami, inland, after Nikko: it goes through Tokyo
+    const v3 = [...v2, 'nikko', 'minakami']; const n = Sim.setDirection({ ...t, cityId: 'minakami', visited: v3, route: v3 }, 'east');
+    expect(Sim.availableLegs(n).some(l => l.transport === 'ship' && l.via === 'tokyo')).toBe(true);
+  });
+  it('days on a ship: the fare and no rent, more days than the flight, and no work', () => {
+    const s = Sim.setDirection({ ...packed(), cityId: 'buenosaires', visited: [HOME_CITY, 'buenosaires'], route: [HOME_CITY, 'miami', 'buenosaires'], money: 5000, energy: 50, mood: 70, legsLast30: [] }, 'east');
+    const leg = Sim.availableLegs(s).find(l => l.to === 'lisbon' && l.transport === 'ship')!; const r = Sim.travelTo(s, 'lisbon', 'ship');
+    expect(r.state.day).toBe(s.day + leg.days); expect(s.money - r.state.money).toBe(Sim.fareFor(CITY.buenosaires, leg));
+    const fly = Sim.travelTo(s, 'lisbon', 'flight'); expect(fly.state.day - s.day).toBeLessThan(leg.days);
+    // no work at sea: the pay-days the crossing ate are the real price of the slow way
+    expect(r.state.workStreak).toBe(0); expect(r.state.phase).toBe('city');
+  });
+  it('a player who never works goes broke inside two months', () => {
+    const outs = Array.from({ length: 10 }, (_, i) => playRun(1000 + i * 7919, 'random', { noWork: true }));
+    for (const o of outs) { expect(o.ending).toBe('broke'); expect(o.day).toBeLessThan(70); }
   });
 });

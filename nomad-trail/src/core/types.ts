@@ -14,7 +14,7 @@ export interface Item {
   color: number;                                      // palette color for the procedural icon
 }
 export interface Lodging { id: string; name: string; cancelChance: number; quiet: number; moodPerDay: number; energyPerDay: number; }
-export type Transport = 'flight' | 'train' | 'bus' | 'ferry' | 'campervan' | 'trek' | 'car';
+export type Transport = 'flight' | 'ship' | 'train' | 'bus' | 'ferry' | 'campervan' | 'trek' | 'car';
 export interface Leg { to: string; transport: Transport; days: number; energy: number; timezones: number; months?: number[]; }  // months: allowed 1..12
 export type Region = 'northamerica' | 'mexico' | 'southamerica' | 'europe' | 'alps' | 'africa' | 'asia' | 'himalaya';
 export type Continent = 'North America' | 'South America' | 'Europe' | 'Africa' | 'Asia';

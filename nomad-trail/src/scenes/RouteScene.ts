@@ -1,13 +1,17 @@
 import Phaser from 'phaser';
 import { Audio, cityLoop } from '../audio/synth';
 import type { Leg } from '../core/types';
-import { PAL, txt, rect, MONTHS, fitLabel, labelHeight, labelWidth, notchRect, tagRect } from '../ui/theme';
+import { PAL, txt, rect, MONTHS, fitLabel, labelHeight, labelWidth, notchRect, tagRect, measureText } from '../ui/theme';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { Hud } from '../ui/hud';
 import { toast } from '../ui/Toast';
 import { Sim, Data, getRun, putRun, packParts } from '../ui/simBridge';
 import { drawGlobe, DEFAULT_TILT, type GlobeApi } from '../art/globe';
+import STRINGS from '../data/strings.json';
+const STR = STRINGS.route;
+const tplS = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? `{${k}}`));
+const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 /** Route: pixel globe centered on the current city, cards for the available next legs. */
 export class RouteScene extends Phaser.Scene {
   static KEY = 'Route'; private hud!: Hud;
@@ -39,6 +43,9 @@ export class RouteScene extends Phaser.Scene {
         txt(this, x0 + w / 2, cy0 + 3, short[name] ?? name.slice(0, 4).toUpperCase(), 8, lit ? PAL.neon : PAL.gray1, { align: 'center' }).setOrigin(0.5, 0); });
       tagRect(g, cx0, cy0, 348 - cx0, 18); }
     const legs = Sim.availableLegs(run); const m = Sim.monthOf(run.day);
+    /* tickets you can buy first (stable, so forward progress still orders each group): the far NEED cards used to fill
+       the window and push the affordable slow way below the fold. The first pick keeps its east / west deal. */
+    if (!this.preview && !Sim.directionUndecided(run)) { const ok = new Map(legs.map(l => [l, Sim.canAfford(run, l)] as const)); legs.sort((a, b) => Number(!!(b as any).home) - Number(!!(a as any).home) || Number(ok.get(b)) - Number(ok.get(a))); }
     /* the player is looking at a short list of places they might go, so the track for each one can be on its way
        down before they pick: arriving used to mean a cold fetch and several silent seconds */
     try { Audio.preloadLoops(legs.map(l => cityLoop(l.to, Data.city(l.to)?.region))); } catch { /* audio is optional */ }
@@ -48,7 +55,9 @@ export class RouteScene extends Phaser.Scene {
     const nc = legs.length ? Sim.nextContinent(run) : null; const many = legs.length > 4;
     const info = [nc ? `then ${nc}` : '', many ? `${legs.length} ways` : '', `${MONTHS[m - 1]} · day ${run.day}`].filter(Boolean).join(' · ');
     const infoL = txt(this, 348, 306, info, 8, PAL.gray2, { align: 'right', wrap: 348 - 12 - labelWidth(head) - 12 }).setOrigin(1, 0);
-    const LIST_Y = Math.max(322, Math.ceil(306 + labelHeight(infoL) + 4)), LIST_B = 580, LIST_H = LIST_B - LIST_Y;
+    /* one legend line: why the same city can cost $90 or $790 */
+    const legY = Math.max(320, Math.ceil(306 + labelHeight(infoL) + 2)); const legend = legs.length ? txt(this, 12, legY, STR.legend, 8, PAL.gray1, { wrap: 336 }) : undefined;
+    const LIST_Y = Math.max(legend ? 336 : 322, Math.ceil((legend ? legY + labelHeight(legend) : 306 + labelHeight(infoL)) + 4)), LIST_B = 580, LIST_H = LIST_B - LIST_Y;
     /* The leg list scrolls a whole row at a time, like a handheld menu: only rows that fit the window entirely are shown,
        so nothing is ever half under the heading or the button band (and Phaser 4 masks do not clip containers in WebGL). */
     const listC = this.add.container(0, 0); (listC as any).__scroll = true;
@@ -121,36 +130,45 @@ export class RouteScene extends Phaser.Scene {
     const tri = (y: number, up: boolean) => { for (let r = 0; r < 4; r++) { const w = up ? 1 + r * 2 : 7 - r * 2; g.fillStyle(PAL.sun2, 1).fillRect(353 - (w - 1) / 2 - 0, up ? y + r : y + r, w, 1); } };
     if (this.moreUp) tri(this.listY - 6, true); if (this.moreDown) tri(this.listB + 3, false);
   }
-  /** One leg: [transport sprite + direction tag] [city name, wrapped detail line] [fare, LONG HAUL, GO]. The row grows to its text. */
+  /** One leg: [transport sprite + direction tag] [city name, wrapped detail line] [fare, days, GO or NEED $X]. 48 px unless the text needs more. */
   private card(leg: Leg, x: number, y: number) {
-    const c = Data.city(leg.to); const fare = Sim.legCost(getRun(this), leg);
-    const TX = 68, TW = 176, RX = 250, RW = 78, SW = RX + RW - 58 - 6 - TX;   // text column, right column; the detail line runs to the GO plate
+    const run = getRun(this); const c = Data.city(leg.to); const fare = Sim.legCost(run, leg); const afford = Sim.canAfford(run, leg); const longHaul = !!(leg as any).longHaul;
+    const TX = 68, TW = 176, RX = 250, RW = 78;   // text column, right column
+    /* the plate under the fare: GO, or what the ticket still needs (cash in hand; the overdraft only covers rent) */
+    const plateS = afford ? 'GO →' : tplS(STR.need, { fare: Math.round(Sim.shortfall(run, leg)).toLocaleString('en-US') });
+    const PW = Math.max(58, Math.ceil(measureText(plateS, 8).w) + 10), SW = RX + RW - PW - 6 - TX;   // the detail line runs to the plate
     const nameL = txt(this, TX, 7, `${c?.name ?? leg.to}${c?.hero ? ' ★' : ''}`, 12, PAL.white); fitLabel(nameL, TW, 20);
-    const bits = [c?.country ?? '', `${leg.days}d`, `energy -${leg.energy}`];   /* ASCII minus: the font has no U+2212 and dropped the sign */
+    const via = (leg as any).via as string | undefined;
+    const bits = [c?.country ?? '', via ? tplS(STR.via, { port: Data.city(via)?.name ?? via }) : '', `energy -${leg.energy}`];   /* ASCII minus: the font has no U+2212 and dropped the sign */
     if (leg.timezones) bits.push(`${Math.abs(leg.timezones)}h lag`);
     if (leg.months) bits.push('in season');
+    if (longHaul) bits.push('long haul');
     const ny = 7 + Math.ceil(labelHeight(nameL)) + 3;
     const sub = txt(this, TX, ny, packParts(bits.filter(Boolean), 8, SW), 8, PAL.gray2, { wrap: SW });   /* breaks between pairs, never inside "energy -38" */
-    const h = Math.max((leg as any).longHaul ? 62 : this.firstPick ? 56 : 48,   /* room for LONG HAUL above GO, or the EAST / WEST tag under the well */
+    const h = Math.max(this.firstPick ? 56 : 48,   /* room for the EAST / WEST tag under the well on the first pick */
       Math.ceil(ny + labelHeight(sub) + 7));
     const p = new Panel(this, x, y, 336, h, { fill: PAL.night1, border: PAL.night3, rivets: false });
     // transport in a recessed well, the direction tag under it on the first pick
     const g = p.g; g.fillStyle(PAL.ink, 1).fillRect(7, 7, 56, 28); g.fillStyle(PAL.night0, 1).fillRect(8, 8, 54, 26); g.fillStyle(PAL.night2, 1).fillRect(8, 30, 54, 4); g.fillStyle(PAL.night3, 1).fillRect(8, 30, 54, 1);
     const key = 'tr_' + (leg.transport === 'flight' ? 'plane' : leg.transport); if (this.textures.exists(key)) p.add(this.add.image(35, 20, key).setOrigin(0.5));
     if (this.firstPick && c) {
-      const east = (((c.lon - (Data.city(getRun(this).cityId)?.lon ?? 0)) + 540) % 360) - 180 >= 0;
+      const east = (((c.lon - (Data.city(run.cityId)?.lon ?? 0)) + 540) % 360) - 180 >= 0;
       p.add(txt(this, 35, 38, east ? 'EAST →' : '← WEST', 8, east ? PAL.sun2 : PAL.sky2, { align: 'center' }).setOrigin(0.5, 0) as any);
     }
     p.add(nameL as any); p.add(sub as any);
-    // right column: fare on top, LONG HAUL under it, GO at the bottom on a small plate
-    if (typeof fare === 'number') p.add(txt(this, RX + RW - 2, 7, `$${Math.round(fare)}`, 8, PAL.sun2).setOrigin(1, 0) as any);
-    if ((leg as any).longHaul) p.add(txt(this, RX + RW - 2, 21, 'LONG HAUL', 8, PAL.pink).setOrigin(1, 0) as any);
-    if (!this.preview) { const gx = RX + RW - 58, gy = h - 27;
-      notchRect(g, gx, gy, 58, 20, PAL.ink, 1, 1); notchRect(g, gx + 1, gy + 1, 56, 18, PAL.sea2, 1, 1); g.fillStyle(PAL.sea0, 1).fillRect(gx + 2, gy + 2, 54, 16); g.fillStyle(PAL.sea1, 1).fillRect(gx + 2, gy + 2, 54, 2);
-      const go = txt(this, gx + 29, gy + 4, 'GO →', 8, PAL.neon, { align: 'center' }).setOrigin(0.5, 0); p.add(go as any); }
+    // right column: the fare (pink when you cannot pay it), the days it takes, then the plate
+    if (typeof fare === 'number') p.add(txt(this, RX + RW - 2, 4, money(fare), 8, afford ? PAL.sun2 : PAL.pink).setOrigin(1, 0) as any);
+    p.add(txt(this, RX + RW - 2, 16, leg.days === 1 ? STR.day : tplS(STR.days, { n: leg.days }), 8, PAL.white).setOrigin(1, 0) as any);
+    if (!this.preview) { const gx = RX + RW - PW, gy = h - 20;
+      notchRect(g, gx, gy, PW, 16, PAL.ink, 1, 1);
+      if (afford) { notchRect(g, gx + 1, gy + 1, PW - 2, 14, PAL.sea2, 1, 1); g.fillStyle(PAL.sea0, 1).fillRect(gx + 2, gy + 2, PW - 4, 12); g.fillStyle(PAL.sea1, 1).fillRect(gx + 2, gy + 2, PW - 4, 2); }
+      else { notchRect(g, gx + 1, gy + 1, PW - 2, 14, PAL.night3, 1, 1); g.fillStyle(PAL.night2, 1).fillRect(gx + 2, gy + 2, PW - 4, 12); }   /* flat gray: disabled */
+      const go = txt(this, gx + PW / 2, gy + 2, plateS, 8, afford ? PAL.neon : PAL.gray1, { align: 'center' }).setOrigin(0.5, 0); p.add(go as any); }
     p.setSize(336, h); p.setInteractive(new Phaser.Geom.Rectangle(168, h / 2, 336, h), Phaser.Geom.Rectangle.Contains);
     p.on('pointerdown', () => this.tweens.add({ targets: p, scaleX: 0.98, scaleY: 0.96, duration: 60, yoyo: true }));
-    p.on('pointerup', (ptr: Phaser.Input.Pointer) => { if (this.preview || Math.abs(ptr.downY - ptr.upY) > 12) return; this.go(leg); });
+    p.on('pointerup', (ptr: Phaser.Input.Pointer) => { if (this.preview || Math.abs(ptr.downY - ptr.upY) > 12) return;
+      if (!afford) { toast(this, tplS((leg as any).home ? STR.declinedHome : STR.declined, { fare: (fare ?? 0).toLocaleString('en-US') }), PAL.pink, 1600); return; }
+      this.go(leg); });
     return p;
   }
   private go(leg: Leg) { Audio.playSfx('confirm'); const run = getRun(this); if (run.energy < 10) toast(this, 'Running on fumes. Consider resting first.', PAL.sun1, 1200); this.cameras.main.fadeOut(200, 0, 0, 0); this.time.delayedCall(210, () => this.scene.start('Travel', { leg })); }

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { Sim, fareFor, directionUndecided } from './engine';
 import { buildPack } from './pack';
 import { makeRng } from './rng';
+import { WORK_PAY } from './consts';
+const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => { const r = Math.PI / 180; return 6371 * Math.acos(Math.min(1, Math.sin(a.lat * r) * Math.sin(b.lat * r) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.cos((a.lon - b.lon) * r))); };
 const packed = (seed = 7) => { const s = Sim.createRun(seed, 'orangecounty', 'east'); return Sim.setPack(s, buildPack('smart', makeRng(seed))).state!; };
 describe('direction is inferred from the first city', () => {
   it('offers both directions before the first leg and locks direction after it', () => {
@@ -13,20 +15,41 @@ describe('direction is inferred from the first city', () => {
     expect(r.state.direction).toBe('west'); expect(directionUndecided(r.state)).toBe(false);
     const s2 = packed(8); const east = Sim.availableLegs(s2).find(l => wrap(l.city.lon - home.lon) > 0)!; expect(Sim.travelTo(s2, east.to).state.direction).toBe('east');
   });
-  it('always offers long-haul leaps once a direction is set, ranked after normal legs', () => {
-    const s = Sim.setDirection(packed(), 'east'); const st = { ...s, money: 20000 };   // rich enough that the leaps are on offer
-    const legs = Sim.availableLegs(st); const leaps = legs.filter(l => (l as any).longHaul);
-    expect(leaps.length).toBeGreaterThan(0); expect(leaps.length).toBeLessThanOrEqual(2);
-    for (const l of leaps) expect(legs.indexOf(l)).toBeGreaterThan(legs.findIndex(x => !(x as any).longHaul && !x.home));
+  it('open sky: once a direction is set, flights fan out by distance band, priced but never hidden for want of money', () => {
+    const s = Sim.setDirection(packed(), 'east'); const here = Sim.CITY[s.cityId];
+    const rich = Sim.availableLegs({ ...s, money: 20000 }), poor = Sim.availableLegs({ ...s, money: 0 });
+    expect(poor.map(l => l.to + l.transport)).toEqual(rich.map(l => l.to + l.transport));   // no money gate on what is shown
+    expect(rich.length).toBeGreaterThanOrEqual(6); expect(rich.length).toBeLessThanOrEqual(14);
+    const leaps = rich.filter(l => (l as any).longHaul); expect(leaps.length).toBeGreaterThan(0);
+    for (const l of leaps) { expect(l.transport).toBe('flight'); expect(km(here, l.city)).toBeGreaterThanOrEqual(6000); }
+    // the dynamic far band adds at most three
+    expect(leaps.filter(l => !here.legs.some(d => d.to === l.to && d.transport === 'flight')).length).toBeLessThanOrEqual(3);
+    // nobody flies a hop under 400 km
+    for (const l of rich) if (l.transport === 'flight' && !here.legs.some(d => d.to === l.to && d.transport === 'flight')) expect(km(here, l.city)).toBeGreaterThanOrEqual(400);
+    // the unaffordable ones are refused at the counter, with the reason
+    const lh = leaps[0]; const r = Sim.travelTo({ ...s, money: 100 }, lh.to, 'flight'); expect(r.error).toMatch(/declines/); expect(r.state.money).toBe(100);
+  });
+  it('the slow and the fast way to the same city are two cards, and travelTo takes the transport', () => {
+    const s = Sim.setDirection({ ...packed(), cityId: 'buenosaires', visited: ['orangecounty', 'buenosaires'], route: ['orangecounty', 'miami', 'buenosaires'] }, 'east');
+    const all = Sim.availableLegs(s); const legs = all.filter(l => l.to === 'lisbon'); expect(legs.map(l => l.transport).sort()).toEqual(['flight', 'ship']);
+    const i = all.findIndex(l => l.to === 'lisbon'); expect(all[i].transport).toBe('ship'); expect(all[i + 1].to).toBe('lisbon');   // side by side, ground first
+    const st = { ...s, money: 10000 }; const ship = Sim.travelTo(st, 'lisbon', 'ship'), fly = Sim.travelTo(st, 'lisbon', 'flight');
+    expect(ship.error).toBeUndefined(); expect(fly.error).toBeUndefined();
+    const shipLeg = legs.find(l => l.transport === 'ship')!; expect(shipLeg.days).toBeGreaterThanOrEqual(10);
+    expect(10000 - ship.state.money).toBe(fareFor(Sim.CITY.buenosaires, shipLeg)); expect(ship.state.day).toBe(s.day + shipLeg.days);   // days at sea: the fare, no rent
+    expect(10000 - fly.state.money).toBeGreaterThan(3 * (10000 - ship.state.money));
+    expect(Sim.travelTo(st, 'lisbon', 'train').error).toMatch(/no such leg/);
   });
 });
-describe('fares grow faster than distance', () => {
-  it('a 9,000 km flight costs far more than nine 1,000 km flights per km', () => {
+describe('fares: speed costs money', () => {
+  it('a flight doubles every 2,500 km; the slow way is cheap and takes days', () => {
     const oc = Sim.CITY['orangecounty']; const ny = Sim.CITY['newyork']; const tokyo = Sim.CITY['tokyo'];
     const fNY = fareFor(oc, { to: 'newyork', transport: 'flight', days: 1, energy: 20, timezones: 3 });
     const fTokyo = fareFor(oc, { to: 'tokyo', transport: 'flight', days: 2, energy: 30, timezones: 7 });
-    expect(fTokyo).toBeGreaterThan(fNY * 2.2); expect(fTokyo).toBeLessThan(6 * 450);   // steep, but a week of work covers it
-    expect(ny && tokyo).toBeTruthy();
+    expect(fTokyo).toBeGreaterThan(fNY * 2.2); expect(fTokyo).toBeLessThan(7 * WORK_PAY);   // steep: a week and a half of work
+    expect(fTokyo % 5).toBe(0); expect(fTokyo / fNY).toBeCloseTo(Math.pow(2, (km(oc, tokyo) - km(oc, ny)) / 2500), 1);
+    const ship = fareFor(oc, { to: 'tokyo', transport: 'ship', days: 13, energy: 52, timezones: 7 }); expect(ship).toBeLessThan(fTokyo / 3);
+    const train = fareFor(Sim.CITY.lisbon, { to: 'madrid', transport: 'train', days: 1, energy: 8, timezones: 1 }); expect(train).toBeLessThan(150);
   });
 });
 describe('cooking badly can poison you', () => {

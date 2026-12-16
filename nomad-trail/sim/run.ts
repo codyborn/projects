@@ -14,5 +14,12 @@ function batch(style: PackStyle, n = N) {
   console.log('events per run:', top);
   return { fail: (n - wins) / n, hist, mid: (hist[4] + hist[5]) / Math.max(1, n - wins), brokeShare: (causes.broke ?? 0) / Math.max(1, n - wins) };
 }
-const r = batch('random'); batch('heavy', Math.round(N / 2)); const s = batch('smart', Math.round(N / 2));
-console.log(`\nTARGET: random-pack failure 45-65% -> ${(r.fail * 100).toFixed(0)}% ${r.fail >= 0.45 && r.fail <= 0.65 ? 'OK' : 'OFF'}; smart win >70% -> ${((1 - s.fail) * 100).toFixed(0)}% ${1 - s.fail > 0.7 ? 'OK' : 'OFF'}; share of failures in days 200-299: ${(r.mid * 100).toFixed(0)}%; broke share of failures ${(r.brokeShare * 100).toFixed(0)}% ${r.brokeShare < 0.16 ? 'OK' : 'OFF'}`);
+const r = batch('random'); const h = batch('heavy', Math.round(N / 2)); const s = batch('smart', Math.round(N / 2));
+/* v1.6 targets ("a little bit" harder): first-timers mostly fail, the bank is a real but minor killer, a player who works still wins.
+   The full list (stats settle mid-range, work share, menu size, no-work bots) is in sim/stats.ts. */
+const ok = (b: boolean) => (b ? 'OK' : 'OFF');
+console.log(`\nTARGET: random-pack failure 70-85% -> ${(r.fail * 100).toFixed(0)}% ${ok(r.fail >= 0.70 && r.fail <= 0.85)}`);
+console.log(`TARGET: heavy-pack failure 65-80% -> ${(h.fail * 100).toFixed(0)}% ${ok(h.fail >= 0.65 && h.fail <= 0.80)}`);
+console.log(`TARGET: smart win >= 90% -> ${((1 - s.fail) * 100).toFixed(0)}% ${ok(1 - s.fail >= 0.9)}`);
+console.log(`TARGET: broke share of random failures 15-30% -> ${(r.brokeShare * 100).toFixed(0)}% ${ok(r.brokeShare >= 0.15 && r.brokeShare <= 0.30)}`);
+console.log(`(share of random failures in days 200-299: ${(r.mid * 100).toFixed(0)}%)`);

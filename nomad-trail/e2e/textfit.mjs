@@ -135,6 +135,12 @@ await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'ea
 await pg.evaluate(() => { const n = window.__nomad; n.autoPack('balanced'); n.goto('Pack'); }); await sleep(800); await audit('pack:full', ['Pack']);
 await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east'); n.autoPack('balanced'); n.depart(); });
 await sleep(1100); await audit('route:first pick', ['Route']);   /* the longest list in the game: 11 legs, both directions, the overflow hint */
+/* mid-run and short of cash: ship and flight cards to the same city, pink fares and NEED $X plates, then the bottom of the list */
+await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east'); n.autoPack('balanced'); const s = n.state();
+  Object.assign(s, { cityId: 'buenosaires', visited: ['orangecounty', 'miami', 'buenosaires'], route: ['orangecounty', 'miami', 'buenosaires'], direction: 'east', directionSet: true, money: 600, phase: 'route' });
+  n.game.registry.set('run', s); n.goto('Route'); });
+await sleep(1100); await audit('route:need cash', ['Route']);
+await pg.evaluate(() => window.__nomad.game.scene.getScene('Route').__scrollTo?.(99)); await sleep(300); await audit('route:need cash end', ['Route']);
 await pg.evaluate(() => window.__nomad.goto('Passport', { back: 'Title' })); await sleep(900); await audit('passport', ['Passport']);
 await pg.evaluate(() => window.__nomad.goto('Recipes', { back: 'Title' })); await sleep(900); await audit('recipes', ['Recipes']);
 for (const ev of ['museum', 'rain', 'airbnbcancel', 'taxibreakdown', 'otter']) {

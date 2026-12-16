@@ -114,6 +114,11 @@ export function buildTransport(scene: Phaser.Scene) {
     R(ctx, 41, 5, 3, 8, PAL.sky1); for (const x of [8, 34]) { R(ctx, x, 15, 6, 4, PAL.gray0); P(ctx, x + 2, 16, PAL.gray2); } });
   t('tr_ferry', ctx => { R(ctx, 2, 12, 44, 5, PAL.night3); R(ctx, 2, 12, 44, 1, PAL.gray1); R(ctx, 4, 17, 40, 1, PAL.night2); R(ctx, 10, 6, 28, 6, PAL.white); R(ctx, 10, 10, 28, 2, PAL.gray2);
     R(ctx, 20, 1, 4, 5, PAL.red); R(ctx, 20, 1, 4, 1, PAL.sun0); for (let i = 0; i < 5; i++) P(ctx, 13 + i * 5, 8, PAL.sky0); });
+  /* the slow way across an ocean: a long dark hull with a red boot top, two tiers of white decks and two funnels */
+  t('tr_ship', ctx => { R(ctx, 1, 11, 46, 6, PAL.night2); R(ctx, 1, 11, 46, 1, PAL.gray1); R(ctx, 3, 16, 42, 2, PAL.red); R(ctx, 3, 16, 42, 1, PAL.sun0); R(ctx, 44, 9, 3, 2, PAL.night2);
+    R(ctx, 8, 7, 32, 4, PAL.white); R(ctx, 8, 10, 32, 1, PAL.gray2); R(ctx, 13, 4, 22, 3, PAL.white); R(ctx, 13, 6, 22, 1, PAL.gray2);
+    for (const x of [17, 26]) { R(ctx, x, 0, 4, 4, PAL.red); R(ctx, x, 0, 4, 1, PAL.night0); R(ctx, x, 1, 1, 3, PAL.sun0); }
+    for (let i = 0; i < 7; i++) P(ctx, 10 + i * 4, 8, PAL.sky0); for (let i = 0; i < 9; i++) P(ctx, 4 + i * 5, 13, PAL.sun3); });
   t('tr_campervan', ctx => { R(ctx, 4, 3, 40, 13, PAL.white); R(ctx, 4, 3, 40, 6, PAL.sea2); R(ctx, 4, 3, 40, 1, PAL.sea3); R(ctx, 4, 13, 40, 3, PAL.gray2); R(ctx, 8, 5, 8, 4, PAL.sky2); R(ctx, 30, 5, 10, 4, PAL.sky2);
     for (const x of [8, 34]) { R(ctx, x, 15, 6, 4, PAL.gray0); P(ctx, x + 2, 16, PAL.gray2); } });
   t('tr_trek', ctx => { for (const x of [10, 24]) { R(ctx, x + 2, 8, 10, 8, PAL.earth1); R(ctx, x + 2, 8, 10, 1, PAL.earth2); R(ctx, x, 14, 14, 4, PAL.earth0); R(ctx, x + 4, 4, 6, 4, PAL.red); R(ctx, x + 4, 4, 6, 1, PAL.sun0); P(ctx, x + 6, 10, PAL.sun3); P(ctx, x + 8, 11, PAL.sun3); } });
