@@ -1,6 +1,9 @@
 // Does every line of text fit? Walks each scene's display list and checks every label against
-//   (a) the 360x640 screen, and
-//   (b) the panel behind it, when that panel tagged itself with __rect (Panel, panel(), the city plate).
+//   (a) the 360x640 screen, left/right AND top/bottom,
+//   (b) the box behind it, when that box tagged itself with __rect (Panel, panel(), Button faces, toasts, the HUD, the city
+//       plate, the mini-game cards): it must sit inside horizontally AND vertically, and
+//   (c) every other label at the same depth (overlap / touching).
+// Also visits every mini-game's READY card and result card (Workout per activity), Coffee, Otter, Travel and Share.
 // Scenes are visited with the longest content the game can produce (the longest city name, a long dish, etc).
 import puppeteer from 'puppeteer-core';
 const CHROME = (process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
@@ -26,16 +29,19 @@ await pg.evaluate(() => {
       return acc;
     };
     let ord = 0;
-    const texts = (list, ox, oy, acc, nested, idx) => {
+    const texts = (list, ox, oy, acc, nested, idx, pdepth = 0, masked = false) => {
       for (const o of list) {
         if (idx !== undefined) ord = idx;
         if (o.visible === false || (o.alpha ?? 1) < 0.05) continue;   /* a hidden container hides its children: the Pack tray stacks four pages in one place */
-        if (o.type === 'Container') { texts(o.list, ox + o.x, oy + o.y, acc, true); continue; }
+        const d = o.depth || pdepth;   /* a label in a container draws at the container's depth (a Button at 902 hosts its label at 902) */
+        if (o.type === 'Container') { texts(o.list, ox + o.x, oy + o.y, acc, true, undefined, d, masked || !!o.mask); continue; }
         const t = o.text;
         if (typeof t !== 'string' || !t.trim() || !o.visible || o.alpha < 0.05) continue;
-        const w = o.width * (o.scaleX ?? 1), h = o.height * (o.scaleY ?? 1);
+        const sx = o.scaleX ?? 1, sy = o.scaleY ?? 1, w = o.width * sx, h = o.height * sy;
+        /* BitmapText reports the line spacing under the last line as height: the visible glyphs end 2px x scale higher */
+        const gap = o.type === 'BitmapText' ? 2 * (o.fontSize / (o.font === 'pix7' ? 8 : 6)) * sy : 0;
         const left = ox + o.x - w * (o.originX ?? 0), top = oy + o.y - h * (o.originY ?? 0);
-        acc.push({ t, left, top, right: left + w, bottom: top + h, depth: o.depth, nested, order: ord });
+        acc.push({ t, left, top, right: left + w, bottom: top + h - gap, depth: d, nested, masked: masked || !!o.mask, order: ord });
       }
       return acc;
     };
@@ -66,12 +72,16 @@ await pg.evaluate(() => {
       for (const L of all) {
         /* a label inside a container may be scrolled off on purpose (the Pack tray, the Recipes grid): only loose labels are held to the screen */
         if (!L.nested && (L.left < -1 || L.right > W + 1)) out.push({ scene: key, text: L.t.slice(0, 44), why: 'off screen', box: [Math.round(L.left), Math.round(L.right)] });
+        /* past the top or bottom of the screen: loose labels, and labels in containers that are not masked scrollers */
+        if (!L.masked && !hidden(L) && (L.top < -1 || L.bottom > H + 1) && L.bottom > 0 && L.top < H) out.push({ scene: key, text: L.t.slice(0, 44), why: 'off screen (y)', box: [Math.round(L.top), Math.round(L.bottom)] });
         /* the panel a label belongs to: of the tagged rects under its middle, the one drawn closest beneath it */
         const mx = (L.left + L.right) / 2, my = (L.top + L.bottom) / 2;
         const host = rects.filter(r => my >= r.y && my <= r.y + r.h && mx >= r.x && mx <= r.x + r.w && (r.depth ?? 0) <= (L.depth ?? 0))
                           .sort((a, c) => (c.depth ?? 0) - (a.depth ?? 0) || a.w * a.h - c.w * c.h)[0];
-        if (host && (L.left < host.x - 1 || L.right > host.x + host.w + 1))
-          out.push({ scene: key, text: L.t.slice(0, 44), why: 'spills its panel', box: [Math.round(L.left), Math.round(L.right)], panel: [host.x, host.x + host.w] });
+        if (host && !hidden(L) && (L.left < host.x - 1 || L.right > host.x + host.w + 1))
+          out.push({ scene: key, text: L.t.slice(0, 44), why: 'spills its panel', box: [Math.round(L.left), Math.round(L.right)], panel: [Math.round(host.x), Math.round(host.x + host.w)] });
+        else if (host && !hidden(L) && (L.top < host.y - 1 || L.bottom > host.y + host.h + 1))
+          out.push({ scene: key, text: L.t.slice(0, 44), why: 'spills its panel (y)', box: [Math.round(L.top), Math.round(L.bottom)], panel: [Math.round(host.y), Math.round(host.y + host.h)] });
       }
     }
     return out;
@@ -106,10 +116,36 @@ for (const ev of ['museum', 'rain', 'airbnbcancel', 'taxibreakdown', 'otter']) {
     window.__nomad.goto('Event', { eventId: e, onDone: () => {} }); }, ev);
   await sleep(2600); await audit(`event:${ev}`, ['Event']);
 }
-for (const [key, payload] of [['Cooking', undefined], ['Casino', { cityName: 'Las Vegas', money: 3000 }], ['Workout', { activity: 'bands', city: 'Scottish Highlands', day: 3 }], ['Scuba', { city: 'roatan' }], ['Drone', { cityName: 'Scottish Highlands', level: 1 }], ['Laundry', {}], ['Airport', { gate: 'C21' }], ['Kite', { city: 'laventana' }], ['Work', { day: 3 }]]) {
-  await pg.evaluate(([k, p]) => window.__nomad.minigame(k, p), [key, payload]);
-  await sleep(1600); await audit(`game:${key}`, [key]);
+/* ---------- mini-games: the READY card, then (for frame games) the result card with the run's preview lines ---------- */
+const launch = (k, p, energy = 80) => pg.evaluate(([k, p, e]) => { const n = window.__nomad; const st = n.state();
+  n.goto(k, { energy: e, difficulty: 0.4, payload: p, onDone: r => { n.lastResult = r; },
+    preview: r => { try { return n.sim?.previewMinigame?.(st, k, r) ?? []; } catch { return []; } } }); }, [k, p, energy]);
+const finishCard = (k, score) => pg.evaluate(([k, sc]) => { const s = window.__nomad.game.scene.getScene(k); if (!s?.frame?.finish) return false; s.frame.finish(sc); return true; }, [k, score]);
+await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east'); n.autoPack('balanced'); });
+const GAMES = [['Cooking', undefined], ['Casino', { cityName: 'Las Vegas', money: 3000 }], ['Scuba', { city: 'roatan', cityName: 'Roatan' }],
+  ['Drone', { city: { id: 'highlands', name: 'Scottish Highlands', climate: 'alpine', hazard: 'rock', altitude: 300 }, cityName: 'Scottish Highlands', level: 1 }],
+  ['Laundry', { kit: true }], ['Airport', { gate: 'C21' }], ['Kite', { city: 'laventana' }], ['CarryOn', undefined], ['Work', { day: 3, pay: 2250, days: 5 }],
+  ...['bands', 'boulder', 'ferrata', 'trailrun', 'hike', 'swim', 'yoga'].map(a => ['Workout', { activity: a, city: 'Scottish Highlands', day: 3 }])];
+for (const [i, [key, payload]] of GAMES.entries()) {
+  const tag = `game:${key}${payload?.activity ? ':' + payload.activity : ''}`;
+  await launch(key, payload, i % 3 === 0 ? 30 : 80);   /* every third one tired, so the low-energy note is on the card */
+  await sleep(450); await audit(tag + ' intro', [key]);
+  await sleep(1300); await audit(tag + ' card', [key]);   /* Kite / Airport / CarryOn put up their own card after the flash */
+  if (await finishCard(key, i % 2 ? 97 : 35)) { await sleep(500); await audit(tag + ' result', [key]); }
 }
+/* the in-between card of a workout session, with the longest game name */
+await launch('Workout', { activity: 'bands', city: 'Lisbon', day: 3 }); await sleep(900);
+await pg.evaluate(() => { const s = window.__nomad.game.scene.getScene('Workout'); const meta = window.__nomad.review.workoutMeta; const long = Object.values(meta).map(m => m.name).sort((a, b) => b.length - a.length)[0];
+  s.frame.interlude('PERFECT!', 0x3ef0c8, [`${long.toUpperCase()}  100%`, 'game 1 of 3 done'], () => {}); });
+await sleep(500); await audit('game:Workout interlude', ['Workout']);
+/* ---------- Coffee, Otter, Travel, Share ---------- */
+await pg.evaluate(() => window.__nomad.goto('Coffee', { cityId: 'tokyo', day: 41 })); await sleep(1500); await audit('coffee a', ['Coffee']); await sleep(2200); await audit('coffee b', ['Coffee']);
+await pg.evaluate(() => window.__nomad.goto('Otter', { onDone: () => {} })); await sleep(1500); await audit('otter', ['Otter']);
+await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east'); n.autoPack('balanced'); n.depart(); n.travelFirst(); });
+await sleep(1400); await audit('travel a', ['Travel']); await sleep(2400); await audit('travel b', ['Travel']);
+await pg.evaluate(() => { const n = window.__nomad; n.newRun('orangecounty', 'east'); n.autoPack('balanced'); n.forceEnding('hospital'); });
+await sleep(2500); await audit('end', ['End', 'Share']);
+await pg.evaluate(() => window.__nomad.goto('Share', { back: 'Title' })); await sleep(1800); await audit('share', ['Share']);
 const uniq = new Map(); for (const f of found) uniq.set(`${f.at}|${f.text}|${f.why}`, f);
 const rows = [...uniq.values()];
 console.log(rows.length ? `${rows.length} text fit problem(s):` : 'every label fits');
