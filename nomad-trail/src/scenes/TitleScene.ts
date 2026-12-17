@@ -42,11 +42,14 @@ function buildLogo(scene: Phaser.Scene) {
   });
 }
 
-/** Twilight backdrop at half resolution (shown at 2x): banded dusk sky with dithered seams, stars, a striped setting
- *  sun, two mountain ridges, a lit skyline and the road the nomad walks. */
+/** Twilight backdrop at half resolution (shown at 2x), split into parallax layers that each tile seamlessly across
+ *  their 180 px width: the static sky (banded dusk, stars, a striped setting sun), a far ridge, a near ridge, a lit
+ *  skyline and the road the nomad walks. Returns the texture keys, back to front. */
+const WALK_PX_S = 32;
+const BG_W = 180, BG_H = 198, ROAD_Y = 184;
 function buildBackdrop(scene: Phaser.Scene) {
-  const W = 180, H = 198;
-  return px(scene, 'title_bg', W, H, ctx => {
+  const W = BG_W, H = BG_H;
+  const sky = px(scene, 'title_bg', W, H, ctx => {
     const r = rng(1408); const top = 14, sky = [PAL.night0, PAL.night1, PAL.night2, PAL.dusk0, PAL.dusk1, PAL.dusk2, PAL.dusk3, PAL.sun0, PAL.sun1];
     R(ctx, 0, 0, W, H, PAL.night0);
     const bh = 19; sky.forEach((c, i) => R(ctx, 0, top + i * bh, W, bh, c));
@@ -56,27 +59,34 @@ function buildBackdrop(scene: Phaser.Scene) {
     // setting sun: banded disc with the classic cut stripes in its lower half
     const sx = 90, sy = 160, sr = 28;
     for (let y = -sr; y <= 0; y++) { const half = Math.floor(Math.sqrt(sr * sr - y * y)); const c = y < -22 ? PAL.sun3 : y < -14 ? PAL.sun2 : y < -6 ? PAL.sun1 : PAL.sun0; const cut = y > -12 && ((y + 12) % 4 === 3); if (!cut) R(ctx, sx - half, sy + y, half * 2 + 1, 1, c); }
-    // far ridge, then the near ridge, each lit on its left slopes
-    const ridge = (base: number, amp: number, step: number, fill: number, lit: number, seed: number) => {
-      const rr = rng(seed); let h = amp / 2; const hs: number[] = [];
-      for (let x = 0; x < W; x++) { if (x % step === 0) h = Phaser.Math.Clamp(h + rr.int(-amp / 3, amp / 3), 2, amp); hs.push(h); }
-      for (let x = 0; x < W; x++) { const y0 = Math.round(base - (hs[x] + (hs[Math.min(W - 1, x + step)] - hs[x]) * ((x % step) / step))); R(ctx, x, y0, 1, H - y0, fill); const prev = x ? Math.round(base - (hs[x - 1] + (hs[Math.min(W - 1, x - 1 + step)] - hs[x - 1]) * (((x - 1) % step) / step))) : y0; if (y0 < prev) R(ctx, x, y0, 1, 2, lit); }
-    };
-    ridge(166, 26, 9, PAL.dusk1, PAL.dusk2, 7); ridge(174, 16, 6, PAL.dusk0, PAL.dusk1, 11);
-    // skyline: blocks with lit left edges, roof details and window grids
-    let x = 2; const base = 184;
-    while (x < W) {
-      const w = r.int(9, 20), h = r.int(12, 38); const y = base - h; const tall = h > 30;
+  });
+  // ridges, each lit on its left slopes; heights wrap around so the layer tiles (W is a multiple of both steps)
+  const ridge = (key: string, base: number, amp: number, step: number, fill: number, lit: number, seed: number) => px(scene, key, W, H, ctx => {
+    const rr = rng(seed); let h = amp / 2; const hs: number[] = [];
+    for (let x = 0; x < W; x++) { if (x % step === 0) h = Phaser.Math.Clamp(h + rr.int(-amp / 3, amp / 3), 2, amp); hs.push(h); }
+    const top = (x: number) => { const i = ((x % W) + W) % W; return Math.round(base - (hs[i] + (hs[(i + step) % W] - hs[i]) * ((i % step) / step))); };
+    for (let x = 0; x < W; x++) { const y0 = top(x); R(ctx, x, y0, 1, H - y0, fill); if (y0 < top(x - 1)) R(ctx, x, y0, 1, 2, lit); }
+  });
+  const far = ridge('title_far', 166, 26, 9, PAL.dusk1, PAL.dusk2, 7), near = ridge('title_near', 174, 16, 6, PAL.dusk0, PAL.dusk1, 11);
+  // skyline: blocks with lit left edges, roof details and window grids; the last block stops short of the seam
+  const city = px(scene, 'title_city', W, H, ctx => {
+    const r = rng(1409); let x = 2; const base = ROAD_Y;
+    while (x < W - 6) {
+      const w = Math.min(r.int(9, 20), W - x), h = r.int(12, 38); const y = base - h; const tall = h > 30;
       R(ctx, x, y, w, h, PAL.night1); R(ctx, x, y, 1, h, PAL.night2); R(ctx, x, y, w, 1, PAL.night2);
       if (tall && r.chance(0.6)) { R(ctx, x + Math.floor(w / 2), y - 6, 1, 6, PAL.night1); P(ctx, x + Math.floor(w / 2), y - 7, PAL.red); }
-      else if (r.chance(0.4)) { R(ctx, x + 2, y - 3, 5, 3, PAL.night1); R(ctx, x + 3, y - 4, 3, 1, PAL.night2); }
+      else if (r.chance(0.4) && w >= 8) { R(ctx, x + 2, y - 3, 5, 3, PAL.night1); R(ctx, x + 3, y - 4, 3, 1, PAL.night2); }
       for (let wy = y + 3; wy < base - 3; wy += 4) for (let wx = x + 2; wx < x + w - 2; wx += 3) if (r.chance(0.32)) R(ctx, wx, wy, 1, 2, r.chance(0.8) ? PAL.sun2 : PAL.sky2);
       x += w + r.int(1, 3);
     }
-    // the road: kerb, asphalt with dashes, verge
+  });
+  // the road: kerb, asphalt with dashes (period 10 divides W), verge
+  const road = px(scene, 'title_road', W, H, ctx => {
+    const base = ROAD_Y;
     R(ctx, 0, base, W, 1, PAL.night2); R(ctx, 0, base + 1, W, 10, PAL.night1); for (let dx = 2; dx < W; dx += 10) R(ctx, dx, base + 6, 5, 1, PAL.gray1);
     R(ctx, 0, base + 11, W, 1, PAL.night2); R(ctx, 0, base + 12, W, H - base - 12, PAL.night0); checker(ctx, 0, base + 12, W, 2, PAL.night1);
   });
+  return { sky, layers: [far, near, city, road] };
 }
 /** A small pixel cloud: lit top, dusk body, warm underside. */
 function buildCloud(scene: Phaser.Scene, key: string, w: number, seed: number) {
@@ -92,19 +102,22 @@ function buildCloud(scene: Phaser.Scene, key: string, w: number, seed: number) {
 /** Title: twilight backdrop, pixel logo, the nomad on the road, New Run / Continue / Passport / Recipes, mute. */
 export class TitleScene extends Phaser.Scene {
   static KEY = 'Title';
-  private clouds: Phaser.GameObjects.Image[] = []; private logo?: Phaser.GameObjects.Image; private walker?: Phaser.GameObjects.Sprite; private stars: Phaser.GameObjects.Rectangle[] = []; private t0 = 0;
+  private clouds: Phaser.GameObjects.Image[] = []; private logo?: Phaser.GameObjects.Image; private walker?: Phaser.GameObjects.Sprite; private stars: Phaser.GameObjects.Rectangle[] = []; private t0 = 0; private para: { ts: Phaser.GameObjects.TileSprite; spd: number; off: number }[] = [];
   constructor() { super(TitleScene.KEY); }
   create() {
-    this.clouds = []; this.stars = []; this.t0 = this.time.now;
+    this.clouds = []; this.stars = []; this.para = []; this.t0 = this.time.now;
     rect(this, 0, 0, GAME_W, GAME_H, PAL.night0);
-    this.add.image(0, 0, buildBackdrop(this)).setOrigin(0).setScale(2);
+    const bg = buildBackdrop(this); this.add.image(0, 0, bg.sky).setOrigin(0).setScale(2);
+    /* parallax, in screen px per second: the road moves exactly as fast as the nomad's planted foot travels back
+     * (4 texture px per half stride: 2 frames at 8 fps, shown at 2x = 32 px/s), the rest slower with distance */
+    bg.layers.forEach((key, i) => this.para.push({ ts: this.add.tileSprite(0, 0, BG_W, BG_H, key).setOrigin(0).setScale(2), spd: [2, 5, 10, WALK_PX_S][i], off: 0 }));
     const rr = rng(77);
     for (let i = 0; i < 9; i++) { const s = this.add.rectangle(rr.int(4, 176) * 2, rr.int(16, 60) * 2, 2, 2, PAL.white).setOrigin(0); (s as any).ph = rr.next() * 6; this.stars.push(s); }
     for (let i = 0; i < 5; i++) { const w = 16 + (i % 3) * 8; const key = buildCloud(this, 'title_cloud' + i, w, 31 + i); const y = [270, 280, 288, 274, 284][i];   /* low cloud over the sun, under the plate */
       const c = this.add.image(rr.int(0, 180) * 2, y, key).setOrigin(0, 0.5).setScale(2).setAlpha(0.85); (c as any).spd = 3 + i * 2; (c as any).fx = c.x; this.clouds.push(c); }
     const hook = (window as any).__nomadArt?.titleArt; if (hook) { try { hook(this); } catch {} }
     // the nomad and the suitcase, walking the road home
-    if (this.textures.exists('nomad_suitcase')) { this.walker = this.add.sprite(120, 383, 'nomad_suitcase').setOrigin(0.5, 1).setScale(2).setDepth(3); if (this.anims.exists('nomad_suitcase_walk')) this.walker.play('nomad_suitcase_walk'); }
+    if (this.textures.exists('nomad_suitcase')) { this.walker = this.add.sprite(150, 383, 'nomad_suitcase').setOrigin(0.5, 1).setScale(2).setDepth(3); if (this.anims.exists('nomad_suitcase_walk')) this.walker.play('nomad_suitcase_walk'); }
     this.logo = this.add.image(180, 30, buildLogo(this)).setOrigin(0.5, 0).setScale(2).setDepth(4);
     // the tagline sits on its own plate: the sky behind it has clouds drifting through
     { const tagW = 296, m = measureText(STRINGS.ui.tagline, 8, tagW - 2 * (PAD + 6)); const ph = m.h + 2 * PAD + 10, py = 200;
@@ -146,7 +159,7 @@ export class TitleScene extends Phaser.Scene {
     const k = (t - this.t0) / 1000;
     if (this.logo) this.logo.y = 30 + Math.round(Math.sin(k * 1.7)) * 2;   /* bobs in whole 2 px steps, so the pixels never smear */
     for (const s of this.stars) s.setAlpha(Math.sin(k * 2 + (s as any).ph) > 0.3 ? 1 : 0.25);
-    if (this.walker) { this.walker.x += 14 * dt / 1000; if (this.walker.x > GAME_W + 30) this.walker.x = -30; this.walker.x = Math.round(this.walker.x * 2) / 2; }
+    for (const l of this.para) { l.off = (l.off + l.spd * dt / 1000) % (BG_W * 2); l.ts.tilePositionX = Math.floor(l.off / 2); }   // whole texture px: crisp pixels
     const now = `${Audio.unlocked}/${Audio.muted}`; if (now !== this.audioWas) { this.audioWas = now; this.syncAudio?.(); }   /* whoever unlocked the sound, the icon and hint follow */
   }
   private resume(saved: RunState) {
