@@ -70,6 +70,7 @@
     display: flex; align-items: center; justify-content: center;
     padding: .4rem 1rem;
     perspective: 2600px;          /* on the stage, not the book: the book itself is transformed */
+    touch-action: pan-y pinch-zoom;   /* we take the horizontal drag; zooming stays the browser's */
     perspective-origin: 50% 50%;
     min-height: 0;
   }
@@ -134,7 +135,7 @@
   }
   body.single .leaf { left: 0; width: 100%; }
   .leaf.live { display: block; }
-  .leaf.animate { transition: transform var(--turn) var(--ease); }
+  .leaf.animate { transition: transform var(--dur, var(--turn)) var(--ease); }
   .face {
     position: absolute; inset: 0;
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
@@ -148,12 +149,13 @@
   .face::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(90deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.10) 14%, rgba(255,255,255,.05) 55%, rgba(0,0,0,0) 100%);
-    opacity: 0; transition: opacity var(--turn) var(--ease);
+    opacity: var(--lit, 0);
   }
   .face.back::after {
     background: linear-gradient(270deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.10) 14%, rgba(255,255,255,.05) 55%, rgba(0,0,0,0) 100%);
   }
-  .leaf.lit .face::after { opacity: 1; }
+  /* Only a released turn eases; under the finger it must not lag behind by even a frame. */
+  .leaf.animate .face::after { transition: opacity var(--dur, var(--turn)) var(--ease); }
 
   /* ---- controls -------------------------------------------------------------------------------- */
   .tap { position: absolute; top: 0; bottom: 0; width: 34%; z-index: 9; cursor: pointer; border: 0; background: none; padding: 0; }
@@ -204,7 +206,7 @@
   .hint.gone { opacity: 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .book, .leaf.animate, .face::after { transition-duration: 1ms !important; }
+    .book, .leaf.animate, .leaf.animate .face::after { transition-duration: 1ms !important; }
   }
   @media (max-width: 500px) {
     header { padding-bottom: .35rem; }
@@ -232,7 +234,7 @@
   </div>
   <button class="tap prev" id="prev" aria-label="Previous page"><span>&#8249;</span></button>
   <button class="tap next" id="next" aria-label="Next page"><span>&#8250;</span></button>
-  <div class="hint" id="hint">Tap the edges or swipe</div>
+  <div class="hint" id="hint">Drag the page, or tap the edges</div>
 </div>
 
 <footer>
@@ -314,19 +316,24 @@
      Forward: the sheet starts flat on the right and swings to -180deg about the spine, landing on
      the left. Backward is the identical sheet run the other way, so both directions share one
      element and one transform. The pages underneath are swapped to their destination BEFORE the
-     turn starts, which is what makes the next page appear from under the lifting sheet.          */
-  function go(dir) {
+     turn starts, which is what makes the next page appear from under the lifting sheet.
+
+     A turn is three steps rather than one animation, so that a finger can drive it: begin() poses
+     the sheet, at() puts it at any point between flat and over, and land() eases out whatever is
+     left. Tapping an edge is just begin() followed immediately by land().                       */
+  var turning = null;
+
+  // Pose the sheet at its start and swap the pages underneath. Returns null when there is nowhere
+  // to go, or nothing to draw on the sheet.
+  function begin(dir) {
     var to = view + dir;
-    if (busy || to < 0 || to >= views()) return;
-    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (to < 0 || to >= views()) return null;
 
     var front = dir > 0 ? R(view) : R(to);
     var back  = dir > 0 ? L(to)   : L(view);
     if (!spread) { front = dir > 0 ? page : page - 1; back = dir > 0 ? page + 1 : page; }
+    if (!front && !back) return null;
 
-    if (reduced || (!front && !back)) { view = to; paint(); return; }
-
-    busy = true;
     setImg(faceF, front);
     setImg(faceB, back);
 
@@ -339,45 +346,85 @@
       setImg(sideR, dir > 0 ? page + 1 : page - 1);
     }
 
+    var t = { dir: dir, to: to, p: 0, done: false };
+    leaf.classList.remove("animate");
     leaf.classList.add("live");
-    leaf.classList.remove("animate", "lit");
-    leaf.style.transform = "rotateY(" + (dir > 0 ? 0 : -180) + "deg)";
-    void leaf.offsetWidth;                       // commit the start pose before transitioning
-    leaf.classList.add("animate", "lit");
-    leaf.style.transform = "rotateY(" + (dir > 0 ? -180 : 0) + "deg)";
+    leaf.style.removeProperty("--dur");
+    at(t, 0);
+    void leaf.offsetWidth;                     // commit the start pose before anything transitions
+    turning = t;
+    return t;
+  }
 
-    var done = function (settle) {
-      leaf.removeEventListener("transitionend", done);
-      clearTimeout(timer);
-      leaf.classList.remove("live", "animate", "lit");
-      leaf.style.transform = "";
-      abort = null;
-      busy = false;
-      if (settle !== false) { view = to; paint(); }
-    };
-    abort = function () { done(false); };
-    leaf.addEventListener("transitionend", done);
+  // 0 = lying flat where it started, 1 = fully over. The light peaks early and holds, the way a
+  // real page flares as it lifts off the stack rather than at the end of its arc.
+  function at(t, p) {
+    t.p = p;
+    leaf.style.transform = "rotateY(" + (t.dir > 0 ? -180 * p : -180 + 180 * p) + "deg)";
+    leaf.style.setProperty("--lit", Math.min(1, p * 4).toFixed(3));
+  }
+
+  function settle(t, commit) {
+    if (!t || t.done) return;
+    t.done = true;
+    leaf.removeEventListener("transitionend", t.onEnd);
+    clearTimeout(t.timer);
+    leaf.classList.remove("live", "animate");
+    leaf.style.transform = "";
+    leaf.style.removeProperty("--lit");
+    leaf.style.removeProperty("--dur");
+    turning = null;
+    busy = false;
+    if (commit) view = t.to;
+    paint();                                   // always: begin() moved the pages underneath
+  }
+
+  // Ease out the rest of the arc, either over or back. ms shortens the trip when the finger has
+  // already done most of the work.
+  function land(commit, ms) {
+    var t = turning;
+    if (!t) return;
+    var target = commit ? 1 : 0;
+    if (Math.abs(target - t.p) < 0.004) { settle(t, commit); return; }
+
+    busy = true;
+    if (ms != null) leaf.style.setProperty("--dur", Math.round(ms) + "ms");
+    leaf.classList.add("animate");
+    void leaf.offsetWidth;
+    at(t, target);
+
+    t.onEnd = function (e) { if (!e || e.propertyName === "transform") settle(t, commit); };
+    leaf.addEventListener("transitionend", t.onEnd);
     // transitionend is not guaranteed: a backgrounded tab can swallow it and leave the book stuck
     // mid-turn with the leaf covering a page. The fallback is read from the element's own duration
     // rather than hardcoded, or it fires early and cuts the animation short whenever --turn changes.
-    var ms = (parseFloat(getComputedStyle(leaf).transitionDuration) || 0.82) * 1000;
-    var timer = setTimeout(done, ms + 500);
+    var d = (parseFloat(getComputedStyle(leaf).transitionDuration) || 0.82) * 1000;
+    t.timer = setTimeout(function () { settle(t, commit); }, d + 500);
   }
 
-  // Abandon a turn in progress and settle on wherever it was heading. Dragging the scrubber used to
-  // be swallowed while the leaf was mid-flip, so the slider snapped back under your finger.
-  var abort = null;
+  function go(dir) {
+    if (busy || turning) return;
+    var to = view + dir;
+    if (to < 0 || to >= views()) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { view = to; paint(); return; }
+    if (!begin(dir)) { view = to; paint(); return; }
+    land(true);
+  }
+
+  // Abandon whatever is in flight and stay where we are. Dragging the scrubber used to be swallowed
+  // while the leaf was mid-flip, so the slider snapped back under your finger.
   function cancel() {
-    if (abort) abort();
+    drag = null;
+    if (turning) settle(turning, false);
   }
 
   // A scrub is a cut, not a turn: you are looking for a page, not reading through to it. Only the
-  // arrows, the edge taps and swipes animate.
+  // arrows, the edge taps and the drag animate.
   function jump(p, animate) {
     p = Math.max(1, Math.min(TOTAL, p | 0));
     var v = viewOf(p);
-    if (v === view && !busy) { scrub.value = page; return; }
-    if (animate && !busy && Math.abs(v - view) === 1) { go(v > view ? 1 : -1); return; }
+    if (v === view && !busy && !turning) { scrub.value = page; return; }
+    if (animate && !busy && !turning && Math.abs(v - view) === 1) { go(v > view ? 1 : -1); return; }
     cancel();
     view = v;
     paint();
@@ -403,8 +450,13 @@
   }
 
   /* ---- input ------------------------------------------------------------------------------------ */
-  document.getElementById("prev").addEventListener("click", function () { go(-1); });
-  document.getElementById("next").addEventListener("click", function () { go(1); });
+  // A drag that ends over an edge button must not also arrive as a click and turn a second page.
+  var swallowTap = false;
+  function onTap(fn) {
+    return function () { if (swallowTap) { swallowTap = false; return; } fn(); };
+  }
+  document.getElementById("prev").addEventListener("click", onTap(function () { go(-1); }));
+  document.getElementById("next").addEventListener("click", onTap(function () { go(1); }));
   scrub.addEventListener("input", function () { jump(+scrub.value, false); });
 
   document.addEventListener("keydown", function (e) {
@@ -415,18 +467,63 @@
     else if (e.key === "End") { e.preventDefault(); jump(TOTAL, false); }
   });
 
-  var sx = 0, sy = 0, tracking = false;
+  /* ---- dragging the page ------------------------------------------------------------------------
+     The sheet tracks the finger instead of waiting for the gesture to finish: rotation is simply
+     how far across the leaf you have dragged, in either direction. Letting go eases out whatever
+     arc is left, over or back, decided by how far you got and how fast you were still moving. */
+  var drag = null;
+  var SLOP = 8;          // px before we decide this is a page turn and not a tap or a scroll
+  var FLICK = 0.35;      // px/ms that carries the page over however far it got
+
   stage.addEventListener("touchstart", function (e) {
-    if (e.touches.length !== 1) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+    if (e.touches.length !== 1) { drag = null; return; }
+    cancel();            // a tap-driven turn still in flight hands control to the finger
+    var t = e.touches[0];
+    drag = { ox: t.clientX, oy: t.clientY, x0: 0, x: t.clientX, ts: e.timeStamp, vx: 0, axis: 0, turn: null };
   }, { passive: true });
-  stage.addEventListener("touchend", function (e) {
-    if (!tracking) return;
-    tracking = false;
-    var t = e.changedTouches[0];
-    var dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx < 0 ? 1 : -1);
-  }, { passive: true });
+
+  stage.addEventListener("touchmove", function (e) {
+    if (!drag || e.touches.length !== 1) return;
+    var t = e.touches[0];
+
+    if (!drag.axis) {
+      var dx = t.clientX - drag.ox, dy = t.clientY - drag.oy;
+      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+      if (Math.abs(dy) >= Math.abs(dx)) { drag = null; return; }   // vertical: not ours
+      drag.axis = 1;
+      swallowTap = true;
+      drag.turn = begin(dx < 0 ? 1 : -1);        // left turns forward, right turns back
+      if (!drag.turn) { drag = null; return; }   // first or last page: nothing to lift
+      drag.x0 = t.clientX;                       // measure the arc from where the turn began
+    }
+
+    e.preventDefault();                          // ours now, so the page must not rubber-band
+    var dt = e.timeStamp - drag.ts;
+    if (dt > 0) drag.vx = (t.clientX - drag.x) / dt;
+    drag.x = t.clientX;
+    drag.ts = e.timeStamp;
+
+    var across = (t.clientX - drag.x0) * (drag.turn.dir > 0 ? -1 : 1);
+    var w = leaf.offsetWidth || book.offsetWidth || 1;
+    at(drag.turn, Math.max(0, Math.min(1, across / w)));
+  }, { passive: false });
+
+  function release() {
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    if (!d.turn) return;
+
+    // Positive velocity means the finger was still carrying the page over when it lifted.
+    var v = d.vx * (d.turn.dir > 0 ? -1 : 1);
+    var over = v > FLICK ? true : v < -FLICK ? false : d.turn.p > 0.5;
+
+    var base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--turn")) || 820;
+    var left = Math.abs((over ? 1 : 0) - d.turn.p);
+    land(over, Math.max(140, base * left * 1.1));
+  }
+  stage.addEventListener("touchend", release, { passive: true });
+  stage.addEventListener("touchcancel", release, { passive: true });
 
   window.addEventListener("resize", mode);
   window.addEventListener("orientationchange", mode);

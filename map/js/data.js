@@ -487,7 +487,7 @@ const cities = [
     duration: '16 days',
     islandImg: './images/nepal.png',
     blog: './posts/kathmandu.md',
-    blogTitle: 'Kathmandu',
+    blogTitle: 'Nepal',
     size: 180,
     year: 2026
   },
@@ -510,7 +510,6 @@ const cities = [
   },
   {
     name: 'Orange County',
-    subtitle: 'Here now',
     dates: 'Dec 5th - Dec 25th',
     duration: '21 days',
     islandImg: './images/orange_county.png',
