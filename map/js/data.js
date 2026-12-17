@@ -438,6 +438,8 @@ const cities = [
     dates: 'Aug 24th - Sep 26th',
     duration: '34 days',
     islandImg: './images/innsbruck.png',
+    blog: './posts/austria.md',
+    blogTitle: 'Austria',
     size: 180,
     year: 2026
   },
@@ -504,6 +506,15 @@ const cities = [
     duration: '5 days',
     islandImg: './images/NY.png',
     size: 200,
+    year: 2026
+  },
+  {
+    name: 'Orange County',
+    subtitle: 'Here now',
+    dates: 'Dec 5th - Dec 25th',
+    duration: '21 days',
+    islandImg: './images/orange_county.png',
+    size: 140,
     year: 2026
   },
 ];
