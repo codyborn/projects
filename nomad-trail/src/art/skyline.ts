@@ -753,7 +753,7 @@ function clouds(ctx: Ctx, w: number, r: ReturnType<typeof rng>, n: number, tod: 
 /** Pixel vehicles: 64x32 at 1x, shown at 2x, wheels (or keel, or soles) on the bottom row. Shapes are filled first and given a 1 px ink
  *  outline, then the details go on top; light from the top-left. Frame 1 is the animation alternate (wheel spokes, beacon, stride, wake). */
 function wheel(ctx: Ctx, cx: number, cy: number, rad: number, frame: 0 | 1) { circle(ctx, cx, cy, rad, PAL.ink); circle(ctx, cx, cy, rad - 1, PAL.gray0); if (rad >= 3) { circle(ctx, cx, cy, rad - 2, PAL.gray1); P(ctx, cx - 1, cy - 1, PAL.gray2); } P(ctx, cx + (frame ? 1 : -1), cy + (frame ? -1 : 1), PAL.ink); P(ctx, cx, cy, PAL.gray2); }
-const TRAIN_COACHES = 3, COACH_W = 29, COACH_STEP = 31;   /* three coaches behind the two-car unit: five cars */
+const TRAIN_COACHES = 8, COACH_W = 29, COACH_STEP = 31;   /* eight coaches behind the two-car unit: ten cars */
 function vehicleTexture(scene: Phaser.Scene, transport: TravelTransport, tod: TimeOfDay, frame: 0 | 1): string {
   const key = `tv3_${transport}_${tod}_${frame}`; if (scene.textures.exists(key)) return key;
   const dark = tod !== 'day', glass = dark ? PAL.night2 : PAL.night3, lit = PAL.sun3, glint = dark ? PAL.night3 : PAL.sky2; const TRAIN_OFF = transport === 'train' ? TRAIN_COACHES * COACH_STEP : 0; const W2 = 64 + TRAIN_OFF, H2 = 32;
