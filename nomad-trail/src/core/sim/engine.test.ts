@@ -380,7 +380,7 @@ describe('city loop, minigames, endings', () => {
   });
   it('ends in hospital at 0 health, flies home at 0 mood, runs out at day 366, wins on the return home, and names the cause', () => {
     const s = { ...packed(), phase: 'city' as const, cityId: 'lisbon', log: [...packed().log, { day: 40, city: 'lisbon', text: 'Food poisoning: Day 40, Lisbon. Something you ate has opinions.' }] };
-    const h = Sim.checkEnding({ ...s, health: 0 }); expect(h?.kind).toBe('hospital'); expect(h?.cause).toMatch(/^Hospitalised in Lisbon after food poisoning, day \d+$/);
+    const h = Sim.checkEnding({ ...s, health: 0 }); expect(h?.kind).toBe('hospital'); expect(h?.cause).toMatch(/^Hospitalized in Lisbon after food poisoning, day \d+$/);
     expect(Sim.checkEnding({ ...s, mood: 0 })?.cause).toMatch(/^Flew home from Lisbon on day \d+, mood zero$/);
     expect(Sim.checkEnding({ ...s, day: 366 })?.cause).toMatch(/^Ran out of days in Lisbon, \d of 5 continents$/);
     const b = Sim.checkEnding({ ...s, money: -OVERDRAFT - 1 }); expect(b?.kind).toBe('broke'); expect(b?.cause).toMatch(/^Broke in Lisbon on day \d+, \$\d+ in the hole$/);

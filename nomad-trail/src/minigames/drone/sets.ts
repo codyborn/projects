@@ -3,7 +3,7 @@
 import { PAL } from '../../core/palette';
 import type { City } from '../../core/types';
 
-export type SetId = 'coast' | 'city' | 'mountain' | 'desert' | 'jungle' | 'ice';
+export type SetId = 'coast' | 'city' | 'mountain' | 'desert' | 'mojave' | 'jungle' | 'forest' | 'ice' | 'glacier';
 export type HazardKind = 'gull' | 'kiteline' | 'spray' | 'crane' | 'pigeon' | 'laundry' | 'eagle' | 'cliff' | 'cable' | 'updraft' | 'dust' | 'toucan' | 'plume' | 'mist' | 'geyser' | 'gust' | 'steam' | 'balloon';
 export type PropKind = 'palm' | 'umbrella' | 'cactus' | 'camel' | 'pine' | 'hut' | 'canopy' | 'vent' | 'rock' | 'antenna' | 'tank' | 'boat';
 export type TerrainKind = 'flat' | 'roofs' | 'jagged' | 'dunes' | 'hills' | 'lava';
@@ -24,18 +24,24 @@ export const SETS: Record<SetId, DroneSet> = {
   city:     { id: 'city', name: 'THE CITY', tagline: 'rooftops, cranes, laundry, pigeons, a balloon', sky: [PAL.night3, PAL.dusk3], far: PAL.night2, farDark: PAL.night1, ground: PAL.gray0, groundDark: PAL.ink, terrain: 'roofs', hazards: ['pigeon', 'crane', 'laundry', 'pigeon', 'balloon'], props: ['antenna', 'tank'] },
   mountain: { id: 'mountain', name: 'THE MOUNTAINS', tagline: 'updrafts, cliffs, eagles, a cable car', sky: [PAL.sky0, PAL.sky2], far: PAL.gray1, farDark: PAL.gray0, ground: PAL.grass0, groundDark: PAL.earth0, terrain: 'jagged', hazards: ['eagle', 'cliff', 'updraft', 'cable', 'balloon'], props: ['pine', 'rock', 'hut'] },
   desert:   { id: 'desert', name: 'THE DESERT', tagline: 'dust devils, kites on the lagoon, dawn balloons', sky: [PAL.sun1, PAL.sun3], far: PAL.earth2, farDark: PAL.earth1, ground: PAL.sun2, groundDark: PAL.earth2, terrain: 'dunes', hazards: ['dust', 'kiteline', 'updraft', 'gull', 'balloon', 'balloon'], props: ['cactus', 'camel', 'rock'] },
+  /* the American desert: no lagoon to kite on, no gulls, no camels */
+  mojave:   { id: 'mojave', name: 'THE DESERT', tagline: 'dust devils, updrafts, dawn balloons', sky: [PAL.sun1, PAL.sun3], far: PAL.earth2, farDark: PAL.earth1, ground: PAL.sun2, groundDark: PAL.earth2, terrain: 'dunes', hazards: ['dust', 'updraft', 'balloon', 'dust', 'balloon'], props: ['cactus', 'rock', 'rock'] },
   jungle:   { id: 'jungle', name: 'THE JUNGLE', tagline: 'toucans, mist, spray off the falls', sky: [PAL.grass1, PAL.grass3], far: PAL.grass0, farDark: PAL.night2, ground: PAL.grass1, groundDark: PAL.grass0, terrain: 'hills', water: PAL.sea3, hazards: ['toucan', 'plume', 'mist', 'toucan'], props: ['canopy', 'canopy', 'hut'] },
+  /* Asian forest and falls: toucans only live in the Americas */
+  forest:   { id: 'forest', name: 'THE FOREST', tagline: 'mist, eagles, spray off the falls', sky: [PAL.grass1, PAL.grass3], far: PAL.grass0, farDark: PAL.night2, ground: PAL.grass1, groundDark: PAL.grass0, terrain: 'hills', water: PAL.sea3, hazards: ['mist', 'plume', 'eagle', 'mist'], props: ['canopy', 'canopy', 'hut'] },
   ice:      { id: 'ice', name: 'FIRE AND ICE', tagline: 'geysers, steam, gusts that shove you up and down', sky: [PAL.night2, PAL.sky2], far: PAL.gray2, farDark: PAL.gray1, ground: PAL.gray0, groundDark: PAL.ink, terrain: 'lava', water: PAL.sky3, hazards: ['geyser', 'gust', 'steam', 'geyser'], props: ['vent', 'rock'] },
+  /* a glacier lagoon: icebergs and wind, no geysers and no lava (that is the Reykjavik side of the island) */
+  glacier:  { id: 'glacier', name: 'THE GLACIER', tagline: 'icebergs, gusts that shove you up and down, a black-sand beach', sky: [PAL.night2, PAL.sky2], far: PAL.gray2, farDark: PAL.gray1, ground: PAL.gray0, groundDark: PAL.ink, terrain: 'flat', water: PAL.sky3, hazards: ['gust', 'mist', 'gust', 'balloon'], props: ['rock'] },
 };
 
 /** Cities whose landscape is not what the hazard / climate would suggest. */
 const BY_ID: Record<string, SetId> = {
-  dakhla: 'desert', lasvegas: 'desert', joshuatree: 'desert',
-  reykjavik: 'ice', patagonia: 'ice',
-  iguazu: 'jungle', roatan: 'jungle', chiangmai: 'jungle',
+  dakhla: 'desert', lasvegas: 'mojave', joshuatree: 'mojave',
+  reykjavik: 'ice', jokulsarlon: 'glacier', patagonia: 'mountain',
+  iguazu: 'jungle', roatan: 'coast', chiangmai: 'forest', nikko: 'mountain',
   laventana: 'coast', lapaz: 'coast', hyeres: 'coast', miami: 'coast', orangecounty: 'coast',
   montreal: 'city', casablanca: 'city', santiago: 'city',
-  granada: 'mountain', highlands: 'mountain',
+  granada: 'mountain', highlands: 'mountain', sintra: 'forest',   /* fog on a green ridge: not rooftops and cranes */
 };
 
 /** Which set a city flies. Explicit table first; then alpine / high / rocky = mountain, waves = coast, hot mosquitoes = jungle,

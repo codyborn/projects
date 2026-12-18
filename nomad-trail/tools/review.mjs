@@ -36,7 +36,15 @@ for (const [key, data, file, wait] of [['Kite', { energy: 80, difficulty: 0.4, p
 // ---- 4. the page
 const byCity = id => { const c = R.cities.find(x => x.id === id); return (c?.dishes || []).map(did => R.dishes.find(d => d.id === did)).filter(Boolean); };   // the city's menu, not the dish's home town
 const poolFor = (activity, cityId) => { if (activity === 'ferrata') return ['ferrata (Zeke\'s Peak climb)']; if (activity === 'kite') return ['kiteboarding (Kite game)']; let p = R.pools[activity] || R.pools.bands || []; if (R.dense.includes(cityId) && (activity === 'trailrun' || activity === 'bands')) p = ['cityrun', ...p]; return p; };
-const cityEvents = c => R.events.filter(e => e.requiresCity === c.id || (e.requiresClimate && e.requiresClimate.includes(c.climate)) || (e.requiresOutdoorsy && c.outdoorsy) || (e.requiresActivity && e.requiresActivity.some(a => c.activities.includes(a)))).map(e => e.id);
+/* mirrors cityGate() in src/core/sim/events.ts: the events with a setting gate that this city passes */
+const GATE_KEYS = ['requiresCity', 'requiresCities', 'excludeCities', 'requiresCountries', 'excludeCountries', 'requiresClimate', 'requiresOutdoorsy', 'requiresTown', 'requiresActivity', 'requiresSeaSwim', 'requiresMountains', 'requiresWildlife', 'requiresEnglish', 'requiresNonEnglish', 'requiresRemote', 'excludeRemote', 'excludeArid', 'requiresLodging'];
+const gateOk = (e, c) => (!e.requiresCity || e.requiresCity === c.id) && (!e.requiresCities || e.requiresCities.includes(c.id)) && !(e.excludeCities || []).includes(c.id)
+  && (!e.requiresCountries || e.requiresCountries.includes(c.country)) && !(e.excludeCountries || []).includes(c.country)
+  && (!e.requiresClimate || e.requiresClimate.includes(c.climate) || (c.eventWeights?.[e.id] ?? 0) > 0) && (!e.requiresOutdoorsy || c.outdoorsy) && (!e.requiresTown || !c.outdoorsy)
+  && (!e.requiresActivity || e.requiresActivity.some(a => c.activities.includes(a))) && (!e.requiresSeaSwim || c.seaSwim) && (!e.requiresMountains || c.mountains) && (!e.requiresWildlife || c.wildlife)
+  && (!e.requiresEnglish || c.english) && (!e.requiresNonEnglish || !c.english) && (!e.requiresRemote || c.remote) && (!e.excludeRemote || !c.remote) && (!e.excludeArid || !c.arid) && (!e.requiresSmall || c.remote || c.village) && (!e.excludeSmall || !(c.remote || c.village))
+  && (!e.requiresLodging || e.requiresLodging.includes(c.lodgings?.[0]?.id));
+const cityEvents = c => R.events.filter(e => GATE_KEYS.some(k => e[k] !== undefined) && gateOk(e, c)).map(e => e.id);
 const cityCard = c => `<section class="city" id="${c.id}"><h2>${esc(c.name)} <small>${esc(c.country)} · ${c.region} · ${c.climate}${c.hero ? ' · ★ hero' : ''}${c.outdoorsy ? ' · outdoorsy' : ''}${c.radon ? ' · radon ' + c.radon : ''} · $${c.costPerDay}/day · stay ${c.minStay}–${c.suggestedStay}d</small></h2>
 <p class="blurb">${esc(c.blurb)}</p>
 <div class="row"><figure><img src="img/sky-${c.id}-day.png" alt=""><figcaption>day</figcaption></figure><figure><img src="img/sky-${c.id}-dusk.png" alt=""><figcaption>dusk</figcaption></figure></div>

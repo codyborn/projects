@@ -40,19 +40,28 @@ export function pickBoss(city: Partial<City> | undefined | null, set: SetId): Bo
     case 'mexico': case 'southamerica': return 'quetzal';
     case 'europe': case 'alps': return 'dragon';
     case 'africa': return 'anubis';
-    case 'asia': return 'kaiju';
+    case 'asia': return KAIJU_COUNTRIES.has(city.country ?? '') ? 'kaiju' : 'dragon';   /* the kaiju is a Japan and Korea thing; Thailand and India get a wyrm */
     case 'himalaya': return 'dragon';
     default: return set === 'jungle' ? 'quetzal' : set === 'desert' ? 'anubis' : 'gull';
   }
 }
 
-/** Dragons differ by where you meet them: scales, fire and a name of their own. */
-export interface DragonSkin { name: string; body: number; belly: number; fire: number; }
+const KAIJU_COUNTRIES = new Set(['Japan', 'South Korea']);
+/** The kaiju's name and line where it surfaces: a bay only where there is one, and Tokyo's plan named as Tokyo's. */
+export function kaijuLines(city?: Partial<City> | null): { name: string; blurb: string } {
+  const name = city?.coast ? 'THE THING IN THE BAY' : city?.outdoorsy ? 'THE THING IN THE HILLS' : 'THE THING IN THE RIVER';
+  const blurb = !city?.name || city.id === 'tokyo' ? BOSSES.kaiju.blurb : `Tokyo has an evacuation plan for this. ${city.name} does not.`;
+  return { name, blurb };
+}
+/** Dragons differ by where you meet them: scales, fire, a name and a line of their own (no cathedral on a glacier). */
+export interface DragonSkin { name: string; blurb: string; body: number; belly: number; fire: number; }
 export function dragonSkin(set: SetId, region?: string): DragonSkin {
-  if (region === 'himalaya' || set === 'ice' || set === 'mountain') return { name: 'THE FROST WYRM', body: PAL.sky2, belly: PAL.white, fire: PAL.sky3 };
-  if (set === 'city') return { name: 'THE CATHEDRAL WYRM', body: PAL.gray1, belly: PAL.sky3, fire: PAL.pink };   /* gargoyle stone: the night-blue version vanished into a dusk sky */
-  if (set === 'jungle') return { name: 'THE GREEN WYRM', body: PAL.grass0, belly: PAL.grass2, fire: PAL.grass3 };
-  return { name: 'THE RED WYRM', body: PAL.red, belly: PAL.sun2, fire: PAL.sun0 };
+  if (region === 'himalaya' || set === 'ice' || set === 'glacier' || set === 'mountain') return { name: 'THE FROST WYRM', blurb: 'It has slept under the snow line since before the snow.', body: PAL.sky2, belly: PAL.white, fire: PAL.sky3 };
+  if (set === 'city') return region === 'europe' || region === 'alps'
+    ? { name: 'THE CATHEDRAL WYRM', blurb: 'Older than the cathedral it sleeps on.', body: PAL.gray1, belly: PAL.sky3, fire: PAL.pink }   /* gargoyle stone: the night-blue version vanished into a dusk sky */
+    : { name: 'THE TEMPLE WYRM', blurb: 'Older than the temple it sleeps on.', body: PAL.gray1, belly: PAL.sky3, fire: PAL.pink };
+  if (set === 'jungle' || set === 'forest') return { name: 'THE GREEN WYRM', blurb: 'The forest has kept it quiet for a long time.', body: PAL.grass0, belly: PAL.grass2, fire: PAL.grass3 };
+  return { name: 'THE RED WYRM', blurb: 'It likes the heat. It likes you less.', body: PAL.red, belly: PAL.sun2, fire: PAL.sun0 };
 }
 
 /** How hard a summoned minion can turn, in degrees a second. At 90 it simply caught you; this is a lazy arc that

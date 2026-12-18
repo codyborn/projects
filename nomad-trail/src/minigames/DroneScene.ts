@@ -9,7 +9,7 @@ import { buildDroneArt, skyBands, crispRing, droneKey, droneTilt, pixLine } from
 import { darker as darkerOf } from '../art/pixel';
 import { lighter as lighterOf } from '../art/pixel';
 import { drawFrame, tagRect, labelWidth, labelHeight, setLabelWrap, type Label } from '../ui/theme';
-import { pickBoss, makeBoss, BOSSES, dragonSkin, stepBoss, stepProj, bossBox, drawBoss, drawBossBeam, beamLineY, drawProj, type BossState, type Proj, type DragonSkin } from './drone/boss';
+import { pickBoss, makeBoss, BOSSES, dragonSkin, kaijuLines, stepBoss, stepProj, bossBox, drawBoss, drawBossBeam, beamLineY, drawProj, type BossState, type Proj, type DragonSkin } from './drone/boss';
 
 /**
  * DRONE FLIGHT: the side game for the drone kit. The landscape scrolls right to left; the drone flies through photo rings
@@ -111,7 +111,7 @@ export class DroneScene extends Phaser.Scene {
 
   metersLeft() { return Math.max(0, Math.round((this.padWx - this.scroll - this.x) / 4)); }
   /** Who is waiting at the end of this course, and what to call it (dragons are named for where you meet them). */
-  private bossDef() { const kind = pickBoss(this.city, this.set.id); const def = BOSSES[kind]; return kind === 'dragon' ? { ...def, name: this.skin.name } : def; }
+  private bossDef() { const kind = pickBoss(this.city, this.set.id); const def = BOSSES[kind]; return kind === 'dragon' ? { ...def, name: this.skin.name, blurb: this.skin.blurb } : kind === 'kaiju' ? { ...def, ...kaijuLines(this.city) } : def; }
   private groundY(sx: number) { return BASE - terrainH(this.set.terrain, sx + this.scroll, this.seed); }
   private waterAt(wx: number) { return !!this.set.water && this.set.terrain !== 'hills' && h32(Math.floor(wx / 90), this.seed + 5) > 0.66; }
   /** A call-out under the HUD on its own plate (never straight on the sky or a bird). */
@@ -198,7 +198,7 @@ export class DroneScene extends Phaser.Scene {
     this.bossNameT = this.add.container(W / 2, 128, [ng, nl as any]).setDepth(22).setAlpha(0) as any;
     this.tweens.add({ targets: this.bossNameT, alpha: 1, scale: { from: 1.6, to: 1 }, duration: 320, ease: 'Back.Out' });
     this.tweens.add({ targets: this.bossNameT, alpha: 0, delay: 1800, duration: 500, onComplete: () => { this.bossNameT?.destroy(); this.bossNameT = undefined; } });
-    this.toast(this.boss.def.blurb, this.boss.def.tint);
+    this.toast(this.bossDef().blurb, this.boss.def.tint);
   }
   /** One frame of the fight: the boss moves and throws, the camera shots bite, the projectiles and the body hurt. */
   private stepFight(dt: number) {
@@ -346,7 +346,8 @@ export class DroneScene extends Phaser.Scene {
   /** The landing pad at the end of the course, drawn per set: beach towel, rooftop H pad, cairn, desert flag, jungle clearing, glacier beacon. */
   private pad(x: number, y: number) {
     const g = this.g; const blink = Math.sin(this.t * 6) > 0;
-    switch (this.set.id) {
+    const padOf: Partial<Record<string, string>> = { mojave: 'desert', forest: 'jungle', glacier: 'ice' };   /* the variant sets land on their parent's pad */
+    switch (padOf[this.set.id] ?? this.set.id) {
       case 'coast': g.fillStyle(PAL.red).fillRect(x - 18, y - 4, 36, 4); g.fillStyle(PAL.white).fillRect(x - 18, y - 4, 36, 1).fillRect(x - 18, y - 2, 36, 1); g.fillStyle(PAL.sun2).fillRect(x + 12, y - 12, 6, 8); break;   // towel and a bag
       case 'city': g.fillStyle(PAL.gray0).fillRect(x - 22, y - 6, 44, 6); g.lineStyle(2, PAL.sun2).strokeCircle(x, y - 3, 12); g.fillStyle(PAL.sun2).fillRect(x - 5, y - 8, 2, 10).fillRect(x + 3, y - 8, 2, 10).fillRect(x - 5, y - 4, 10, 2); if (blink) { g.fillStyle(PAL.red).fillRect(x - 20, y - 8, 2, 2).fillRect(x + 18, y - 8, 2, 2); } break;   // H pad
       case 'mountain': g.fillStyle(PAL.gray1).fillRect(x - 10, y - 6, 20, 6).fillRect(x - 7, y - 12, 14, 6).fillRect(x - 4, y - 17, 8, 5).fillRect(x - 2, y - 20, 4, 3); g.fillStyle(PAL.gray2).fillRect(x - 6, y - 11, 4, 2); g.fillStyle(PAL.sun2).fillRect(x + 14, y - 22, 2, 22); g.fillStyle(PAL.red).fillRect(x + 16, y - 22, 8, 5); break;   // cairn and a marker flag

@@ -134,7 +134,7 @@
     "kind": "number",
     "answer": 6,
     "hint": "Where does a small cube touch the outside on exactly one side?",
-    "explain": "6: the centre of each face. Corners have 3, edges 2, and the very middle server has none.",
+    "explain": "6: the center of each face. Corners have 3, edges 2, and the very middle server has none.",
     "art": "chain"
   },
   {
@@ -172,11 +172,11 @@
   {
     "id": "validator-square",
     "title": "The validator square",
-    "prompt": "Nine validators stand in a 3 by 3 grid staking 1 to 9 coins each, every number once. Every row, column and diagonal stakes 15 in total. How many coins does the centre validator stake?",
+    "prompt": "Nine validators stand in a 3 by 3 grid staking 1 to 9 coins each, every number once. Every row, column and diagonal stakes 15 in total. How many coins does the center validator stake?",
     "kind": "number",
     "answer": 5,
-    "hint": "The centre sits in four lines: a row, a column and both diagonals. Add those four lines up.",
-    "explain": "5. Four lines through the centre total 60. That counts the centre four times and every other cell once. All nine cells sum to 45, so three extra centres make 15: the centre is 5.",
+    "hint": "The center sits in four lines: a row, a column and both diagonals. Add those four lines up.",
+    "explain": "5. Four lines through the center total 60. That counts the center four times and every other cell once. All nine cells sum to 45, so three extra centers make 15: the center is 5.",
     "art": "chain"
   },
   {

@@ -753,9 +753,10 @@ function clouds(ctx: Ctx, w: number, r: ReturnType<typeof rng>, n: number, tod: 
 /** Pixel vehicles: 64x32 at 1x, shown at 2x, wheels (or keel, or soles) on the bottom row. Shapes are filled first and given a 1 px ink
  *  outline, then the details go on top; light from the top-left. Frame 1 is the animation alternate (wheel spokes, beacon, stride, wake). */
 function wheel(ctx: Ctx, cx: number, cy: number, rad: number, frame: 0 | 1) { circle(ctx, cx, cy, rad, PAL.ink); circle(ctx, cx, cy, rad - 1, PAL.gray0); if (rad >= 3) { circle(ctx, cx, cy, rad - 2, PAL.gray1); P(ctx, cx - 1, cy - 1, PAL.gray2); } P(ctx, cx + (frame ? 1 : -1), cy + (frame ? -1 : 1), PAL.ink); P(ctx, cx, cy, PAL.gray2); }
+const TRAIN_COACHES = 8, COACH_W = 29, COACH_STEP = 31;   /* eight coaches behind the two-car unit: ten cars */
 function vehicleTexture(scene: Phaser.Scene, transport: TravelTransport, tod: TimeOfDay, frame: 0 | 1): string {
-  const key = `tv2_${transport}_${tod}_${frame}`; if (scene.textures.exists(key)) return key;
-  const dark = tod !== 'day', glass = dark ? PAL.night2 : PAL.night3, lit = PAL.sun3, glint = dark ? PAL.night3 : PAL.sky2; const W2 = 64, H2 = 32;
+  const key = `tv3_${transport}_${tod}_${frame}`; if (scene.textures.exists(key)) return key;
+  const dark = tod !== 'day', glass = dark ? PAL.night2 : PAL.night3, lit = PAL.sun3, glint = dark ? PAL.night3 : PAL.sky2; const TRAIN_OFF = transport === 'train' ? TRAIN_COACHES * COACH_STEP : 0; const W2 = 64 + TRAIN_OFF, H2 = 32;
   const win = (x: number, y: number, w2: number, h2: number, on = true) => { R(ctx0!, x, y, w2, h2, dark && on ? lit : glass); if (dark && on) R(ctx0!, x, y + h2 - 1, w2, 1, PAL.sun2); else P(ctx0!, x, y, glint); };
   let ctx0: Ctx | undefined;
   const cv = makeCanvas(W2, H2, ctx => { ctx0 = ctx;
@@ -775,9 +776,12 @@ function vehicleTexture(scene: Phaser.Scene, transport: TravelTransport, tod: Ti
         R(ctx, 22, 18, 14, 1, PAL.white); R(ctx, 18, 23, 6, 1, PAL.gray1); R(ctx, 27, 24, 10, 1, PAL.gray1); R(ctx, 36, 21, 1, 4, PAL.gray0); P(ctx, 28, 22, PAL.white);   /* wing light, flap, nacelle shade + intake */
         P(ctx, 18, 24, frame ? PAL.red : PAL.ink); if (frame) { P(ctx, 30, 11, PAL.red); P(ctx, 2, 11, PAL.white); } break; }
       case 'train': {
+        /* trailing coaches first (silhouettes), then the two-car power unit shifted to the front */
+        for (let c = 0; c < TRAIN_COACHES; c++) { const x0 = c * COACH_STEP + 1; R(ctx, x0, 8, COACH_W, 19, PAL.white); R(ctx, x0 + 2, 27, COACH_W - 4, 2, PAL.gray0); R(ctx, x0 + COACH_W, 18, COACH_STEP - COACH_W, 2, PAL.gray1); }   /* body, bogie skirt, coupler */
+        ctx.save(); ctx.translate(TRAIN_OFF, 0);
         for (let y = 8; y < 27; y++) { const nose = y < 18 ? Math.round((18 - y) * 1.1) : 0; R(ctx, 1, y, 61 - nose, 1, PAL.white); }   /* two cars, sloped nose */
         R(ctx, 3, 27, 56, 2, PAL.gray0); R(ctx, 34, 4, 10, 1, PAL.gray1); line(ctx, 36, 4, 40, 7, PAL.gray1); line(ctx, 42, 4, 38, 7, PAL.gray1);   /* bogie skirt, pantograph */
-        outline(ctx, W2, H2, PAL.ink);
+        outline(ctx, W2, H2, PAL.ink);   /* reads the whole canvas, so the coaches get their ink line too */
         R(ctx, 1, 8, 50, 1, PAL.gray2); R(ctx, 1, 9, 50, 1, PAL.white); R(ctx, 1, 24, 61, 2, PAL.gray2);   /* roof line, lower shade */
         R(ctx, 1, 20, 61, 2, PAL.red); R(ctx, 1, 22, 61, 1, PAL.dusk1); R(ctx, 1, 12, 52, 5, PAL.night1);   /* livery stripe, window band */
         for (let k = 0; k < 9; k++) if (k !== 5) win(3 + k * 6 - (k > 5 ? 1 : 0), 13, 4, 3);
@@ -785,7 +789,15 @@ function vehicleTexture(scene: Phaser.Scene, transport: TravelTransport, tod: Ti
         for (let y = 10; y < 17; y++) { const nose = y < 18 ? Math.round((18 - y) * 1.1) : 0; R(ctx, 56 - nose, y, 4, 1, glass); } P(ctx, 55, 13, glint); P(ctx, 56, 12, glint);   /* windscreen */
         R(ctx, 59, 22, 2, 1, dark ? PAL.sun3 : PAL.sun2);   /* headlamp */
         for (const wx of [7, 14, 40, 47]) wheel(ctx, wx, 29, 2, frame);
-        if (frame && dark) { P(ctx, 38, 3, PAL.neon); P(ctx, 39, 2, PAL.sky3); } break; }
+        if (frame && dark) { P(ctx, 38, 3, PAL.neon); P(ctx, 39, 2, PAL.sky3); }
+        ctx.restore();
+        for (let c = 0; c < TRAIN_COACHES; c++) { const x0 = c * COACH_STEP + 1;   /* coach livery matches the power unit */
+          R(ctx, x0, 8, COACH_W, 1, PAL.gray2); R(ctx, x0, 9, COACH_W, 1, PAL.white); R(ctx, x0, 24, COACH_W, 2, PAL.gray2);
+          R(ctx, x0, 20, COACH_W, 2, PAL.red); R(ctx, x0, 22, COACH_W, 1, PAL.dusk1); R(ctx, x0, 12, COACH_W, 5, PAL.night1);
+          for (let k = 0; k < 4; k++) win(x0 + 3 + k * 6, 13, 4, 3, !dark || (c + k) % 3 !== 0);
+          R(ctx, x0 + COACH_W - 4, 12, 1, 9, PAL.gray1);   /* door */
+          for (const wx of [x0 + 6, x0 + COACH_W - 7]) wheel(ctx, wx, 29, 2, frame); }
+        break; }
       case 'bus': {
         R(ctx, 2, 6, 58, 21, PAL.sun2); R(ctx, 60, 8, 1, 17, PAL.sun2);   /* coach body, rounded nose */
         outline(ctx, W2, H2, PAL.ink);
@@ -981,7 +993,7 @@ export function buildTravelScape(scene: Phaser.Scene, fromCityId: string, toCity
   /* the vehicle: two textures toggled for wheels / blink / stride; bottom row sits on the road, rail, trail or waterline */
   const f0 = vehicleTexture(scene, transport, tod, 0), f1 = vehicleTexture(scene, transport, tod, 1);
   const vehicleY = air ? 190 : transport === 'ferry' ? HY_NEAR + 8 : transport === 'trek' ? HY_NEAR + 12 : transport === 'train' ? HY_NEAR - 2 : HY_NEAR + 12;
-  const vehicle = scene.add.container(-70, vehicleY); const spr = scene.add.image(0, 0, f0).setOrigin(0.5, 1).setScale(2); vehicle.add(spr); container.add(vehicle); container.add(fore);
+  const vehicle = scene.add.container(-70, vehicleY); const spr = scene.add.image(0, 0, f0).setOrigin(0.5, 1).setScale(2); vehicle.x = -Math.max(70, spr.displayWidth / 2 + 6); vehicle.setData('halfW', spr.displayWidth / 2); vehicle.add(spr); container.add(vehicle); container.add(fore);
   let t = 0, blink = 0;
   const speeds = { cloudHi: 6, cloudLo: air ? 60 : 14, mid: air ? 18 : 40, near: air ? 110 : transport === 'trek' ? 55 : transport === 'ferry' ? 70 : 120 };
   return { container, vehicle, vehicleY,

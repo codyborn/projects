@@ -34,7 +34,7 @@ const dash = (s: string) => s.replace(/\u2013/g, '-');
  * Five forks narrow the gate down (letters → letter → numbers → numbers → the door itself across the three lanes).
  * Payload: { gate?: string } like 'B56'. Boarding closes 87 s after READY. Score: 100 − 8 per wrong turn − 1 per collision (−4 each beyond two).
  */
-type ObKind = 'traveller' | 'bag' | 'rope' | 'cart' | 'walkway';
+type ObKind = 'traveler' | 'bag' | 'rope' | 'cart' | 'walkway';
 interface Ob { kind: ObKind; lane: number; z: number; hit?: boolean; used?: boolean; /** elapsed at spawn; reached = passed the runner's depth (pop-in metric) */ spawnAt: number; reached?: boolean; }
 interface Fork { z: number; hold: number; left: string; right: string; correct: number; doors?: string[]; resolved?: boolean; }
 const HORIZON = 210, FLOOR = 560, VX = W / 2;
@@ -145,7 +145,7 @@ export class AirportScene extends Phaser.Scene {
   /** Harness hint: the lane to be in and whether to jump right now, for a scripted perfect run. */
   hint(): { lane: number; jump: boolean } {
     const f = this.fork; const live = this.obstacles.filter(o => !o.hit && !o.used && o.z < 0.34);
-    const blocker = (ln: number) => live.filter(o => o.lane === ln && (o.kind === 'traveller' || o.kind === 'cart')).sort((a, b) => a.z - b.z)[0];
+    const blocker = (ln: number) => live.filter(o => o.lane === ln && (o.kind === 'traveler' || o.kind === 'cart')).sort((a, b) => a.z - b.z)[0];
     const target = f ? f.correct : this.lane; let lane = target;
     if (blocker(target) && (!f || f.z > 0.22)) {   // the lane we want has a person or a cart coming: sidestep to the neighbour whose own blocker is farthest, come back for the wall
       const room = (l: number) => { const b = blocker(l); return b ? b.z : Infinity; };
@@ -233,7 +233,7 @@ export class AirportScene extends Phaser.Scene {
     if (this.elapsed >= this.nextObAt && (!this.fork || this.fork.z >= 0.97)) {
       const z0 = 1; const reach = z0 / vPlan; const wallT = this.fork ? this.fork.hold + this.fork.z / FORK_APPROACH : Infinity;
       if (reach <= wallT - 1.2) {
-        const kinds: ObKind[] = ['traveller', 'traveller', 'bag', 'bag', 'rope', 'cart', 'walkway']; const kind = Phaser.Utils.Array.GetRandom(kinds);
+        const kinds: ObKind[] = ['traveler', 'traveler', 'bag', 'bag', 'rope', 'cart', 'walkway']; const kind = Phaser.Utils.Array.GetRandom(kinds);
         const blocked = new Set(this.obstacles.filter(o => o.kind !== 'walkway' && !o.hit && Math.abs(o.z - z0) < 0.6 * vPlan).map(o => o.lane));
         const lanes = Phaser.Utils.Array.Shuffle([0, 1, 2]).filter(l => (kind === 'walkway' || new Set([...blocked, l]).size <= 2) && !this.obstacles.some(o => o.lane === l && Math.abs(o.z - z0) < 0.35));
         if (lanes.length) { this.obstacles.push({ kind, lane: lanes[0], z: z0, spawnAt: this.elapsed }); this.nextObAt = this.elapsed + clamp(0.87 / (ramp * this.frame.speed), 0.47, 1.07); }
@@ -250,7 +250,7 @@ export class AirportScene extends Phaser.Scene {
         if (o.kind === 'walkway') { o.used = true; this.boost = 1.8; this.frame.pulse(PAL.neon, 180); Audio.playSfx('powerup'); this.say('MOVING WALKWAY', PAL.neon); }
         else if ((o.kind === 'bag' || o.kind === 'rope') && airborne) { /* jumped */ }
         else if (o.kind === 'rope' && this.slideT >= 0.1 && this.slideT < 0.85) { /* slid under the tape */ }
-        else if (this.iframes <= 0) { o.hit = true; this.collisions++; this.penalty += 1.5; this.stunned = 0.7; this.iframes = 1; Audio.playSfx('hurt'); this.frame.shake(120, 0.005); this.say(o.kind === 'traveller' ? 'SORRY!' : o.kind === 'cart' ? 'CLEANING CART' : 'OOF', PAL.sun1); }
+        else if (this.iframes <= 0) { o.hit = true; this.collisions++; this.penalty += 1.5; this.stunned = 0.7; this.iframes = 1; Audio.playSfx('hurt'); this.frame.shake(120, 0.005); this.say(o.kind === 'traveler' ? 'SORRY!' : o.kind === 'cart' ? 'CLEANING CART' : 'OOF', PAL.sun1); }
       }
     }
     this.obstacles = this.obstacles.filter(o => o.z > -0.15);
@@ -303,7 +303,7 @@ export class AirportScene extends Phaser.Scene {
       const sc = Math.max(1, Math.round(s * 3 * 2) / 2), d = 4 + (1 - z) * 4;
       g.fillStyle(PAL.ink, 0.3 * a).fillEllipse(x, y, 30 * s * (o.kind === 'cart' ? 2 : 1.4), 6 * s);   // contact shadow
       switch (o.kind) {
-        case 'traveller': img(o.lane % 2 ? 'gd_trav1' : 'gd_trav0', x, y, sc, a, d); break;
+        case 'traveler': img(o.lane % 2 ? 'gd_trav1' : 'gd_trav0', x, y, sc, a, d); break;
         case 'bag': img('gd_bag', x, y, sc, a, d); break;
         case 'rope': { const hw = 44 * s; img('gd_post', x - hw, y, sc, a, d); img('gd_post', x + hw, y, sc, a, d); const by = Math.round(y - 11 * sc); g.fillStyle(PAL.ink, a).fillRect(x - hw, by - 1, hw * 2, Math.max(2, sc * 2) + 2); g.fillStyle(PAL.red, a).fillRect(x - hw, by, hw * 2, Math.max(1, sc * 2)); g.fillStyle(PAL.sun0, a).fillRect(x - hw, by, hw * 2, Math.max(1, Math.floor(sc / 2))); break; }
         case 'cart': img('gd_cart', x, y, sc, a, d); break;

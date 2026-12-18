@@ -6,7 +6,7 @@ import STRINGS from '../../data/strings.json';
 export const STR = STRINGS as typeof STRINGS;
 /** Fill {placeholders} in a copy string. */
 export function tpl(t: string, vars: Record<string, string | number>): string { return t.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)); }
-import { rollEvents, applyEffects, hasTag, hasFlag, setFlag, clamp, monthOf, energyCap, recomputeClothes, fmt, mitigatedLine, accessibleItems, visibleAchievements, availableChoices, forceEvent, forceOneOf, settle, settleLabel, gain, churn, LODGING_DEPENDENT, type ResolvedEvent } from './events';
+import { rollEvents, applyEffects, hasTag, hasFlag, setFlag, clamp, monthOf, energyCap, recomputeClothes, fmt, mitigatedLine, accessibleItems, visibleAchievements, availableChoices, forceEvent, forceOneOf, eventFitsCity, settle, settleLabel, gain, churn, LODGING_DEPENDENT, type ResolvedEvent } from './events';
 import { saveRun, loadRun, clearRun } from './save';
 import { GRID, TOTAL_DAYS, HOME_PROGRESS_DEG, HOME_CITY, HOME_MIN_CONTINENTS, START_MONEY, OVERDRAFT, WORK_PAY, DEFAULT_COST_PER_DAY, FLIGHT, SLOW_FARE, SLOW_SPEED, SLOW_ENERGY, OPEN_SKY, STATS, soft, WORK_ENERGY, WORK_MOOD, weekdayOf, isWeekend, OUTDOOR_ACTIVITIES } from './consts';
 import { shelfPack, buildPack, randomPack, idsWeight } from './pack';
@@ -247,7 +247,7 @@ export function travelTo(state: RunState, cityId: string, transport?: Transport)
   s.day += leg.days; s.legsLast30.push(s.day); s.fatigue = churn(s);
   s.cleanClothes = Math.max(0, s.cleanClothes - leg.days);
   const ratio = weightRatio(s.items);
-  const ctx = { transport: leg.transport, timezones: leg.timezones, overweightRatio: ratio };
+  const ctx = { transport: leg.transport, timezones: leg.timezones, overweightRatio: ratio, to: cityId };   /* to: the flight and the train are named for where they are going */
   s.log.push({ day: s.day, city: cityId, text: tpl(STR.log.travel, { transport: leg.transport === 'trek' ? STR.log.trek : leg.transport[0].toUpperCase() + leg.transport.slice(1), from: from.name, to: leg.city.name, fare }) + (ratio0 >= 0.85 ? STR.log.travelHeavy : '') + (s.fatigue >= 3 ? STR.log.travelFatigue : '') });
   /* The flight home ends the run; nothing that happens in the air can matter any more, and a delay card after the
      win screen reads as a bug. The one thing kept is the taxi dying on the way to the airport, because that happens
@@ -315,6 +315,8 @@ function tickDay(s: RunState, rng: Rng, opts: { rest?: boolean; work?: boolean }
   /* One event a day, whatever its source. A consequence parked by yesterday takes today's slot (and the tick really
      does show up later); otherwise the day pool rolls — but only if nothing has already been forced this tick, which
      is where the radon notice and the day roll used to arrive together. */
+  /* the follow-up is re-checked where it lands: a fin parked in Miami must not surface after a train to New York */
+  if (s.pendingFollowUp && !(EVENT[s.pendingFollowUp] && eventFitsCity(EVENT[s.pendingFollowUp], s.cityId))) s.pendingFollowUp = undefined;
   if (s.pendingFollowUp) { const id = s.pendingFollowUp; s.pendingFollowUp = undefined; out.length = 0; out.push(forceEvent(s, id, rng, id === 'tick' && hasTag(s, 'firstaid'))); }
   else if (!out.length) out.push(...rollEvents(s, 'day', { overweightRatio: weightRatio(s.items) }, rng, 1));
   /* running out of money outranks whatever else today held: it replaces the card rather than adding a second */
@@ -326,6 +328,14 @@ function tickDay(s: RunState, rng: Rng, opts: { rest?: boolean; work?: boolean }
 const GOOD_WALK = ['market', 'viewpoint', 'stranger', 'bookshop', 'wrongbus', 'haircut', 'longwalk', 'museum', 'coffeeshop',
   'animal', 'wildlife', 'matcha', 'oceanswim', 'dolphins', 'icecave', 'goodday', 'gooddaycoast', 'gooddaymountain'];
 const DAILY: Record<string, string> = STR.daily;
+/** Skis come out December to April north of the equator, June to October south of it, all year on a glacier. */
+export function skiSeason(city: City, day: number): boolean {
+  if (city.skiYearRound) return true; const m = monthOf(day);
+  return city.lat >= 0 ? (m >= 12 || m <= 4) : (m >= 6 && m <= 10);
+}
+/** What the workout scene needs to title the session truthfully: the altitude for an acclimatization hike, the room for
+ *  the bands, the water for the swim. */
+export function workoutPlace(city: City) { return { altitude: city.altitude ?? 0, lodging: city.lodgings[0]?.id ?? 'airbnb', water: city.seaSwim ? 'sea' : city.swimWater ?? 'sea' }; }
 export function cityAction(state: RunState, action: CityAction): StepResult {
   if (state.phase !== 'city') return { state, events: [], error: 'not in a city' };
   if (state.pendingEvent) return { state, events: [], error: 'resolve the pending event first' };
@@ -382,11 +392,12 @@ export function cityAction(state: RunState, action: CityAction): StepResult {
       /* nothing rolled: the walk still produced something. One of the small good things this city can offer, the ones
          it has not handed you recently first — "A good day" on its own was 7 cards a run, the commonest thing in the game. */
       if (!events.length) { const good = forceOneOf(s, GOOD_WALK, ctx, rngFor(s, 24));
-        events.push(good ?? forceEvent(s, outdoors ? 'gooddaymountain' : city.coast ? 'gooddaycoast' : 'goodday', rng)); }
+        events.push(good ?? forceEvent(s, 'goodday', rng)); }   /* the ungated one: the mountain and coast cards only where there are mountains or a swimmable sea */
       /* consequences wait for tomorrow so they never make a second card today: the tick from the animal you petted,
          the fin after the swim */
-      if (events.some(e => e.id === 'animal') && rngFor(s, 21).chance(0.15)) s.pendingFollowUp = 'tick';
-      if (events.some(e => e.id === 'oceanswim') && rngFor(s, 22).chance(0.1)) s.pendingFollowUp = 'shark';
+      /* a forced follow-up skips the roll, so it has to pass its own setting gate here: no Scottish heather in Bangkok, no fin in Munich */
+      if (events.some(e => e.id === 'animal') && eventFitsCity(EVENT['tick'], s.cityId) && rngFor(s, 21).chance(0.15)) s.pendingFollowUp = 'tick';
+      if (events.some(e => e.id === 'oceanswim') && eventFitsCity(EVENT['shark'], s.cityId) && rngFor(s, 22).chance(0.1)) s.pendingFollowUp = 'shark';
       break; }
     case 'rest': {
       s.workStreak = 0; events = tickDay(s, rng, { rest: true }); s.energy = clamp(s.energy + gain(s, 20), 0, energyCap(s)); s.mood = clamp(s.mood + gain(s, 2), 0, 100); s.log.push({ day: s.day, city: s.cityId, text: DAILY.rest });
@@ -402,24 +413,24 @@ export function cityAction(state: RunState, action: CityAction): StepResult {
       if (s.energy < 20) return { state, events: [], error: 'Too tired to train. Rest first.' };
       /* round 103: the kite gear came out of the suitcase. A kite town has schools and rental on the beach, so the
          kite day belongs to the town, not to twelve pounds of your own gear. */
-      const acts = city.activities.filter(a => (a !== 'boulder' && a !== 'ferrata' || hasTag(s, 'climb')) && (a !== 'swim' && a !== 'scuba' || hasTag(s, 'swim')) && (a !== 'bands' || hasTag(s, 'fitness')) && (a !== 'ski' || hasTag(s, 'cold')) && (a !== 'yoga' || hasTag(s, 'fitness')));
+      const acts = city.activities.filter(a => (a !== 'boulder' && a !== 'ferrata' || hasTag(s, 'climb')) && (a !== 'swim' && a !== 'scuba' || hasTag(s, 'swim')) && (a !== 'bands' || hasTag(s, 'fitness')) && (a !== 'ski' || (hasTag(s, 'cold') && skiSeason(city, s.day))) && (a !== 'yoga' || hasTag(s, 'fitness')));
       // kite cities with the kite packed: the first training day is a kite day, then rotate
       const ordered = acts.includes('kite') ? ['kite', ...acts.filter(a => a !== 'kite')] : acts;
       const activity = ordered.length ? ordered[(s.stayDays + s.day) % ordered.length] : 'trailrun';
       const extraLives = hasItem(s, 'hikingboots') && OUTDOOR_ACTIVITIES.has(activity) && activity !== 'kite' ? 1 : 0;
       s.workStreak = 0;
-      if (activity === 'kite') return { state: s, events: [], minigame: { key: MINIGAME_KEYS.kite, payload: { city: city.id, day: s.day }, difficulty: diff } };
+      if (activity === 'kite') return { state: s, events: [], minigame: { key: MINIGAME_KEYS.kite, payload: { city: city.id, cityName: city.name, day: s.day }, difficulty: diff } };
       if (activity === 'scuba') return { state: s, events: [], minigame: { key: MINIGAME_KEYS.scuba, payload: { city: city.id, cityName: city.name, seed: hash32(s.seed, s.day, 61) }, difficulty: diff } };
-      return { state: s, events: [], minigame: { key: MINIGAME_KEYS.workout, payload: { activity, city: city.id, day: s.day, extraLives }, difficulty: diff, ...(extraLives ? { extraLives } : {}) } }; }
+      return { state: s, events: [], minigame: { key: MINIGAME_KEYS.workout, payload: { activity, city: city.id, cityName: city.name, day: s.day, extraLives, place: workoutPlace(city) }, difficulty: diff, ...(extraLives ? { extraLives } : {}) } }; }
     case 'cook': {
       if (locked) return { state, events: [], error: 'No kitchen kit, no clean anything. The suitcase is somewhere else.' };
       s.workStreak = 0;
       const dish = DISH[city.dishes[(s.stayDays + s.route.length) % city.dishes.length]] ?? DISH[city.dishes[0]];
       s.pendingDish = dish.id; const dull = dullKnives(s);
-      return { state: s, events: [], minigame: { key: MINIGAME_KEYS.cooking, payload: { dish, city: city.id, dullKnives: dull }, difficulty: clamp(diff + (dull ? 0.15 : 0), 0.5, 1.6) } }; }
+      return { state: s, events: [], minigame: { key: MINIGAME_KEYS.cooking, payload: { dish, city: city.id, cityName: city.name, dullKnives: dull }, difficulty: clamp(diff + (dull ? 0.15 : 0), 0.5, 1.6) } }; }
     case 'checkroom': setFlag(s, 'roomchecked', true); s.energy = clamp(s.energy - 2, 0, energyCap(s)); s.log.push({ day: s.day, city: s.cityId, text: STR.log.checkRoom }); return { state: s, events: [] };
     case 'moveon': {
-      events = rollEvents(s, 'leave', ctx, rng, 1); setFlag(s, 'roomchecked', false); setFlag(s, 'nowifi_' + s.cityId, false); s.phase = 'route';
+      events = rollEvents(s, 'leave', ctx, rng, 1); setFlag(s, 'roomchecked', false); setFlag(s, 'nowifi_' + s.cityId, false); s.pendingFollowUp = undefined; s.phase = 'route';   /* yesterday's swim stays in this city */
       s.log.push({ day: s.day, city: s.cityId, text: tpl(STR.log.leave, { city: city.name, stayDays: s.stayDays }) });
       break; }
   }
@@ -437,7 +448,7 @@ export function minigameRewards(s: RunState, key: string, result: MinigameResult
     case MINIGAME_KEYS.scuba: r.energy = -12; r.health = 2 + Math.round(score * 4); r.mood = 5 + Math.round(score * 8); r.days = 1; if (result.perfect) r.notes.push('reef cleared'); break;
     case MINIGAME_KEYS.cooking: { const dish = (s.pendingDish && DISH[s.pendingDish]) || DISH[city.dishes[0]]; r.health = Math.round(dish.health * score); r.mood = Math.round(dish.mood * score) - (result.failed ? 4 : 0); r.energy = -5; r.days = 1; if (result.failed) r.notes.push('1 in 4 chance of food poisoning'); break; }
     case MINIGAME_KEYS.carryon: r.mood = 3 + Math.round(score * 7); r.energy = -3; if (result.perfect || score >= 0.99) r.notes.push('gold stamp'); r.notes.push('an evening, no day lost'); break;
-    case MINIGAME_KEYS.drone: { r.mood = result.failed ? 1 : 4 + Math.round(score * 10); r.energy = -6; r.notes.push('an afternoon, no day lost'); const rule = city.droneRule ?? 'ok'; if (rule !== 'ok') r.notes.push(rule === 'banned' ? 'drones are illegal here: fines' : 'permit country: fines possible'); break; }
+    case MINIGAME_KEYS.drone: { r.mood = result.failed ? 1 : 4 + Math.round(score * 10); r.energy = -6; r.notes.push('an afternoon, no day lost'); const rule = city.droneRule ?? 'ok'; if (rule !== 'ok') r.notes.push(rule === 'banned' ? 'drones are illegal here: fines' : 'permits needed here: fines possible'); break; }
     case MINIGAME_KEYS.work: {
       const days = workDaysAhead(s.day); const perDay = WORK_PAY + (result.perfect ? 100 : result.failed ? -75 : 25);
       r.money = days * perDay; r.days = days; r.mood = result.perfect ? 3 : result.failed ? -3 : 0;
@@ -488,7 +499,7 @@ export function applyMinigameResult(state: RunState, key: string, result: Miniga
       if (result.perfect) unlock(s, 'chef');
       s.log.push({ day: s.day, city: s.cityId, text: result.failed ? `You attempt ${dish.name}. The kitchen survives.` : `You cook ${dish.name}. ${result.perfect ? 'Better than the restaurant.' : 'Nobody complains.'}` });
       // cooked very badly: the dish fights back (25% food poisoning on a failed dish; the medicine kit still softens it)
-      if (result.failed && rng.chance(0.25)) { const fp = EVENT['foodpoisoning']; const mit = !!fp?.mitigatedBy?.some(t => hasTag(s, t)); events.push(forceEvent(s, 'foodpoisoning', rng, mit)); }
+      if (result.failed && rng.chance(0.25)) { const fp = EVENT['foodpoisoning']; const mit = !!fp?.mitigatedBy?.some(t => hasTag(s, t)); events.push(forceEvent(s, 'foodpoisoning', rng, mit, { cause: 'cooked' })); }   /* the restaurant lines would blame someone else's kitchen */
       break; }
     case MINIGAME_KEYS.carryon: {
       /* reaching the flag clears Coin Collector for this city: the next console evening here boots Pack-Tris */
@@ -506,7 +517,7 @@ export function applyMinigameResult(state: RunState, key: string, result: Miniga
       s.cleanClothes = rw.clothes ?? s.cleanClothes; s.mood = clamp(s.mood + rw.mood, 0, 100);
       if (!kit && !result.failed && rng.chance(0.08)) events.push(forceEvent(s, 'laundrylost', rng));   /* the laundromat eats a sock now and then, only when you actually went */
       if (result.failed) { unlock(s, 'pinkshirts'); s.log.push({ day: s.day, city: s.cityId, text: tpl(kit ? STR.log.laundryKitBad : STR.log.laundryBad, { days: s.cleanClothes }) }); }
-      else { s.log.push({ day: s.day, city: s.cityId, text: tpl(kit ? STR.log.laundryKit : bonus ? STR.log.laundryGreat : STR.log.laundryOk, { days: s.cleanClothes }) }); }
+      else { s.log.push({ day: s.day, city: s.cityId, text: tpl(kit ? (city.lodgings[0]?.id === 'campervan' ? STR.log.laundryKitVan : STR.log.laundryKit) : bonus ? STR.log.laundryGreat : STR.log.laundryOk, { days: s.cleanClothes }) }); }
       break; }
     case MINIGAME_KEYS.drone: {
       s.droneFlights = (s.droneFlights ?? 0) + 1; const level = Math.min(3, 1 + Math.floor((s.droneFlights - 1) / 2));
@@ -514,7 +525,7 @@ export function applyMinigameResult(state: RunState, key: string, result: Miniga
       if (result.perfect) unlock(s, 'dronepilot');
       s.log.push({ day: s.day, city: s.cityId, text: tpl(STR.log.droneFlight, { city: city.name, level, outcome: result.failed ? STR.log.droneCrash : result.perfect ? STR.log.droneWin : STR.log.droneOk }) });
       /* the law: banned countries fine you often, permit countries sometimes; the fine leaves the travel fund */
-      const rule = DRONE_FINE[city.droneRule ?? 'ok']; if (rule.chance && rng.chance(rule.chance)) { s.money -= rule.fine; s.log.push({ day: s.day, city: s.cityId, text: tpl(STR.log.droneFine, { fine: rule.fine, city: city.name }) }); events.push(forceEvent(s, city.droneRule === 'banned' ? 'dronefine' : 'dronepermit', rng)); }
+      const rule = DRONE_FINE[city.droneRule ?? 'ok']; if (rule.chance && rng.chance(rule.chance)) { s.money -= rule.fine; s.log.push({ day: s.day, city: s.cityId, text: tpl(STR.log.droneFine, { fine: rule.fine, city: city.name }) }); events.push(forceEvent(s, city.droneRule === 'banned' ? 'dronefine' : 'dronepermit', rng, false, result.failed ? { cause: 'crash' } : {})); }
       break; }
     case MINIGAME_KEYS.work: {
       /* the week: today through Friday (at most 5 days), each day drains by the streak; the puzzle result set the day rate */
@@ -569,7 +580,7 @@ export function checkEnding(s: RunState): Ending | undefined {
   else if (s.mood <= 0) e = { kind: 'flewhome', text: tpl(STR.endings.flewhome, { day: s.day, city: CITY[s.cityId].name, home }), score: 0 };
   else if (s.money < -OVERDRAFT && !(s.cityId === s.startCity && s.route.length > 1 && homeUnlocked(s))) e = { kind: 'broke', text: tpl(STR.endings.broke, { day: s.day, city: CITY[s.cityId].name, home }), score: 0 };
   else if (s.day > TOTAL_DAYS) e = { kind: 'outofdays', text: tpl(STR.endings.outofdays, { day: s.day, city: CITY[s.cityId].name, home, degrees: Math.round(Math.max(0, HOME_PROGRESS_DEG + 60 - progress(s))) }), score: 0 };
-  else if (s.cityId === s.startCity && s.route.length > 1 && homeUnlocked(s)) e = { kind: 'win', text: tpl(STR.endings.win, { day: s.day, city: CITY[s.cityId].name, home, cities: s.visited.length, daysLeft: 365 - s.day, lost: s.lostItems.length, roomWord: s.lostItems.length === 1 ? 'a room' : 'rooms' }), score: 0 };
+  else if (s.cityId === s.startCity && s.route.length > 1 && homeUnlocked(s)) e = { kind: 'win', text: tpl(STR.endings.win, { day: s.day, city: CITY[s.cityId].name, home, cities: s.visited.length, daysLeft: 365 - s.day, lost: s.lostItems.length, thingWord: s.lostItems.length === 1 ? 'thing' : 'things' }), score: 0 };
   if (e) { e.cause = endingCause(s, e.kind); s.ending = e; s.phase = 'ended'; s.pendingEvent = undefined; e.score = score(s); s.log.push({ day: s.day, city: s.cityId, text: e.text }); }
   return e;
 }
