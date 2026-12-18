@@ -1827,5 +1827,40 @@
   ],
   "health": 8,
   "mood": 10
+ },
+ {
+  "id": "rosti",
+  "name": "Rosti",
+  "city": "zermatt",
+  "ingredients": [
+   "potato",
+   "butter",
+   "salt",
+   "cheese"
+  ],
+  "steps": [
+   {
+    "kind": "slice",
+    "count": 6,
+    "what": "potato"
+   },
+   {
+    "kind": "season",
+    "count": 3,
+    "what": "salt"
+   },
+   {
+    "kind": "flip",
+    "count": 2,
+    "what": "rosti"
+   },
+   {
+    "kind": "plate",
+    "count": 2,
+    "what": "rosti"
+   }
+  ],
+  "health": 7,
+  "mood": 10
  }
 ]

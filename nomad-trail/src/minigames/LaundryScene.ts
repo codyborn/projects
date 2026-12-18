@@ -47,7 +47,7 @@ export class LaundryScene extends Phaser.Scene {
     this.g = this.add.graphics().setDepth(3); this.meter = new Meter(this, 40, 612, W - 80, 8);
     basketTex(this, 'ld_basket_w', PAL.white); basketTex(this, 'ld_basket_c', PAL.dusk3);
     this.add.image(85, 548, 'ld_basket_w').setOrigin(0.5, 1).setScale(2).setDepth(2); this.add.image(W - 85, 548, 'ld_basket_c').setOrigin(0.5, 1).setScale(2).setDepth(2);
-    for (const [x, label, rim] of [[85, 'WHITES', PAL.gray2], [W - 85, 'COLOURS', PAL.pink]] as [number, string, number][]) {   /* name plates under the baskets */
+    for (const [x, label, rim] of [[85, 'WHITES', PAL.gray2], [W - 85, 'COLORS', PAL.pink]] as [number, string, number][]) {   /* name plates under the baskets */
       const pg = this.add.graphics().setDepth(4); drawFrame(pg, x - 58, 560, 116, 28, { fill: PAL.night0, border: rim, rivets: false }); tagRect(pg, x - 58, 560, 116, 28);
       txt(this, x, 574, label, 10, rim).setDepth(5);
     }
@@ -56,7 +56,7 @@ export class LaundryScene extends Phaser.Scene {
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => { const dx = p.x - this.downX; if (Math.abs(dx) > 25) this.fling(dx < 0 ? -1 : 1); else this.fling(p.x < W / 2 ? -1 : 1); });
     this.input.keyboard?.on('keydown-LEFT', () => this.fling(-1)); this.input.keyboard?.on('keydown-RIGHT', () => this.fling(1));
     this.dur = this.launch.payload?.kit ? 7 : 10; this.frame.capSec = this.dur + 2;   // round 10: half the old 20 / 13 s, same socks per second this.frame.scoreNow = () => { const base = this.total > 1 ? (this.right / (this.total - 1)) * 100 : 0; return this.pinkTint ? Math.min(base, 60) : base; };
-    this.frame.intro((this.launch.payload?.kit ? 'Sink wash with the laundry kit: a short sort, no day lost. ' : '') + 'Whites to the LEFT basket, colours to the RIGHT. Swipe or tap a side. Sort a sock wrong and the laundry comes back pink.', () => { this.tick = this.time.addEvent({ delay: 16, loop: true, callback: () => this.step(0.016) }); this.spawn(); });
+    this.frame.intro((this.launch.payload?.kit ? 'Sink wash with the laundry kit: a short sort, no day lost. ' : '') + 'Whites to the LEFT basket, colors to the RIGHT. Swipe or tap a side. Sort a sock wrong and the laundry comes back pink.', () => { this.tick = this.time.addEvent({ delay: 16, loop: true, callback: () => this.step(0.016) }); this.spawn(); });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tick?.remove());
   }
   update(_t: number, dt: number) { this.frame.update(dt); }

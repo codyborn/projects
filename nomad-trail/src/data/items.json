@@ -176,7 +176,8 @@
     "h": 2,
     "tags": [
       "hike",
-      "cold"
+      "cold",
+      "feet"
     ],
     "desc": "Essential for the Himalaya. Dead weight everywhere else.",
     "real": false,
@@ -213,7 +214,8 @@
     "w": 2,
     "h": 1,
     "tags": [
-      "clothing"
+      "clothing",
+      "sun"
     ],
     "desc": "A brimmed hat and armless sunglasses. Dignity optional.",
     "real": true,
@@ -267,9 +269,10 @@
     "w": 2,
     "h": 1,
     "tags": [
-      "health"
+      "health",
+      "sun"
     ],
-    "desc": "The routine that let's you survive a hostel sink.",
+    "desc": "The routine that lets you survive a hostel sink.",
     "real": true,
     "color": 9425908,
     "benefits": [
@@ -311,7 +314,7 @@
     "color": 9124474,
     "benefits": [
       "Jet lag passes faster",
-      "Loud neighbours do less damage",
+      "Loud neighbors do less damage",
       "Counts as health gear"
     ]
   },
@@ -325,7 +328,7 @@
     "tags": [
       "firstaid"
     ],
-    "desc": "Bandages, antiseptic, blister pads. Clean the cut. Every time.",
+    "desc": "Bandages, antiseptic, blister pads, antihistamines, a tick tool. Clean the cut. Every time.",
     "real": false,
     "color": 14040124,
     "benefits": [
@@ -458,7 +461,7 @@
     "tags": [
       "knife"
     ],
-    "desc": "A sharp one in a sheath, because the drawer in the Airbnb will have four blunt ones.",
+    "desc": "A sharp one in a sheath, because the drawer in the Airbnb will have one knife, and it will be blunt.",
     "real": true,
     "color": 12862842,
     "benefits": [
@@ -549,7 +552,7 @@
     "tags": [
       "laundry"
     ],
-    "desc": "Detergent sheets and a mesh laundry bag. Sink wash at night, dry by morning. The launderette stops eating whole days.",
+    "desc": "Detergent sheets and a mesh laundry bag. Sink wash at night, dry by morning. The laundromat stops eating whole days.",
     "real": true,
     "color": 9231587,
     "benefits": [

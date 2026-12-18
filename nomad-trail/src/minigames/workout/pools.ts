@@ -3,17 +3,17 @@ import type { ActivityId } from '../../core/types';
 export interface MicroMeta { /** the micro-game's own name: the HUD title */ name: string; /** kept for the harness only: nothing displays it since round 10 */ word: string; instr: string; /** one line (<= 32 chars) shown in the HUD strip for the whole game */ hint?: string; durationSec: number; }
 export const META: Record<string, MicroMeta> = {
   pushup:      { name: 'Jumping Jacks', word: 'TAP!',      instr: 'Tap when the ring lands on the target.', hint: 'TAP when the rings meet', durationSec: 7 },
-  plank:       { name: 'Plank',         word: 'HOLD!',     instr: 'Hold. Drag left/right to keep the marker centred.', hint: 'HOLD - drag left/right', durationSec: 7 },
+  plank:       { name: 'Plank',         word: 'HOLD!',     instr: 'Hold. Drag left/right to keep the marker centered.', hint: 'HOLD - drag left/right', durationSec: 7 },
   curls:       { name: 'Curls',         word: 'SWIPE!',    instr: 'Swipe UP on the side the arrow shows. Before it fades.', hint: 'SWIPE UP on the arrow side', durationSec: 8 },
   burpee:      { name: 'Burpees',       word: 'CHAIN!',    instr: 'Five burpees. Each one is three moves cued on screen: DROP (swipe down), PLANK (hold 0.6 s), JUMP (swipe up). Score = clean moves out of 15.', hint: 'DROP - PLANK - JUMP x5', durationSec: 16 },
   squat:       { name: 'Squats',        word: 'HOLD!',     instr: 'Hold to lower. Let go inside the green band.', hint: 'HOLD - let go in the green', durationSec: 8 },
   sprint:      { name: 'Sprint & Stop', word: 'GO!',       instr: 'Tap fast to sprint. When the whistle flashes: STOP tapping.', hint: 'TAP fast - STOP on the whistle', durationSec: 8 },
   stretch:     { name: 'Stretch',       word: 'EASY!',     instr: 'Drag the slider all the way across. Keep it smooth; a yank costs you ground.', hint: 'DRAG slowly - lifting pauses', durationSec: 8 },
-  boulderbeta: { name: 'Boulder Beta',  word: 'MEMORISE!', instr: 'Watch the holds light up. Then tap them back in the same order before your grip runs out. Four problems, each one longer.', hint: 'WATCH, then TAP the holds', durationSec: 20 },
+  boulderbeta: { name: 'Boulder Beta',  word: 'MEMORIZE!', instr: 'Watch the holds light up. Then tap them back in the same order before your grip runs out. Four problems, each one longer.', hint: 'WATCH, then TAP the holds', durationSec: 20 },
   dyno:        { name: 'Dyno',          word: 'CATCH!',    instr: 'Tap at the top of the swing to catch the next hold.', hint: 'TAP at the top of the swing', durationSec: 8 },
   riverstones: { name: 'River Stones',  word: 'HOP!',      instr: 'Tap when the next stone lights up.', hint: 'TAP when the stone is lit', durationSec: 8 },
   swimbreath:  { name: 'Swim Breathing', word: 'STROKE!',  instr: "Tap LEFT, RIGHT, LEFT... When the bubble appears, DON'T tap: breathe.", hint: 'TAP L, R, L - not on the bubble', durationSec: 8 },
-  balance:     { name: 'Balance Board', word: 'STEADY!',   instr: 'Hold LEFT or RIGHT to lean against the gusts. Stay centred.', hint: 'HOLD left/right vs gusts', durationSec: 7 },
+  balance:     { name: 'Balance Board', word: 'STEADY!',   instr: 'Hold LEFT or RIGHT to lean against the gusts. Stay centered.', hint: 'HOLD left/right vs gusts', durationSec: 7 },
   pose:        { name: 'Yoga',          word: 'YOGA!',     instr: 'Scroll the wheel on the right to the pose the shadow shows: Downward Dog, Cobra, Warrior II or Plank. Hold it half a second.', hint: 'SCROLL the wheel - hold it', durationSec: 40 }   /* a proper session, not a cameo: five times the old eight seconds */,
   cityrun:     { name: 'City Run',      word: 'HOP!',      instr: 'Frogger. The whole screen is the D-pad: TAP above, below or to either side of the runner to hop one square. Cross the traffic, rest on the median, reach the coffee shop. Make it across once and the coffee is yours. 3 lives.', hint: 'TAP a side to hop - coffee', durationSec: 28 },
   runner:      { name: 'Trail Run',     word: 'RUN!',      instr: 'TAP to jump the rocks. Press and HOLD to duck under the branches; let go and you jump.', hint: 'TAP jump - HOLD duck', durationSec: 13 },
@@ -48,6 +48,24 @@ export function pickSession(activity: string, rng: () => number, city?: string):
   const pool = [...(POOLS[activity as ActivityId] ?? POOLS.bands!)];
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   return pool.slice(0, Math.min(sessionLen(POOLS[activity as ActivityId] ? activity : 'bands'), pool.length));
+}
+/** Where the workout happens, from the engine (workoutPlace): the title has to be true of the place. */
+export interface WorkoutPlace { altitude?: number; lodging?: string; water?: 'sea' | 'lake' | 'coldsea' | string; }
+/** Altitude worth acclimatizing to, in meters. */
+export const ACCLIMATIZE_M = 1400;
+/** The session's title: the activity as this place and these games make it. A Frogger run is a city run, the In Pinn a ridge
+ *  scramble, Bozeman's chopping block firewood; a hike is an acclimatization hike only up high; bands happen in the room you
+ *  actually booked; the swim is in the water the town actually has. */
+export function workoutTitle(activity: string, place: WorkoutPlace = {}, microIds: string[] = []): string {
+  if (microIds.length === 1) { const only = microIds[0]; if (only === 'cityrun') return 'City run'; if (only === 'pinnacle') return 'Ridge scramble'; if (only === 'woodchop') return 'Firewood'; }
+  switch (activity) {
+    case 'hike': return (place.altitude ?? 0) >= ACCLIMATIZE_M ? 'Acclimatization hike' : 'Hike';
+    case 'bands': return place.lodging === 'hotel' ? 'Hotel room workout' : place.lodging === 'campervan' ? 'Campsite workout' : 'Living room workout';
+    case 'swim': return place.water === 'lake' ? 'Lake swim' : place.water === 'coldsea' ? 'Cold water swim' : 'Open water swim';
+    case 'boulder': return 'Bouldering'; case 'ferrata': return 'Via ferrata'; case 'trailrun': return 'Trail run';
+    case 'yoga': return 'Yoga'; case 'surf': return 'Surf'; case 'ski': return 'Ski day';
+    default: return '';
+  }
 }
 export function pickOne(activity: string, rng: () => number, city?: string): string { return pickSession(activity, rng, city)[0]; }
 /** mulberry32 */

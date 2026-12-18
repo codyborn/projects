@@ -6,12 +6,13 @@ import { MinigameFrame, Meter, W, H, clamp, normalizeLaunch, panel, txt } from '
 import { genLedges, FERRATA, type Ledge } from './ferrataLevel';
 import { Athlete, type Micro, type MicroCtx } from './workout/micro';
 import { MICRO_REGISTRY, META, pickSession, seededRng, hashStr, sessionLen } from './workout';
+import { workoutTitle, type WorkoutPlace } from './workout/pools';
 import { heroTex, rockTex } from './workout/art';
 import { Button } from '../ui/Button';
 import { labelHeight, type Label } from '../ui/theme';
 
-export interface WorkoutPayload { activity: ActivityId; city: string; day?: number; seed?: number; /** dev/test: force these micro-game ids */ plan?: string[]; }
-const TITLES: Partial<Record<ActivityId, string>> = { bands: 'Hotel room workout', boulder: 'Bouldering', ferrata: 'Via ferrata', trailrun: 'Trail run', hike: 'Acclimatization hike', swim: 'Open water swim', yoga: 'Yoga', surf: 'Surf', ski: 'Ski day' };
+export interface WorkoutPayload { activity: ActivityId; city: string; cityName?: string; place?: WorkoutPlace; day?: number; seed?: number; /** dev/test: force these micro-game ids */ plan?: string[]; }
+const TITLES: Partial<Record<ActivityId, string>> = { bands: 'Room workout', boulder: 'Bouldering', ferrata: 'Via ferrata', trailrun: 'Trail run', hike: 'Hike', swim: 'Open water swim', yoga: 'Yoga', surf: 'Surf', ski: 'Ski day' };
 
 /**
  * Workout: WarioWare-style fitness micro-games that match the activity. Hotel room (bands) and hike chain THREE different games from
@@ -20,7 +21,7 @@ const TITLES: Partial<Record<ActivityId, string>> = { bands: 'Hotel room workout
  * Session score = mean of the games. Lives: 1 + extraLives (hiking boots); a game scored under 50% costs a life. Ferrata is the climb.
  */
 export class WorkoutScene extends Phaser.Scene {
-  private frame!: MinigameFrame; private launch!: MinigameLaunch; private activity: ActivityId = 'bands'; private city = '';
+  private frame!: MinigameFrame; private launch!: MinigameLaunch; private activity: ActivityId = 'bands'; private city = ''; private cityName = ''; private title = 'Workout';
   private g!: Phaser.GameObjects.Graphics; private meter!: Meter; private ticks: Phaser.Time.TimerEvent[] = [];
   private lives = 0; private heartsG?: Phaser.GameObjects.Graphics; private subH = 56;
   // session
@@ -29,20 +30,25 @@ export class WorkoutScene extends Phaser.Scene {
   constructor() { super(MINIGAME_KEYS.workout); }
   init(data: any) {
     this.launch = normalizeLaunch(data); const p = (this.launch.payload || {}) as Partial<WorkoutPayload>;
-    this.activity = (p.activity && TITLES[p.activity]) ? p.activity : 'bands'; this.city = p.city || ''; this.ticks = []; this.scores = []; this.idx = 0; this.microIds = []; this.current = undefined;
+    this.activity = (p.activity && TITLES[p.activity]) ? p.activity : 'bands'; this.city = p.city || ''; this.cityName = p.cityName || ''; this.ticks = []; this.scores = []; this.idx = 0; this.microIds = []; this.current = undefined;
     const seed = typeof p.seed === 'number' ? p.seed : typeof p.day === 'number' ? hashStr(`${p.city}|${p.day}`) : undefined;
     this.rng = seed !== undefined ? seededRng(seed) : Math.random;
   }
 
   create() {
-    this.frame = new MinigameFrame(this, this.launch, TITLES[this.activity] || 'Workout'); this.frame.musicLoop = OUTDOOR_ACTIVITIES.has(this.activity) ? 'outdoor' : 'indoor';   /* open-air workouts get the outdoor loop, hotel-room ones the indoor loop */
+    /* the session is picked first so the title can say what it really is (a Frogger run is not a hotel-room workout) */
+    const payload = (this.launch.payload || {}) as Partial<WorkoutPayload>;
+    const forced = payload.plan?.filter(id => MICRO_REGISTRY[id]);
+    this.microIds = this.activity === 'ferrata' ? [] : forced?.length ? forced : pickSession(this.activity, this.rng, payload.city);
+    this.title = workoutTitle(this.activity, payload.place, this.microIds) || TITLES[this.activity] || 'Workout';
+    this.frame = new MinigameFrame(this, this.launch, this.title); this.frame.musicLoop = OUTDOOR_ACTIVITIES.has(this.activity) ? 'outdoor' : 'indoor';   /* open-air workouts get the outdoor loop, hotel-room ones the indoor loop */
     this.cameras.main.setBackgroundColor(PAL.night1);
     this.g = this.add.graphics().setDepth(3);
     this.meter = new Meter(this, 40, 600, W - 80, 8);
     this.frame.hud();
     this.lives = 1 + (this.launch.extraLives ?? 0); this.heartsG = this.add.graphics().setDepth(801); this.drawHearts();
     /* the activity is the subtitle (the HUD title is the game's own name): a plate under the HUD, left of the hearts, wrapping if long */
-    { const hw = this.activity === 'ferrata' ? 0 : this.lives * 14 + 8, pw = W - 8 - hw, sub = txt(this, 4 + pw / 2, 0, [TITLES[this.activity] || 'Workout', this.city].filter(Boolean).join('  ·  ').toUpperCase(), 9, PAL.gray2).setDepth(9) as unknown as Label;
+    { const hw = this.activity === 'ferrata' ? 0 : this.lives * 14 + 8, pw = W - 8 - hw, sub = txt(this, 4 + pw / 2, 0, [this.title, this.cityName].filter(Boolean).join('  ·  ').toUpperCase(), 9, PAL.gray2).setDepth(9) as unknown as Label;
       sub.setOrigin(0.5, 0); (sub as any).setWordWrapWidth(pw - 16); const ph = Math.ceil(labelHeight(sub)) + 10; panel(this, 4, 34, pw, ph, PAL.night1, PAL.night3).setDepth(8); sub.setPosition(4 + pw / 2, 34 + 5); this.subH = 34 + ph; }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.ticks.forEach(t => t.remove()); this.current?.destroy(); this.spent?.destroy(); this.spent = undefined; this.cdTimer?.remove(); });
     if (this.activity === 'ferrata') {
@@ -53,8 +59,6 @@ export class WorkoutScene extends Phaser.Scene {
       return;
     }
     // ---- the session: one game, or three different ones for the hotel room and the hike
-    const forced = ((this.launch.payload || {}) as Partial<WorkoutPayload>).plan?.filter(id => MICRO_REGISTRY[id]);
-    this.microIds = forced?.length ? forced : pickSession(this.activity, this.rng, ((this.launch.payload || {}) as any).city);
     if (this.microIds.includes('pinnacle')) this.frame.ambience = 'wind';   /* the ridge has weather */
     this.frame.capSec = this.microIds.length > 1 ? 36 : 30;
     this.athlete = new Athlete(this, W / 2, 330); this.athlete.show(false);

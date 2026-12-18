@@ -14,19 +14,23 @@
     },
     "requiresCity": "tokyo",
     "mitigatedBy": [
-      "firstaid"
+      "firstaid",
+      "meds"
     ],
-    "mitigatedText": "Day {day}, {city}. You pet the otter. It was worth it. That night you clean the nick on your finger, and when it goes hot two days later the antibiotics are already in the bag. You keep your week.",
+    "mitigatedText": "Day {day}, {city}. You pet the otter. It was worth it. That night you scrub the nick on your finger with antiseptic from the first-aid kit, and it never goes hot. You keep your week.",
     "mitigatedEffects": {
       "health": -8,
       "mood": 8,
       "unlockAchievement": "otter_lived"
+    },
+    "mitigatedTextBy": {
+      "medkit": "Day {day}, {city}. You pet the otter. It was worth it. That night you clean the nick on your finger, and when it goes hot two days later the antibiotics are already in the bag. You keep your week."
     }
   },
   {
     "id": "backinjury",
     "title": "What gives?",
-    "text": "While lifting the bag onto the train, something in your upper back gives out. For the next ten days, existence is suffering.",
+    "text": "While hauling the bag up the last set of steps, something in your upper back gives out. For the next ten days, existence is suffering.",
     "when": "leg",
     "baseChance": 0.45,
     "effects": {
@@ -52,7 +56,7 @@
   {
     "id": "delayed",
     "title": "Delayed baggage",
-    "text": "Everyone else's bag comes out. Yours is, according to the app, still in the departure city, having a nice time. The laptop is on your shoulder; everything else is somewhere else for a while. No clean clothes, no kitchen, no gym until it shows up.",
+    "text": "Everyone else's bag comes out. Yours is, according to the app, still in the departure city, having a nice time. The laptop is on your shoulder; everything else is somewhere else for a while. No clean clothes, no cooking, no training until it shows up.",
     "when": "flight",
     "baseChance": 0.1,
     "effects": {
@@ -74,7 +78,22 @@
       "loseItemTag": "kettle",
       "unlockAchievement": "kettle"
     },
-    "requiresTag": "kettle"
+    "requiresTag": "kettle",
+    "variants": [
+      {
+        "requiresLodging": [
+          "airbnb",
+          "coliving"
+        ],
+        "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The kitchen has a kettle. It always had a kettle."
+      },
+      {
+        "requiresLodging": [
+          "campervan"
+        ],
+        "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The van has a kettle. It always had a kettle."
+      }
+    ]
   },
   {
     "id": "foodpoisoning",
@@ -82,7 +101,7 @@
     "text": "Day {day}, {city}. What rhymes with cryarrhea and is coming out of you right now? You spend two days learning the bathroom tile pattern by heart.",
     "texts": [
       "Day {day}, {city}. Something you ate had plans of its own. Two days pass within sprinting distance of a bathroom.",
-      "Day {day}, {city}. The cheap place with the long queue was cheap, and had a long queue, for two unrelated reasons. Two days gone."
+      "Day {day}, {city}. The cheap place with the long line was cheap, and had a long line, for two unrelated reasons. Two days gone."
     ],
     "when": "action",
     "baseChance": 0.135,
@@ -96,30 +115,53 @@
     "mitigatedBy": [
       "meds"
     ],
-    "mitigatedText": "Day {day}, {city}. That lukewarm salmon mayo bowl was a mistake. The probiotics fight back and hold the line at one bad night instead of two bad days.",
+    "mitigatedText": "Day {day}, {city}. Something you ate was a mistake. The probiotics fight back and hold the line at one bad night instead of two bad days.",
     "mitigatedEffects": {
       "health": -8,
       "energy": -14,
       "mood": -5,
       "days": 1,
       "sick": 1
-    }
+    },
+    "variants": [
+      {
+        "cause": "cooked",
+        "text": "Day {day}, {city}. Your own cooking fights back. You spend two days learning the bathroom tile pattern by heart.",
+        "mitigatedText": "Day {day}, {city}. Your own cooking fights back. The probiotics hold the line at one bad night instead of two bad days."
+      },
+      {
+        "requiresCountries": [
+          "Japan"
+        ],
+        "mitigatedText": "Day {day}, {city}. That lukewarm salmon mayo bowl was a mistake. The probiotics fight back and hold the line at one bad night instead of two bad days."
+      }
+    ]
   },
   {
     "id": "airbnbcancel",
-    "title": "Cancelled on arrival",
-    "text": "You land in {city}. The host has cancelled 'due to unforeseen circumstances', which is to say a better booking. It is 6 pm, everything you own is on your back, and the only hotel with a room is across town. You get there. You do not enjoy getting there.",
+    "title": "Canceled on arrival",
+    "text": "You arrive in {city}. The host has canceled 'due to unforeseen circumstances', which is to say a better booking. It is 6 pm, everything you own is on your back, and the only hotel with a room is across town. You get there. You do not enjoy getting there.",
     "when": "arrive",
     "baseChance": 0.08,
     "effects": {
       "energy": -20,
       "mood": -12
-    }
+    },
+    "requiresLodging": [
+      "airbnb",
+      "coliving"
+    ],
+    "variants": [
+      {
+        "text": "You arrive in {city}. The host has canceled 'due to unforeseen circumstances', which is to say a better booking. It is 6 pm, everything you own is on your back, and the only other room is forty minutes down the road. You get there. You do not enjoy getting there.",
+        "requiresSmall": true
+      }
+    ]
   },
   {
     "id": "forgot",
     "title": "Left behind",
-    "text": "Two hours out of {city} you realize your {item} is still in the room. The host 'will take a look'. The host does not take a look.",
+    "text": "Two hours out of {city} you realize you left the {item} in the room. The host 'will take a look'. The host does not take a look.",
     "when": "leave",
     "baseChance": 0.18,
     "effects": {
@@ -129,10 +171,27 @@
     "mitigatedBy": [
       "organizer"
     ],
-    "mitigatedText": "You do the packing-cube count before you leave {city}. Everything has a place; everything is in its place.",
+    "mitigatedText": "You check the room twice before you leave {city}: under the bed, behind the door, in the shower. Nothing stays behind.",
     "mitigatedEffects": {
       "mood": 2
-    }
+    },
+    "mitigatedTextBy": {
+      "packingcubes": "You do the packing-cube count before you leave {city}. Everything has a place; everything is in its place."
+    },
+    "variants": [
+      {
+        "requiresLodging": [
+          "hotel"
+        ],
+        "text": "Two hours out of {city} you realize you left the {item} in the room. The front desk 'will take a look'. The front desk does not take a look."
+      },
+      {
+        "requiresLodging": [
+          "campervan"
+        ],
+        "text": "Two hours out of {city} you realize you left the {item} on a picnic table at the last campsite. Nobody is going back for it."
+      }
+    ]
   },
   {
     "id": "mosquito",
@@ -158,7 +217,8 @@
     "mitigatedText": "Sunset in {city}. The mosquitoes arrive. The net goes up and you sleep like a baby. A baby desired by a hundred flying needles, just out of reach.",
     "mitigatedEffects": {
       "mood": 1
-    }
+    },
+    "excludeArid": true
   },
   {
     "id": "jetlag",
@@ -173,7 +233,7 @@
     "mitigatedBy": [
       "sleep"
     ],
-    "mitigatedText": "Six or more time zones in one leg. Melatonin at night and sun lamp on at 7. The body grumbles and gets in line.",
+    "mitigatedText": "Six or more time zones in one leg. Eye mask on the plane and the sun lamp on at 7. The body grumbles and gets in line.",
     "mitigatedEffects": {
       "energy": -10
     }
@@ -204,19 +264,27 @@
   {
     "id": "overweight",
     "title": "Check-in scale",
-    "text": "The airline scale reads a number and the agent reads it back to you like a diagnosis. Fifty one pounds is not fifty pounds.",
+    "text": "The airline scale reads a number and the agent reads it back to you like a diagnosis. Fifty one pounds is not fifty pounds. You repack on the terminal floor, miss the flight and take the same one tomorrow.",
     "when": "flight",
     "baseChance": 0.6,
     "effects": {
       "mood": -5,
       "days": 1
     },
-    "requiresOverweight": true
+    "requiresOverweight": true,
+    "variants": [
+      {
+        "excludeCountries": [
+          "USA"
+        ],
+        "text": "The airline scale reads a number and the agent reads it back to you like a diagnosis. Twenty-three point four kilos is not twenty-three. You repack on the terminal floor, miss the flight and take the same one tomorrow."
+      }
+    ]
   },
   {
     "id": "oktoberfest",
     "title": "Oktoberfest",
-    "text": "Opening weekend. A tent, a prost, another prost, a brass band that has no right to go this hard. You lose a day and gain a story.",
+    "text": "{city}. The Wiesn is on. A tent, a pretzel the size of your head, a brass band that has no right to go this hard. You lose a day and gain a story.",
     "when": "day",
     "baseChance": 0.5,
     "effects": {
@@ -254,7 +322,20 @@
     },
     "mitigatedTextBy": {
       "umbrella": "It rains in {city}. The umbrella which you have resented carrying until now finally earns its keep."
-    }
+    },
+    "variants": [
+      {
+        "text": "It rains in {city}. Not dramatically. Continuously. Everything you own is slightly damp.",
+        "texts": [
+          "It rains in {city}. Your shoes take it personally and stay damp for three days."
+        ],
+        "mitigatedText": "It rains in {city}. The shell goes on. You are the only dry thing for miles.",
+        "mitigatedTextBy": {
+          "umbrella": "It rains in {city}. The umbrella which you have resented carrying until now finally earns its keep."
+        },
+        "requiresSmall": true
+      }
+    ]
   },
   {
     "id": "sunburn",
@@ -275,10 +356,13 @@
       "hot"
     ],
     "mitigatedBy": [
-      "health"
+      "sun"
     ],
-    "mitigatedText": "SPF 30 in the morning. The UV index remains an afterthought.",
-    "mitigatedEffects": {}
+    "mitigatedText": "SPF 30 in the morning, every morning. The UV index remains an afterthought.",
+    "mitigatedEffects": {},
+    "mitigatedTextBy": {
+      "sunkit": "The hat goes on and stays on. Your neck never finds out how strong the sun was."
+    }
   },
   {
     "id": "sleepless",
@@ -300,31 +384,63 @@
     "mitigatedText": "The apartment above yours is a nightclub. Earplugs in. You hear nothing until the alarm.",
     "mitigatedEffects": {
       "energy": -3
-    }
+    },
+    "variants": [
+      {
+        "requiresLodging": [
+          "campervan"
+        ],
+        "text": "{city}. The van next to yours runs its generator all night.",
+        "texts": [
+          "{city}, 3 am. The wind finds the one loose panel on the van and plays it until dawn."
+        ],
+        "mitigatedText": "{city}. The van next to yours runs its generator all night. Earplugs in. You hear nothing until the alarm."
+      },
+      {
+        "text": "{city}, 3 am. Something with claws is on the roof, and it has plans.",
+        "texts": [
+          "{city}, 3 am. A dog two properties over starts. Every dog for a mile answers."
+        ],
+        "mitigatedText": "{city}, 3 am. Something with claws is on the roof. Earplugs in. You hear nothing until the alarm.",
+        "requiresSmall": true
+      },
+      {
+        "requiresCities": [
+          "bozeman"
+        ],
+        "text": "{city}, 3 am. Something with claws is on the roof, and it has plans.",
+        "texts": [
+          "{city}, 3 am. A dog two properties over starts. Every dog for a mile answers."
+        ],
+        "mitigatedText": "{city}, 3 am. Something with claws is on the roof. Earplugs in. You hear nothing until the alarm."
+      },
+      {
+        "requiresLodging": [
+          "hotel"
+        ],
+        "text": "The room above yours in {city} is either a nightclub or a family of tap dancers.",
+        "mitigatedText": "The room above yours is a nightclub. Earplugs in. You hear nothing until the alarm."
+      }
+    ]
   },
   {
     "id": "wildlife",
     "title": "Wildlife",
-    "text": "A moose or a stag stands in the trail outside {city} and does not move. Neither do you. Highlight of the month.",
+    "text": "{city}. {wildlife} stands in the middle of the trail and does not move. Neither do you. Highlight of the month.",
     "when": "action",
     "baseChance": 0.1,
     "effects": {
       "mood": 12
     },
-    "requiresClimate": [
-      "cold",
-      "alpine",
-      "temperate"
-    ],
-    "requiresOutdoorsy": true
+    "requiresWildlife": true
   },
   {
     "id": "goodday",
     "title": "A good day",
-    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the work day hums on by.",
+    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the hours hum on by.",
     "texts": [
       "Day {day}, {city}. You find the right bench at the right hour and sit on it like it is a job.",
-      "Day {day}, {city}. Nothing happens. Nothing needs to. The laptop shuts at a reasonable hour and the evening goes on a while.",
+      "Day {day}, {city}. Nothing happens. Nothing needs to. The phone stays in a pocket and the evening goes on a while.",
       "Day {day}, {city}. Somebody holds a door, the bakery still has the good one left, the wifi never drops. A day with no story in it.",
       "Day {day}, {city}. You get the small things right in the right order and the whole day just works."
     ],
@@ -333,7 +449,18 @@
     "effects": {
       "mood": 10,
       "energy": 5
-    }
+    },
+    "variants": [
+      {
+        "requiresRemote": true,
+        "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the hours hum on by.",
+        "texts": [
+          "Day {day}, {city}. You find the right bench at the right hour and sit on it like it is a job.",
+          "Day {day}, {city}. Nothing happens. Nothing needs to. The phone stays in a pocket and the evening goes on a while.",
+          "Day {day}, {city}. You get the small things right in the right order and the whole day just works."
+        ]
+      }
+    ]
   },
   {
     "id": "nowifi",
@@ -344,33 +471,56 @@
     "effects": {
       "mood": -8,
       "energy": -5
-    }
+    },
+    "requiresLodging": [
+      "airbnb",
+      "coliving",
+      "hotel"
+    ],
+    "variants": [
+      {
+        "requiresLodging": [
+          "hotel"
+        ],
+        "text": "The hotel said wifi. The hotel meant the lobby, between 2 and 4 am. You hotspot the phone and pray to the tower on the hill."
+      }
+    ]
   },
   {
     "id": "laundrylost",
     "title": "The laundromat",
-    "text": "The laundromat in {city} returns everything except one sock and your favourite t-shirt. Neither is ever seen again.",
+    "text": "The laundromat in {city} returns everything except one sock and your favorite t-shirt. Neither is ever seen again.",
     "when": "action",
     "baseChance": 0,
     "effects": {
       "mood": -4
-    }
+    },
+    "variants": [
+      {
+        "text": "The one washing machine in {city} returns everything except one sock and your favorite t-shirt. Neither is ever seen again.",
+        "requiresSmall": true
+      }
+    ]
   },
   {
     "id": "hostgift",
     "title": "The host",
-    "text": "Your host in {city} leaves bread, local cheese and a handwritten map of the neighborhood. The map is wrong but the cheese is perfect.",
+    "text": "You leave your host in {city} a small gift from the last place. The next morning there is bread, local cheese and a handwritten map of the neighborhood. The map is wrong but the cheese is perfect.",
     "when": "arrive",
     "baseChance": 0.1,
     "effects": {
       "mood": 8
     },
-    "requiresTag": "luxury"
+    "requiresItem": "hostgifts",
+    "requiresLodging": [
+      "airbnb",
+      "coliving"
+    ]
   },
   {
     "id": "surprisemeetup",
     "title": "Someone you know",
-    "text": "A friend from two cities ago is, by coincidence, in {city} this week. Dinner turns into a weekend.",
+    "text": "A friend from two cities ago is, by coincidence, in {city} this week. Dinner turns into a long evening.",
     "when": "day",
     "baseChance": 0.02,
     "effects": {
@@ -381,7 +531,7 @@
   {
     "id": "flightdelay",
     "title": "Delayed",
-    "text": "The flight to {city} boards, sits, deboards, and then leaves four hours late. You learn the gate area's every outlet. None of them work.",
+    "text": "The flight to {toAirport} boards, sits, deboards, and then leaves four hours late. You learn the gate area's every outlet. None of them work.",
     "when": "flight",
     "baseChance": 0.1,
     "effects": {
@@ -403,7 +553,7 @@
   {
     "id": "trainview",
     "title": "The window seat",
-    "text": "The train to {city} runs along a lake, then a valley, then a lake again. You get nothing done and regret none of it.",
+    "text": "The train to {to} has a window seat, a table and nobody next to you. You get nothing done and regret none of it.",
     "when": "leg",
     "baseChance": 0.1,
     "effects": {
@@ -411,16 +561,38 @@
     },
     "requiresTransport": [
       "train"
+    ],
+    "variants": [
+      {
+        "at": "to",
+        "requiresCities": [
+          "hallstatt",
+          "achensee",
+          "zermatt",
+          "oban"
+        ],
+        "text": "The train to {to} runs along a lake, then a valley, then a lake again. You get nothing done and regret none of it."
+      },
+      {
+        "at": "to",
+        "requiresCities": [
+          "innsbruck",
+          "aviemore",
+          "minakami",
+          "nikko",
+          "tabernash"
+        ],
+        "text": "The train to {to} climbs a river valley into the mountains, one tunnel at a time. You get nothing done and regret none of it."
+      }
     ]
   },
   {
     "id": "lostcharger",
     "title": "One cable short",
-    "text": "The watch cable is in the last hotel. The watch dies on day three and you become a person who does not know their current step count.",
+    "text": "The watch cable is in the last place. The watch dies on day three and you become a person who does not know their current step count.",
     "when": "leave",
     "baseChance": 0.05,
     "effects": {
-      "loseItemTag": "essential",
       "mood": -6
     },
     "mitigatedBy": [
@@ -440,7 +612,8 @@
       "mood": 6,
       "energy": -8
     },
-    "requiresTag": "fitness"
+    "requiresTag": "fitness",
+    "excludeSmall": true
   },
   {
     "id": "coffeeshop",
@@ -501,7 +674,7 @@
     "title": "A good day",
     "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the mountains stand tall in the distance.",
     "texts": [
-      "Day {day}, {city}. Cold air, a clean line of peaks, legs that want to go up something.",
+      "Day {day}, {city}. Clear air, a clean line of peaks, legs that want to go up something.",
       "Day {day}, {city}. The valley does the thing where the cloud sits below you. You stand there a while."
     ],
     "when": "day",
@@ -510,12 +683,12 @@
       "mood": 10,
       "energy": 5
     },
-    "requiresOutdoorsy": true
+    "requiresMountains": true
   },
   {
     "id": "gooddaycoast",
     "title": "A good day",
-    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the warm beach beckons.",
+    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the beach beckons.",
     "texts": [
       "Day {day}, {city}. The sea is flat and the air is salt and you are in it before you have really decided to be.",
       "Day {day}, {city}. You eat lunch looking at water. That is the entire day and it is plenty."
@@ -526,11 +699,7 @@
       "mood": 10,
       "energy": 5
     },
-    "requiresActivity": [
-      "swim",
-      "surf",
-      "kite"
-    ]
+    "requiresSeaSwim": true
   },
   {
     "id": "taxibreakdown",
@@ -547,17 +716,20 @@
     "title": "The Airbnb knife",
     "when": "arrive",
     "baseChance": 0,
-    "text": "{city}. The listing said 'fully equipped kitchen'. The kitchen has one knife and it was from the dollar store. Tomatoes will be bruised, not sliced. Every cut here needs to be more precise than you would like.",
+    "text": "{city}. The listing said 'fully equipped kitchen'. The kitchen has one knife and it came from a bargain bin. Tomatoes will be bruised, not sliced. Every cut here needs to be more precise than you would like.",
     "effects": {
       "mood": -2
     },
     "mitigatedBy": [
       "knife"
     ],
-    "mitigatedText": "{city}. The listing said 'fully equipped kitchen'. The kitchen has one knife and it was from the dollar store. You unroll your own. Crisis averted, tomatoes saved.",
+    "mitigatedText": "{city}. The listing said 'fully equipped kitchen'. The kitchen has one knife and it came from a bargain bin. You unroll your own. Crisis averted, tomatoes saved.",
     "mitigatedEffects": {
       "mood": 1
-    }
+    },
+    "requiresLodging": [
+      "airbnb"
+    ]
   },
   {
     "id": "cockroach",
@@ -587,7 +759,7 @@
     "mitigatedBy": [
       "meds"
     ],
-    "mitigatedText": "{city}. A rare find! A bar of chocolate from the corner shop. By morning your stomach is not happy, and by afternoon, with the probiotics from the medicine kit kick in. You go to throw the wrapper away and stop: the inside of the packaging is dotted with tiny brown capsules in neat rows. Cockroach eggs.",
+    "mitigatedText": "{city}. A rare find! A bar of chocolate from the corner shop. By morning your stomach is not happy, and by afternoon the probiotics from the medicine kit have kicked in. You go to throw the wrapper away and stop: the inside of the packaging is dotted with tiny brown capsules in neat rows. Cockroach eggs.",
     "mitigatedEffects": {
       "health": -4,
       "energy": -6,
@@ -601,21 +773,33 @@
     "title": "The drone and the law",
     "when": "action",
     "baseChance": 0,
-    "text": "{city}. Two police officers watch the drone land. One of them has been filming you filming. Drones are not legal here, they explain, kindly, while writing. The fine comes out of the travel fund. The footage was good, though.",
+    "text": "{city}. Two police officers watch the drone come down. One of them has been filming you filming. Drones are not legal here, they explain, kindly, while writing. The fine comes out of the travel fund. The footage was good, though.",
     "effects": {
       "mood": -6,
       "unlockAchievement": "dronefine"
-    }
+    },
+    "variants": [
+      {
+        "cause": "crash",
+        "text": "{city}. Two police officers watch the drone come down, hard. One of them has been filming you filming. Drones are not legal here, they explain, kindly, while writing. The fine comes out of the travel fund. So does the drone."
+      }
+    ]
   },
   {
     "id": "dronepermit",
     "title": "The permit you did not have",
     "when": "action",
     "baseChance": 0,
-    "text": "{city}. A ranger appears from nowhere, the way rangers do. Flying here needs a permit, and the permit needs a form, and the form needs three weeks. The fine needs only your card.",
+    "text": "{city}. An official in a high-vis vest appears from nowhere, the way officials do. Flying here needs a permit, and the permit needs a form, and the form needs three weeks. The fine needs only your card.",
     "effects": {
       "mood": -3
-    }
+    },
+    "variants": [
+      {
+        "requiresOutdoorsy": true,
+        "text": "{city}. A ranger appears from nowhere, the way rangers do. Flying here needs a permit, and the permit needs a form, and the form needs three weeks. The fine needs only your card."
+      }
+    ]
   },
   {
     "id": "jellyfish",
@@ -630,7 +814,7 @@
       "kite",
       "scuba"
     ],
-    "text": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips. Within a minute they are twice their size and you cannot say the word 'jellyfish' to the lifeguard, only point at your mouth. It hurts more than anything has any right to.",
+    "text": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips. Within a minute they are twice their size and you cannot say 'aguamala' to the guy at the kite shack, only point at your mouth. It hurts more than anything has any right to.",
     "effects": {
       "health": -8,
       "energy": -10,
@@ -641,7 +825,7 @@
     "mitigatedBy": [
       "firstaid"
     ],
-    "mitigatedText": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips and they double in size in a minute. The first-aid kit has the antihistamines; by evening you can say 'jellyfish' again, slowly.",
+    "mitigatedText": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips and they double in size in a minute. The first-aid kit has the antihistamines; by evening you can say 'aguamala' again, slowly.",
     "mitigatedEffects": {
       "health": -3,
       "energy": -6,
@@ -683,7 +867,7 @@
     "title": "The flu",
     "when": "day",
     "baseChance": 0.004,
-    "text": "{city}. It starts as a scratchy throat on a video call and by nightfall you are shivering under every blanket the place owns. Three days lost staring at the ceiling. The city carries on outside the window without you.",
+    "text": "{city}. It starts as a scratchy throat on a video call and by nightfall you are shivering under every blanket the place owns. Three rough days staring at the ceiling between calls. Everything carries on outside the window without you.",
     "effects": {
       "health": -10,
       "energy": -20,
@@ -694,7 +878,7 @@
     "mitigatedBy": [
       "meds"
     ],
-    "mitigatedText": "{city}. A scratchy throat on a video call, shivers by nightfall. The medicine kit has the good paracetamol and the electrolytes; two rough days instead of three, and you keep the soup down.",
+    "mitigatedText": "{city}. A scratchy throat on a video call, shivers by nightfall. The medicine kit does its job; two rough days instead of three, and you keep the soup down.",
     "mitigatedEffects": {
       "health": -6,
       "energy": -12,
@@ -773,12 +957,21 @@
     "title": "A laundromat",
     "when": "action",
     "baseChance": 0.05,
-    "text": "{city}. Behind the bakery, a laundromat with working machines and a bench in the sun. $15, ninety minutes, a whole bag of clean everything. The small victories are the ones you remember.",
+    "text": "{city}. Behind the bakery, a laundromat with working machines and a bench in the sun. A handful of coins, ninety minutes, a whole bag of clean everything. The small victories are the ones you remember.",
     "effects": {
       "mood": 3,
       "money": -15,
       "cleanClothes": "full"
-    }
+    },
+    "excludeRemote": true,
+    "variants": [
+      {
+        "requiresLodging": [
+          "campervan"
+        ],
+        "text": "{city}. The campsite has two washing machines, a dryer that takes the second coin, and a bench in the sun. A handful of coins, ninety minutes, a whole bag of clean everything. The small victories are the ones you remember."
+      }
+    ]
   },
   {
     "id": "dolphins",
@@ -789,7 +982,6 @@
       "lapaz",
       "laventana",
       "roatan",
-      "patagonia",
       "dakhla",
       "miami",
       "orangecounty",
@@ -817,7 +1009,8 @@
       "mood": 6,
       "health": 3,
       "energy": -14
-    }
+    },
+    "excludeSmall": true
   },
   {
     "id": "matcha",
@@ -841,7 +1034,8 @@
     "when": "action",
     "baseChance": 0.12,
     "requiresCities": [
-      "reykjavik"
+      "reykjavik",
+      "jokulsarlon"
     ],
     "text": "{city}. Crampons on, into the glacier. The ice is a new shade of blue and the cave breathes cold on the back of your neck. You emerge a new person.",
     "effects": {
@@ -886,7 +1080,8 @@
     "effects": {
       "mood": 6,
       "energy": -8
-    }
+    },
+    "requiresSeaSwim": true
   },
   {
     "id": "shark",
@@ -898,14 +1093,15 @@
       "mood": -8,
       "energy": -12,
       "unlockAchievement": "shark"
-    }
+    },
+    "requiresSeaSwim": true
   },
   {
     "id": "casinonight",
     "title": "The casino",
     "when": "action",
     "baseChance": 0,
-    "text": "{city}. You went for a walk and stumble upon a casino. The casino has air conditioning and no clocks.",
+    "text": "{city}. You go for a walk and stumble upon a casino. The casino has air conditioning and no clocks.",
     "effects": {}
   },
   {
@@ -936,12 +1132,22 @@
       "mood": 7,
       "energy": -5,
       "money": -18
-    }
+    },
+    "variants": [
+      {
+        "requiresEnglish": true,
+        "text": "{city}. You go in for fruit and come out an hour later with fruit, a bag you did not need and a conversation about peaches that went on longer than the peaches deserved. Worth every minute.",
+        "texts": [
+          "{city}. The market is three streets of shouting and one perfect peach. You pay too much and feel wealthy about it."
+        ]
+      }
+    ],
+    "excludeSmall": true
   },
   {
     "id": "viewpoint",
     "title": "The viewpoint",
-    "text": "{city}. You climb the stairs everyone climbs, at the hour everyone climbs them, and it is still worth it. The whole city goes orange and then blue.",
+    "text": "{city}. You climb the stairs everyone climbs, at the hour everyone climbs them, and it is still worth it. The whole place goes orange and then blue.",
     "texts": [
       "{city}. You find the hill the locals go to at sunset. Nobody talks much up there."
     ],
@@ -950,7 +1156,13 @@
     "effects": {
       "mood": 8,
       "energy": -7
-    }
+    },
+    "variants": [
+      {
+        "requiresRemote": true,
+        "text": "{city}. You walk up the nearest high ground at the last hour of light. Nobody else is there. The whole place goes orange and then blue."
+      }
+    ]
   },
   {
     "id": "stranger",
@@ -976,7 +1188,14 @@
       "mood": 6,
       "energy": -3,
       "money": -14
-    }
+    },
+    "excludeRemote": true,
+    "variants": [
+      {
+        "requiresEnglish": true,
+        "text": "{city}. A secondhand shop with a cat and a shelf of travel guides nobody has touched since 2011. You leave with two."
+      }
+    ]
   },
   {
     "id": "wrongbus",
@@ -987,7 +1206,8 @@
     "effects": {
       "mood": 5,
       "energy": -10
-    }
+    },
+    "excludeSmall": true
   },
   {
     "id": "haircut",
@@ -998,32 +1218,55 @@
     "effects": {
       "mood": 5,
       "money": -22
-    }
+    },
+    "excludeRemote": true,
+    "variants": [
+      {
+        "requiresEnglish": true,
+        "text": "{city}. You describe the length you want, precisely, with a photo. You get a different length. It is, annoyingly, better."
+      }
+    ]
   },
   {
     "id": "admin",
     "title": "Admin day",
-    "text": "{city}. A bank, a form, a queue, a second queue for the stamp that proves you were in the first queue. The day is simply gone.",
+    "text": "{city}. A bank, a form, a line, a second line for the stamp that proves you were in the first line. The day is simply gone.",
     "when": "action",
     "baseChance": 0.07,
     "effects": {
       "mood": -7,
       "energy": -8
-    }
+    },
+    "excludeSmall": true
   },
   {
     "id": "overcharged",
     "title": "The tourist price",
     "text": "{city}. You work out two streets later that the fare was roughly four times the fare. Tuition.",
     "texts": [
-      "{city}. The menu you were handed and the menu on the wall are not the same menu. You notice at the till."
+      "{city}. The menu you were handed and the menu on the wall are not the same menu. You notice at the register."
     ],
     "when": "action",
     "baseChance": 0.07,
     "effects": {
       "mood": -5,
       "money": -45
-    }
+    },
+    "excludeRemote": true,
+    "variants": [
+      {
+        "requiresEnglish": true,
+        "requiresSmall": true,
+        "text": "{city}. The taxi quotes a number. There is no meter and no second taxi in sight. You work out later it was roughly four times the fare. Tuition."
+      },
+      {
+        "requiresEnglish": true,
+        "text": "{city}. You work out two streets later that the fare was roughly four times the fare. Surge pricing, the app explains. Tuition."
+      }
+    ],
+    "excludeCities": [
+      "reykjavik"
+    ]
   },
   {
     "id": "blister",
@@ -1037,8 +1280,15 @@
       "energy": -6
     },
     "mitigatedBy": [
-      "hike"
+      "feet",
+      "firstaid"
     ],
-    "mitigatedText": "{city}. New ground, and the footwear that has already done the miles takes it without comment. The feet get home in one piece."
+    "mitigatedText": "{city}. New ground, old socks, a hot spot by the walk home. A blister pad from the first-aid kit goes on before it becomes a limp.",
+    "mitigatedEffects": {
+      "energy": -2
+    },
+    "mitigatedTextBy": {
+      "hikingboots": "{city}. New ground, and the boots that have already done the miles take it without comment. The feet get home in one piece."
+    }
   }
 ]

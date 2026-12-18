@@ -4,7 +4,7 @@ export const GAME_W = 360, GAME_H = 640;
 // ---------- Content data (src/data/*.json) ----------
 export type Bag = 'checked' | 'backpack';
 export type ItemTag = 'essential' | 'work' | 'clothing' | 'health' | 'fitness' | 'sleep' | 'coffee' | 'rain' | 'cold' | 'swim' | 'climb' | 'firstaid' |
-  'meds' | 'repellent' | 'switch' | 'kettle' | 'camera' | 'organizer' | 'luxury' | 'trap' | 'water' | 'light' | 'knife' | 'hike' | 'laundry';
+  'meds' | 'repellent' | 'switch' | 'kettle' | 'camera' | 'organizer' | 'luxury' | 'trap' | 'water' | 'light' | 'knife' | 'hike' | 'laundry' | 'sun' | 'feet';
 export interface Item {
   id: string; name: string; label: string;            // label: short (<= 16 chars) for the grid
   weightLb: number; w: number; h: number;             // grid footprint in cells (checked grid 8x10, backpack 5x6)
@@ -28,19 +28,49 @@ export interface City {
   outdoorsy?: boolean;                                // adventure gear pays off here
   costPerDay?: number;                                // lodging + food, USD
   dishes: string[]; activities: ActivityId[]; hazard: Hazard; lodgings: Lodging[]; droneRule?: DroneRule;
-  museum?: string; animal?: string; coast?: boolean; casino?: boolean;   /* event flavour: a real museum, the animal you can befriend, whether there is sea to swim in */
+  museum?: string; animal?: string; coast?: boolean; casino?: boolean;   /* event flavor: a real museum, the animal you can befriend, whether the town is on salt water */
+  /* What the place is like, so an event can only say what is true there (see CityGate). Every flag is checked by tests in
+     src/core/sim/events.test.ts against the city's activities and blurb. */
+  seaSwim?: boolean;                                  // a sea you can actually swim in at the town (Mumbai's blurb says no; Bangkok has a river)
+  swimWater?: 'lake' | 'coldsea';                     // where the swim workout happens when the sea is not a warm one: an alpine lake, or the North Atlantic
+  english?: boolean;                                  // English is what the locals speak: no miming at the barber
+  mountains?: boolean;                                // peaks in view: the mountain good-day card
+  wildlife?: string;                                  // the big animal that can stand in the trail ('A moose'); none = no wildlife card
+  remote?: boolean;                                   // no town to speak of: no bus, no bank, no barber, no gym, no laundromat
+  village?: boolean;                                  // a village or a road trip, not a city: no bus across town, no bank queue, no three streets of market
+  airport?: string;                                   // no airport of its own: a flight 'to' here lands at this one (Zermatt: Geneva)
+  arid?: boolean;                                     // desert: no mosquito swarms
+  skiYearRound?: boolean;                             // a glacier to ski in July; everywhere else skis December to April
   eventWeights: Record<string, number>;               // eventId -> multiplier
   legs: Leg[]; blurb: string; stampIcon: string;      // stampIcon: key for a tiny procedural glyph
 }
 export type ActivityId = 'kite' | 'boulder' | 'ferrata' | 'trailrun' | 'swim' | 'hike' | 'bands' | 'ski' | 'surf' | 'yoga' | 'scuba';   // scuba: spear lionfish (Roatán, Miami; needs the swim kit) -> Scuba scene
-export interface GameEvent {
-  id: string; title: string; text: string;            // text may use {city}, {day}, {item}
+/** Where an event (or one of its variants) can happen. Every field narrows; an absent field allows everything. */
+export interface CityGate {
+  requiresCity?: string; requiresCities?: string[]; excludeCities?: string[]; requiresCountries?: string[]; excludeCountries?: string[];
+  requiresClimate?: City['climate'][];                // a city's explicit eventWeights entry for the event overrides this (monsoon rain in hot Mumbai)
+  requiresOutdoorsy?: boolean; requiresTown?: boolean; requiresActivity?: ActivityId[];
+  requiresSeaSwim?: boolean; requiresMountains?: boolean; requiresWildlife?: boolean;
+  requiresEnglish?: boolean; requiresNonEnglish?: boolean; requiresRemote?: boolean; excludeRemote?: boolean; excludeArid?: boolean;
+  requiresSmall?: boolean; excludeSmall?: boolean;      // small = remote or village
+  requiresLodging?: string[];                         // the city's booked lodging id (lodgings[0]): airbnb, hotel, coliving, campervan
+}
+/** An alternate telling for some cities or circumstances: the first variant whose gate passes replaces text/texts/mitigated lines.
+ *  at 'to': the gate reads the destination of the leg (travel events roll before you arrive). cause: set by the engine when it forces
+ *  the event for a reason ('cooked', 'crash'). transport: the leg's mode. */
+export interface EventVariant extends CityGate {
+  at?: 'to'; cause?: string; transport?: Transport[];
+  text?: string; texts?: string[]; mitigatedText?: string; mitigatedTextBy?: Record<string, string>;
+}
+export interface GameEvent extends CityGate {
+  id: string; title: string; text: string;            // text may use {city}, {day}, {item}, {to} (travel destination), {toAirport} (where a flight to it lands), {museum}, {animal}, {wildlife}
   /** Alternates for `text`, picked at random when the event fires. The repeat an event can survive is a different sentence,
    *  not a different event: the commonest cards in the game were being read word for word a dozen times a run. */
   texts?: string[];
   when: 'leg' | 'arrive' | 'day' | 'leave' | 'flight' | 'action';
-  baseChance: number; requiresTag?: ItemTag; requiresCity?: string; requiresCities?: string[]; requiresClimate?: City['climate'][]; requiresOverweight?: boolean;
-  requiresOutdoorsy?: boolean; requiresActivity?: ActivityId[]; requiresTransport?: Transport[];   // setting gates: mountains, water sports, train legs
+  baseChance: number; requiresTag?: ItemTag; requiresItem?: string; requiresOverweight?: boolean;
+  requiresTransport?: Transport[];                    // train legs
+  variants?: EventVariant[];
   mitigatedBy?: ItemTag[]; mitigatedText?: string;
   /** Exceptions to mitigatedText, by item id: the rain shell and the umbrella both stop the rain, but only one of them goes *on*.
    *  Only list the items that need their own wording — everything else reads mitigatedText. Declaration order decides it when two apply.

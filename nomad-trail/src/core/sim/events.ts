@@ -1,10 +1,11 @@
-import type { RunState, GameEvent, Effects, EventChoice, City, ItemTag, Transport } from '../types';
+import type { RunState, GameEvent, Effects, EventChoice, City, ItemTag, Transport, CityGate, EventVariant } from '../types';
 import { EVENTS, CITY, ITEM } from './data';
 import type { Rng } from './rng';
 import { soft } from './consts';
 
 export interface ResolvedEvent { id: string; title: string; text: string; effects: Effects; mitigated: boolean; choices?: EventChoice[]; pending: boolean; }
-export interface RollCtx { transport?: Transport; timezones?: number; overweightRatio?: number; lodgingCancel?: number; }
+/** to: the city a travel leg is heading for (flight and leg events roll before you arrive, so {city} is still where you are leaving). cause: why the engine forced the event. */
+export interface RollCtx { transport?: Transport; timezones?: number; overweightRatio?: number; lodgingCancel?: number; to?: string; cause?: string; }
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const monthOf = (day: number) => { const d = new Date(Date.UTC(2026, 0, 1 + Math.max(0, day - 1))); return d.getUTCMonth() + 1; };
@@ -44,29 +45,60 @@ function recency(s: RunState, id: string): number {
 function special(ev: GameEvent, s: RunState, city: City, ctx: RollCtx): number {
   const month = monthOf(s.day);
   switch (ev.id) {
-    case 'jetlag': return (ctx.timezones ?? 0) >= 6 ? 1 : 0;
+    case 'jetlag': return ctx.transport === 'flight' && (ctx.timezones ?? 0) >= 6 ? 1 : 0;   /* a ship crosses the same zones an hour a day: no jet lag */
     case 'trainview': return ctx.transport === 'train' ? 1 : 0;
     case 'backinjury': return overweightFactor(ctx.overweightRatio ?? 0);
     case 'overweight': return (ctx.overweightRatio ?? 0) >= 0.96 ? 1 : 0;
-    case 'oktoberfest': return month === 9 ? 1 : 0;
+    case 'oktoberfest': return s.day >= OKTOBERFEST[0] && s.day <= OKTOBERFEST[1] ? 1 : 0;
     case 'windday': return city.activities.includes('kite') ? 1 : 0;
     case 'mosquito': return (city.eventWeights['mosquito'] ?? 0) > 1 || (month >= 5 && month <= 9) ? 1 : 0.15;
     case 'airbnbcancel': return ctx.lodgingCancel === undefined ? 1 : ctx.lodgingCancel / 0.08;
     case 'goodday': return s.mood > 40 ? 1 : 0.4;
-    case 'museum': return city.museum ? 1 : 0;   /* nine cities have no museum, and the card was printing "the afternoon in the museum" */
+    case 'museum': return city.museum ? 1 : 0;
+    case 'laundromat': return s.bagLockedDays > 0 ? 0 : 1;          /* the clothes are in the delayed suitcase */
+    case 'surprisemeetup': return s.visited.length >= 3 ? 1 : 0;    /* "a friend from two cities ago" needs two cities ago */   /* nine cities have no museum, and the card was printing "the afternoon in the museum" */
     case 'dirtyclothes': return 0;
     default: return 1;
   }
 }
 
+/** Oktoberfest 2026: Saturday September 19 (day 262) to Sunday October 4 (day 277). */
+export const OKTOBERFEST = [262, 277] as const;
+
+/** Can this happen in this city at all? The setting rules every event and variant share. `weighted`: the city lists the event in
+ *  its eventWeights, which overrides the climate gate (Mumbai's monsoon is rain in a hot city; Boulder at 1,600 m burns). */
+export function cityGate(g: CityGate, city: City | undefined, weighted = false): boolean {
+  if (!city) return false;
+  if (g.requiresCity && g.requiresCity !== city.id) return false;
+  if (g.requiresCities && !g.requiresCities.includes(city.id)) return false;
+  if (g.excludeCities?.includes(city.id)) return false;
+  if (g.requiresCountries && !g.requiresCountries.includes(city.country)) return false;
+  if (g.excludeCountries?.includes(city.country)) return false;
+  if (g.requiresClimate && !weighted && !g.requiresClimate.includes(city.climate)) return false;
+  if (g.requiresOutdoorsy && !city.outdoorsy) return false;                      // no mountain talk in Tokyo
+  if (g.requiresTown && city.outdoorsy) return false;
+  if (g.requiresActivity && !g.requiresActivity.some(a => city.activities.includes(a))) return false;
+  if (g.requiresSeaSwim && !city.seaSwim) return false;                         // no ocean swim in Mumbai, Munich or Denver
+  if (g.requiresMountains && !city.mountains) return false;
+  if (g.requiresWildlife && !city.wildlife) return false;
+  if (g.requiresEnglish && !city.english) return false;
+  if (g.requiresNonEnglish && city.english) return false;                       // no miming the haircut in Joshua Tree
+  if (g.requiresRemote && !city.remote) return false;
+  if (g.excludeRemote && city.remote) return false;
+  if (g.excludeArid && city.arid) return false;
+  if (g.requiresSmall && !(city.remote || city.village)) return false;
+  if (g.excludeSmall && (city.remote || city.village)) return false;             // no bus to a neighborhood not in any guide in Zermatt
+  if (g.requiresLodging && !g.requiresLodging.includes(city.lodgings[0]?.id ?? '')) return false;
+  return true;
+}
+/** The event's own setting gate for the current city (what a forced follow-up must still respect). */
+export const eventFitsCity = (ev: GameEvent, cityId: string) => { const c = CITY[cityId]; return cityGate(ev, c, (c?.eventWeights[ev.id] ?? 0) > 0); };
+
 export function eventChance(ev: GameEvent, s: RunState, ctx: RollCtx): { chance: number; mitigated: boolean } {
   const city = CITY[s.cityId];
   if (ONCE.has(ev.id) && hasFlag(s, 'ev_' + ev.id)) return { chance: 0, mitigated: false };
-  if (ev.requiresCity && ev.requiresCity !== s.cityId) return { chance: 0, mitigated: false };
-  if (ev.requiresCities && !ev.requiresCities.includes(s.cityId)) return { chance: 0, mitigated: false };
-  if (ev.requiresClimate && !ev.requiresClimate.includes(city.climate)) return { chance: 0, mitigated: false };
-  if (ev.requiresOutdoorsy && !city.outdoorsy) return { chance: 0, mitigated: false };                      // no mountain talk in Tokyo
-  if (ev.requiresActivity && !ev.requiresActivity.some(a => city.activities.includes(a))) return { chance: 0, mitigated: false };
+  if (!eventFitsCity(ev, s.cityId)) return { chance: 0, mitigated: false };
+  if (ev.requiresItem && !accessibleItems(s).some(p => p.id === ev.requiresItem)) return { chance: 0, mitigated: false };
   if (ev.requiresTransport && (!ctx.transport || !ev.requiresTransport.includes(ctx.transport))) return { chance: 0, mitigated: false };
   if (ev.requiresTag && !hasTag(s, ev.requiresTag)) return { chance: 0, mitigated: false };
   if (ev.requiresOverweight && (ctx.overweightRatio ?? 0) < 0.85) return { chance: 0, mitigated: false };
@@ -84,9 +116,23 @@ export function mitigatedLine(s: RunState, ev: GameEvent): string {
   if (by) { for (const id of Object.keys(by)) if (s.items.some(p => p.id === id)) return by[id]; }   /* declaration order decides it when two bits of gear both apply */
   return ev.mitigatedText ?? ev.text;
 }
-export function fmt(text: string, s: RunState, item?: string) {
-  const c = CITY[s.cityId];
-  return text.replace(/\{city\}/g, c?.name ?? s.cityId).replace(/\{day\}/g, String(s.day)).replace(/\{item\}/g, item ?? 'something').replace(/\{museum\}/g, c?.museum ?? 'the museum').replace(/\{animal\}/g, c?.animal ?? 'a dog');
+export function fmt(text: string, s: RunState, item?: string, ctx: RollCtx = {}) {
+  const c = CITY[s.cityId]; const to = ctx.to ? CITY[ctx.to] : undefined;
+  return text.replace(/\{city\}/g, c?.name ?? s.cityId).replace(/\{toAirport\}/g, to?.airport ?? to?.name ?? c?.name ?? s.cityId).replace(/\{to\}/g, to?.name ?? c?.name ?? s.cityId).replace(/\{day\}/g, String(s.day))
+    .replace(/\{item\}/g, item ? item.toLowerCase() : 'something').replace(/\{museum\}/g, c?.museum ?? 'the museum').replace(/\{animal\}/g, c?.animal ?? 'a dog')
+    .replace(/\{wildlife\}/g, c?.wildlife ?? 'A deer');
+}
+/** The event as it reads here: the first variant whose gate passes replaces the text it names. */
+export function variantFor(ev: GameEvent, s: RunState, ctx: RollCtx = {}): EventVariant | undefined {
+  return ev.variants?.find(v => (!v.cause || v.cause === ctx.cause) && (!v.transport || (!!ctx.transport && v.transport.includes(ctx.transport)))
+    && cityGate(v, CITY[v.at === 'to' ? (ctx.to ?? '') : s.cityId]));
+}
+export function localized(ev: GameEvent, s: RunState, ctx: RollCtx = {}): GameEvent {
+  const v = variantFor(ev, s, ctx); if (!v) return ev;
+  const out: GameEvent = { ...ev };
+  if (v.text !== undefined) { out.text = v.text; out.texts = v.texts; } else if (v.texts) out.texts = v.texts;
+  if (v.mitigatedText !== undefined) { out.mitigatedText = v.mitigatedText; out.mitigatedTextBy = v.mitigatedTextBy; } else if (v.mitigatedTextBy) out.mitigatedTextBy = v.mitigatedTextBy;
+  return out;
 }
 
 /** Applies an Effects block to the state in place. Returns the lost item name, if any. */
@@ -107,7 +153,7 @@ export function applyEffects(s: RunState, e: Effects, rng: Rng): string | undefi
     const idx = s.items.findIndex(p => ITEM[p.id]?.tags.includes(e.loseItemTag!));
     if (idx >= 0) lostName = loseItem(s, idx);
   }
-  if (e.loseRandomItem && s.items.length) lostName = loseItem(s, rng.int(0, s.items.length - 1));
+  if (e.loseRandomItem) { const reach = accessibleItems(s); if (reach.length) lostName = loseItem(s, s.items.indexOf(reach[rng.int(0, reach.length - 1)])); }   /* a delayed suitcase was never in the room */
   return lostName;
 }
 export function loseItem(s: RunState, idx: number): string {
@@ -152,7 +198,7 @@ export function rollEvents(s: RunState, when: GameEvent['when'], ctx: RollCtx, r
     if (out.length >= max) break;
     if (!rng.chance(c.chance)) continue;
     if (c.e.choices && (s.pendingEvent || out.some(o => o.pending))) continue;
-    const r = resolve(s, c.e, c.mitigated, rng);
+    const r = resolve(s, c.e, c.mitigated, rng, ctx);
     if (r.pending) s.pendingEvent = c.e.id;
     if (ONCE.has(c.e.id)) setFlag(s, 'ev_' + c.e.id, true);
     out.push(r);
@@ -167,24 +213,25 @@ export function forceOneOf(s: RunState, ids: string[], ctx: RollCtx, rng: Rng): 
   if (!pool.length) return undefined;
   const w = pool.map(e => recency(s, e.id));        // weighted by how long ago it last happened, so the pool rotates
   let r = rng.next() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return resolve(s, pool[i], !!pool[i].mitigatedBy?.some(t => hasTag(s, t)) && !!pool[i].mitigatedEffects, rng); }
-  return resolve(s, pool[pool.length - 1], false, rng);
+  for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return resolve(s, pool[i], !!pool[i].mitigatedBy?.some(t => hasTag(s, t)) && !!pool[i].mitigatedEffects, rng, ctx); }
+  return resolve(s, pool[pool.length - 1], false, rng, ctx);
 }
-/** Fires a specific event unconditionally (engine-scheduled events like radon, money). */
-export function forceEvent(s: RunState, id: string, rng: Rng, mitigated = false): ResolvedEvent {
-  const ev = EVENTS.find(e => e.id === id)!; return resolve(s, ev, mitigated, rng);
+/** Fires a specific event unconditionally (engine-scheduled events like radon, money). `ctx.cause` picks a variant written for the reason. */
+export function forceEvent(s: RunState, id: string, rng: Rng, mitigated = false, ctx: RollCtx = {}): ResolvedEvent {
+  const ev = EVENTS.find(e => e.id === id)!; return resolve(s, ev, mitigated, rng, ctx);
 }
 /** One of the event's alternate tellings, or its single text. The pending-choice branch always uses the main text: that one is a question. */
 export function pickText(ev: GameEvent, rng: Rng): string { return ev.texts?.length ? rng.pick([ev.text, ...ev.texts]) : ev.text; }
-function resolve(s: RunState, ev: GameEvent, mitigated: boolean, rng: Rng): ResolvedEvent {
+function resolve(s: RunState, ev0: GameEvent, mitigated: boolean, rng: Rng, ctx: RollCtx = {}): ResolvedEvent {
+  const ev = localized(ev0, s, ctx);
   const useMit = mitigated && !!ev.mitigatedEffects;
   const effects = useMit ? ev.mitigatedEffects! : ev.effects;
   if (ev.choices && !useMit) {
     s.eventsFired = [...(s.eventsFired ?? []), ev.id]; s.lastEvent = { ...(s.lastEvent ?? {}), [ev.id]: s.day };
-    return { id: ev.id, title: ev.title, text: fmt(ev.text, s), effects: {}, mitigated, choices: availableChoices(s, ev.choices), pending: true };
+    return { id: ev.id, title: ev.title, text: fmt(ev.text, s, undefined, ctx), effects: {}, mitigated, choices: availableChoices(s, ev.choices), pending: true };
   }
   const lost = applyEffects(s, effects, rng);
-  const text = fmt(useMit ? mitigatedLine(s, ev) : pickText(ev, rng), s, lost);
+  const text = fmt(useMit ? mitigatedLine(s, ev) : pickText(ev, rng), s, lost, ctx);
   s.log.push({ day: s.day, city: s.cityId, text: `${ev.title}: ${text}` });
   s.eventsFired = [...(s.eventsFired ?? []), ev.id];   /* the credits page lists what really happened, keyed by these ids */
   s.lastEvent = { ...(s.lastEvent ?? {}), [ev.id]: s.day };   /* feeds recency(): the same card should not come round again next week */
