@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { pressedHere } from './tap';
 import { Audio } from '../audio/synth';
 import { PAL, txt, fitLabel, labelWidth, labelSize, pixMetrics, drawBevel, setLabelSize, type Label, type Size } from './theme';
 export interface ButtonOpts { w?: number; h?: number; fill?: number; fillDown?: number; textColor?: number; size?: Size; disabled?: boolean; icon?: string; iconKey?: string; iconScale?: number;
@@ -23,7 +24,8 @@ export class Button extends Phaser.GameObjects.Container {
     this.setInteractive(new Phaser.Geom.Rectangle(0, 0, this.opts.w, this.opts.h), Phaser.Geom.Rectangle.Contains);
     const fire = () => { if (o.sfx !== null) Audio.playSfx((o.sfx ?? 'tap') as any, 40); onTap(); };
     this.on('pointerdown', () => { if (this._disabled) return; this.draw(true); scene.tweens.add({ targets: this, scaleX: 0.97, scaleY: 0.94, duration: 60, yoyo: true }); if (o.trigger === 'down') fire(); });
-    this.on('pointerup', () => { if (this._disabled) return; this.draw(false); if (o.trigger !== 'down') fire(); });
+    const here = pressedHere(this);
+    this.on('pointerup', (ptr: Phaser.Input.Pointer) => { if (this._disabled) return; this.draw(false); if (o.trigger !== 'down' && here(ptr)) fire(); });
     this.on('pointerout', () => this.draw(false));
     if (o.disabled) this.setDisabled(true);
     scene.add.existing(this);

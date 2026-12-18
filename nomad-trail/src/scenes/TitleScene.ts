@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { onTap } from '../ui/tap';
 import { buildIcons } from '../art/icons';
 import { Audio } from '../audio/synth';
 import STRINGS from '../data/strings.json';
@@ -143,7 +144,7 @@ export class TitleScene extends Phaser.Scene {
     const sync = () => { spk.setTexture(Audio.muted ? 'ico_sound_off' : 'ico_sound_on'); this.sound.mute = Audio.muted; hint.setVisible(!Audio.unlocked || Audio.muted); hint.setText(Audio.muted ? 'sound is off' : 'tap for sound'); };
     /* main.ts unlocks audio on the first canvas pointerdown, which is the same tap as this pointerup, so a tap that
        merely woke the sound must not also mute it */
-    spk.on('pointerup', () => {
+    onTap(spk, () => {
       Audio.init();
       if (performance.now() - Audio.unlockedAt < 700) { Audio.playLoop('title'); Audio.playSfx('tap'); sync(); return; }
       const m = Audio.toggleMuted(); settings.muted = m; putSettings(this, settings); sync(); if (!m) { Audio.playLoop('title'); Audio.playSfx('tap'); }

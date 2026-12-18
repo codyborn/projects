@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { onTap } from '../ui/tap';
 import { PAL, txt, measureText, drawFrame, notchRect, tagRect, PAD } from '../ui/theme';
 import { Button } from '../ui/Button';
 import { Audio } from '../audio/synth';
@@ -52,7 +53,7 @@ export class RecipesScene extends Phaser.Scene {
       this.content.add(txt(this, x + CW / 2, py + 1, has ? `best ${best[d.id]}` : 'not cooked', 8, has ? PAL.neon : PAL.gray1, { align: 'center', wrap: NAME_W }).setOrigin(0.5, 0) as any);
       if (has) {
         const hit = this.add.rectangle(x + CW / 2, y + CH / 2, CW, CH, PAL.white, 0).setInteractive({ useHandCursor: true });
-        hit.on('pointerup', () => this.cook(d));
+        onTap(hit, () => this.cook(d));
         this.content.add(hit);
       }
     });

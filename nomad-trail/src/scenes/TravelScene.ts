@@ -39,7 +39,7 @@ export class TravelScene extends Phaser.Scene {
     Audio.playLoop('travel'); Audio.playSfx(leg.transport === 'flight' ? 'plane' : leg.transport === 'train' ? 'train' : 'whoosh');
     this.moving = true; this.t0 = this.time.now;
     /* one crossing, all the way out of the frame: parking it at the right edge read as a stall, and looping it read as a treadmill */
-    this.tweens.add({ targets: this.craft, x: 440, duration: 2300, ease: 'Linear' });
+    this.tweens.add({ targets: this.craft, x: Math.max(440, 360 + (this.craft?.getData('halfW') ?? 0) + 6), duration: 2300, ease: 'Linear' });   /* a long train clears the frame too */
     if (leg.transport === 'flight') this.tweens.add({ targets: this.craft, y: this.scape!.vehicleY - 40, duration: 1200, yoyo: true, ease: 'Sine.InOut' });
     this.time.delayedCall(2500, () => this.arrive(leg));
   }

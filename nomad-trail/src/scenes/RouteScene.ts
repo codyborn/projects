@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { pressedHere } from '../ui/tap';
 import { Audio, cityLoop } from '../audio/synth';
 import type { Leg } from '../core/types';
 import { PAL, txt, rect, MONTHS, fitLabel, labelHeight, labelWidth, notchRect, tagRect, measureText } from '../ui/theme';
@@ -166,7 +167,8 @@ export class RouteScene extends Phaser.Scene {
       const go = txt(this, gx + PW / 2, gy + 2, plateS, 8, afford ? PAL.neon : PAL.gray1, { align: 'center' }).setOrigin(0.5, 0); p.add(go as any); }
     p.setSize(336, h); p.setInteractive(new Phaser.Geom.Rectangle(168, h / 2, 336, h), Phaser.Geom.Rectangle.Contains);
     p.on('pointerdown', () => this.tweens.add({ targets: p, scaleX: 0.98, scaleY: 0.96, duration: 60, yoyo: true }));
-    p.on('pointerup', (ptr: Phaser.Input.Pointer) => { if (this.preview || Math.abs(ptr.downY - ptr.upY) > 12) return;
+    const here = pressedHere(p);
+    p.on('pointerup', (ptr: Phaser.Input.Pointer) => { if (!here(ptr) || this.preview || Math.abs(ptr.downY - ptr.upY) > 12) return;
       if (!afford) { toast(this, tplS((leg as any).home ? STR.declinedHome : STR.declined, { fare: (fare ?? 0).toLocaleString('en-US') }), PAL.pink, 1600); return; }
       this.go(leg); });
     return p;
