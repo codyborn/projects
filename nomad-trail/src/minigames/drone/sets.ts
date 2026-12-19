@@ -44,6 +44,17 @@ const BY_ID: Record<string, SetId> = {
   granada: 'mountain', highlands: 'mountain', sintra: 'forest',   /* fog on a green ridge: not rooftops and cranes */
 };
 
+/** Same landscape, different life: a city can swap the set's tagline and hazards when the set's own would be wrong there. */
+const TWEAK: Record<string, Partial<Pick<DroneSet, 'tagline' | 'hazards'>>> = {
+  patagonia: { tagline: 'condors, cliffs, gusts that shove you up and down', hazards: ['eagle', 'cliff', 'gust', 'updraft', 'gust'] },   /* no cable car in the Fitz Roy country */
+  sintra: { tagline: 'Atlantic fog, eagles, palace towers in the mist', hazards: ['mist', 'eagle', 'mist', 'balloon'] },               /* a green ridge with no falls to spray */
+};
+/** The set a city flies, with its per-city tweaks applied. */
+export function setFor(city?: Partial<City> | null): DroneSet {
+  const base = SETS[pickSet(city)]; const t = city?.id ? TWEAK[city.id] : undefined;
+  return t ? { ...base, ...t } : base;
+}
+
 /** Which set a city flies. Explicit table first; then alpine / high / rocky = mountain, waves = coast, hot mosquitoes = jungle,
  *  urban hazards (pigeon, tram, crowd, tuk-tuk, otter) = city, gusts = ice when cold else coast; anything else = coast. */
 export function pickSet(city?: Partial<City> | null): SetId {

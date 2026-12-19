@@ -103,7 +103,7 @@
     "pinkshirts": "EVERYTHING IS PINK"
   },
   "route": {
-    "legend": "Flights double in price every 2,500 km.",
+    "legend": "Flights double in price every 1,550 miles.",
     "need": "NEED ${fare}",
     "declined": "The card declines. A ${fare} ticket needs cash in hand, and the overdraft only covers rent.",
     "declinedHome": "The card declines. Even on the overdraft, the ${fare} flight home is out of reach. Work a few weeks first.",
