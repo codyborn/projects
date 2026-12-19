@@ -3,7 +3,7 @@ import { Audio } from '../audio/synth';
 import { PAL } from '../core/palette';
 import { MINIGAME_KEYS, type MinigameLaunch, type City } from '../core/types';
 import { MinigameFrame, W, H, clamp, normalizeLaunch, txt, pixTexture } from './_shared';
-import { SETS, pickSet, terrainH, farH, propAt, h32, type DroneSet, type PropKind, type HazardKind } from './drone/sets';
+import { setFor, terrainH, farH, propAt, h32, type DroneSet, type PropKind, type HazardKind } from './drone/sets';
 import { makeHazard, boxes, cableY, plumeUp, plumeWarn, kiteSwing, balloonY, MOVER_SPEED, ZONES, type Hazard } from './drone/hazards';
 import { buildDroneArt, skyBands, crispRing, droneKey, droneTilt, pixLine } from './drone/art';
 import { darker as darkerOf } from '../art/pixel';
@@ -48,7 +48,7 @@ export class DroneScene extends Phaser.Scene {
     this.launch = normalizeLaunch(data); const p = this.launch.payload || {};
     this.city = p.city && typeof p.city === 'object' ? p.city : undefined; this.cityName = String(p.cityName || this.city?.name || p.city || 'Somewhere');
     this.seed = typeof p.seed === 'number' ? p.seed : 7; this.level = clamp(Math.round(Number(p.level) || 1), 1, 3);
-    this.set = SETS[pickSet(this.city)];
+    this.set = setFor(this.city);
     let s = (this.seed * 9301 + this.level * 49297) >>> 0; this.rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     this.scroll = 0; this.t = 0; this.x = 120; this.y = 260; this.vy = 0; this.held = false; this.rings = []; this.hazards = []; this.pickups = []; this.shots = []; this.spawnT = 2.2; this.puT = 5; this.lastStaticWx = -1e9;
     this.hits = 0; this.collisions = 0; this.hearts = 3; this.bombs = 2; this.shield = 0; this.doubleT = 0; this.fireT = 0; this.iframes = 0; this.ended = false; this.puffed = false; this.landing = false; this.anim = 0; this.landT = 0;
