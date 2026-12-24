@@ -1,0 +1,29 @@
+{
+  "name": "citizen-earth-3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Citizen Earth rebuilt as a native three.js scene",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "models": "node scripts/generate-models.mjs",
+    "bake": "node scripts/bake.mjs",
+    "predeploy": "npm run bake",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

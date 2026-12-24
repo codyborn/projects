@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.bake-hash
+
+# Sketchfab Free Standard license: no sharing of the model file itself (it ships only inside models/kenney.pack)
+models-src/sketchfab/tokyo_tower.glb
+public/models/kenney/sketchfab/tokyo_tower.glb
+.cursor/
+.DS_Store
+.env*
