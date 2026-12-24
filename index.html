@@ -9,9 +9,9 @@
   <script>
     if (localStorage.getItem('night-mode') === 'true') document.documentElement.classList.add('night-preload');
   </script>
-  <script type="module" crossorigin src="./assets/index-Dq_Fsuux.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/shapes-DjQ26ZvK.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-DkS7y3Fb.css">
+  <script type="module" crossorigin src="./assets/index-D0q0AIQo.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/shapes-B_rjV1ZZ.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-Dk8dsQ6m.css">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -30,6 +30,14 @@
       </svg>
     </button>
     <a class="gear-toggle" href="/map/gear.html" title="What's in my bag" aria-label="What's in my bag">🎒</a>
+    <button class="zoom-toggle" id="zoom-toggle" title="Look closer" aria-label="Look closer" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+        <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
+        <line x1="7.5" y1="10.5" x2="13.5" y2="10.5"></line>
+        <line class="zoom-plus" x1="10.5" y1="7.5" x2="10.5" y2="13.5"></line>
+      </svg>
+    </button>
   </div>
 
   <div id="sunk-ships-counter"></div>
@@ -51,6 +59,8 @@
       </div>
     </div>
   </div>
+
+  <footer class="version">Version 2.0.0-alpha · <a href="./credits.html">3D model credits</a></footer>
 
   <script>
     // Deep links (?city=X, ?blog=latest) render the post right away, before the 3D bundle downloads.
@@ -119,8 +129,6 @@
       }).catch(function () { window.__pre = null; });
     })();
   </script>
-
-  <footer class="version">Version 2.0.0-alpha · <a href="./credits.html">3D model credits</a></footer>
 
 </body>
 </html>
