@@ -86,18 +86,13 @@
     transition: transform var(--turn) var(--ease);
     will-change: transform;
   }
-  body.single .book {
-    --ratio: 0.76744;
-    aspect-ratio: 8.25 / 10.75;
-  }
+  body.single .book { display: none; }      /* phones get the carousel below instead */
   /* The cover and the back page have no partner. Slide the book half a page sideways so the lone
      sheet sits in the middle of the screen instead of hanging off one side; because this is a
      transition on the same element, the shift rides along with the turn and reads as the book
      opening and closing. */
   .book.lone-right { transform: translateX(-25%); }
   .book.lone-left  { transform: translateX(25%); }
-  body.single .book.lone-right,
-  body.single .book.lone-left { transform: none; }
 
   .side {
     position: absolute; top: 0; height: 100%; width: 50%;
@@ -107,9 +102,6 @@
   }
   .side.l { left: 0; }
   .side.r { left: 50%; }
-  body.single .side { width: 100%; }
-  body.single .side.l { display: none; }
-  body.single .side.r { left: 0; }
   .side img, .face img { width: 100%; height: 100%; display: block; object-fit: cover; }
   .side.empty, .face.empty { background: transparent; box-shadow: none; }
   .side.empty img, .face.empty img { visibility: hidden; }
@@ -123,7 +115,7 @@
       rgba(0,0,0,0) 0%, rgba(0,0,0,.20) 38%, rgba(0,0,0,.33) 50%, rgba(0,0,0,.20) 62%, rgba(0,0,0,0) 100%);
     opacity: .85;
   }
-  body.single .gutter, .book.lone-right .gutter, .book.lone-left .gutter { opacity: 0; }
+  .book.lone-right .gutter, .book.lone-left .gutter { opacity: 0; }
 
   /* ---- the turning leaf ----------------------------------------------------------------------- */
   .leaf {
@@ -133,7 +125,6 @@
     z-index: 8; pointer-events: none;
     display: none;
   }
-  body.single .leaf { left: 0; width: 100%; }
   .leaf.live { display: block; }
   .leaf.animate { transition: transform var(--dur, var(--turn)) var(--ease); }
   .face {
@@ -157,6 +148,34 @@
   /* Only a released turn eases; under the finger it must not lag behind by even a frame. */
   .leaf.animate .face::after { transition: opacity var(--dur, var(--turn)) var(--ease); }
 
+  /* ---- the carousel ----------------------------------------------------------------------------
+     One page at a time: a plain row of photos the browser scrolls and snaps itself, so the swipe has
+     the phone's own momentum and nothing here has to chase the finger. */
+  .strip { display: none; }
+  body.single .stage { touch-action: auto; }
+  body.single .strip {
+    position: absolute; inset: 0;
+    display: flex;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .strip::-webkit-scrollbar { display: none; }
+  .slide {
+    flex: 0 0 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;          /* one swipe, one page */
+  }
+  .slide img {
+    display: block;
+    width: min(100%, calc(var(--stage-h, 70vh) * .76744));
+    aspect-ratio: 8.25 / 10.75; object-fit: cover;
+    background: var(--paper);
+    -webkit-user-drag: none;
+  }
+
   /* ---- controls -------------------------------------------------------------------------------- */
   .tap { position: absolute; top: 0; bottom: 0; width: 34%; z-index: 9; cursor: pointer; border: 0; background: none; padding: 0; }
   .tap.prev { left: 0; }
@@ -176,6 +195,9 @@
   .tap:hover:not(:disabled) span, .tap:focus-visible span { opacity: 1; }
   .tap:disabled span { opacity: 0 !important; }
   @media (hover: none) { .tap span { display: none; } }
+  /* Over the carousel the edge buttons would swallow the swipe: none on touch, just the arrows with a mouse. */
+  body.single .tap { width: 64px; top: 50%; bottom: auto; height: 64px; transform: translateY(-50%); }
+  @media (hover: none) { body.single .tap { display: none; } }
 
   footer {
     flex: 0 0 auto;
@@ -232,6 +254,7 @@
       <div class="face back"  id="faceB"><img alt=""></div>
     </div>
   </div>
+  <div class="strip" id="strip"></div>
   <button class="tap prev" id="prev" aria-label="Previous page"><span>&#8249;</span></button>
   <button class="tap next" id="next" aria-label="Next page"><span>&#8250;</span></button>
   <div class="hint" id="hint">Drag the page, or tap the edges</div>
@@ -259,6 +282,7 @@
   var scrub = document.getElementById("scrub");
   var count = document.getElementById("count");
   var hint = document.getElementById("hint");
+  var strip = document.getElementById("strip");
 
   var spread = false;      // two pages at a time
   var page = 1;            // the left-most page currently showing
@@ -290,19 +314,65 @@
   }
 
   function paint() {
+    if (!spread) { sync(); park(); return; }
     setImg(sideL, L(view));
     setImg(sideR, R(view));
     book.classList.toggle("lone-right", spread && !L(view));
     book.classList.toggle("lone-left", spread && !R(view));
+    sync();
+  }
+
+  // Everything around the pages: counter, slider, buttons, address bar, and what to load next.
+  function sync() {
     page = L(view) || R(view);
     scrub.value = page;
     var a = L(view), b = R(view);
     count.innerHTML = "<b>" + (a && b ? a + "&ndash;" + b : (a || b)) + "</b> / " + TOTAL;
     document.getElementById("prev").disabled = view === 0;
     document.getElementById("next").disabled = view >= views() - 1;
-    history.replaceState(null, "", "#p" + page);
-    preload();
+    clearTimeout(hashTimer);                   // Safari refuses more than 100 of these in 30 s
+    hashTimer = setTimeout(function () { history.replaceState(null, "", "#p" + page); }, 150);
+    if (spread) preload(); else fill();
   }
+  var hashTimer;
+
+  /* ---- the carousel ---------------------------------------------------------------------------- */
+  var slides = [];
+  for (var i = 1; i <= TOTAL; i++) {
+    var cell = document.createElement("div");
+    cell.className = "slide";
+    var im = document.createElement("img");
+    im.alt = "Page " + i; im.decoding = "async"; im.draggable = false;
+    cell.appendChild(im);
+    strip.appendChild(cell);
+    slides[i] = im;
+  }
+
+  // The page you are on first, then the neighbours a swipe could reach.
+  function fill() {
+    [0, 1, -1, 2, -2, 3, 4].forEach(function (d) {
+      var im = slides[page + d];
+      if (im && !im.getAttribute("src")) im.src = src(page + d);
+    });
+  }
+
+  // Put the strip on the current page with no animation.
+  function park() { aim = view; strip.scrollTo({ left: view * strip.clientWidth, behavior: "instant" }); }
+
+  var aim = 0, idle;                           // where a run of arrow presses is heading
+  function slide(dir) {
+    aim = Math.max(0, Math.min(views() - 1, aim + dir));
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    strip.scrollTo({ left: aim * strip.clientWidth, behavior: calm ? "instant" : "smooth" });
+  }
+
+  strip.addEventListener("scroll", function () {
+    if (spread || !strip.clientWidth) return;
+    var v = Math.max(0, Math.min(views() - 1, Math.round(strip.scrollLeft / strip.clientWidth)));
+    if (v !== view) { view = v; sync(); }
+    clearTimeout(idle);
+    idle = setTimeout(function () { aim = view; }, 140);
+  }, { passive: true });
 
   var cache = [];
   function preload() {
@@ -331,24 +401,17 @@
 
     var front = dir > 0 ? R(view) : R(to);
     var back  = dir > 0 ? L(to)   : L(view);
-    if (!spread) { front = dir > 0 ? page : page - 1; back = dir > 0 ? page + 1 : page; }
     if (!front && !back) return null;
 
     setImg(faceF, front);
     setImg(faceB, back);
 
     // reveal what the sheet is uncovering, but keep the side it is about to cover
-    if (spread) {
-      if (dir > 0) setImg(sideR, R(to)); else setImg(sideL, L(to));
-      book.classList.toggle("lone-right", !L(to) && dir < 0);
-      book.classList.toggle("lone-left", !R(to) && dir > 0);
-    } else if (dir > 0) {
-      setImg(sideR, page + 1);
-    }
-    // One page at a time, going back: the sheet lands ON the current page, so that page has to stay
-    // put until it is covered. Swapping it here would show the destination before anything moved.
+    if (dir > 0) setImg(sideR, R(to)); else setImg(sideL, L(to));
+    book.classList.toggle("lone-right", !L(to) && dir < 0);
+    book.classList.toggle("lone-left", !R(to) && dir > 0);
 
-    var t = { dir: dir, to: to, p: 0, done: false, lay: !spread && dir < 0 };
+    var t = { dir: dir, to: to, p: 0, done: false };
     leaf.classList.remove("animate");
     leaf.classList.add("live");
     leaf.style.removeProperty("--dur");
@@ -360,17 +423,8 @@
 
   // 0 = lying flat where it started, 1 = fully over. The light peaks early and holds, the way a
   // real page flares as it lifts off the stack rather than at the end of its arc.
-  //
-  // Laying a page back down on a single-page view starts edge-on at the spine: the first half of the
-  // full arc is off the left of the screen, so the finger would be dragging nothing. Its light runs
-  // the other way too, fading as it lands so there is no jump when the sheet is put away.
   function at(t, p) {
     t.p = p;
-    if (t.lay) {
-      leaf.style.transform = "rotateY(" + (-90 + 90 * p) + "deg)";
-      leaf.style.setProperty("--lit", Math.min(1, (1 - p) * 4).toFixed(3));
-      return;
-    }
     leaf.style.transform = "rotateY(" + (t.dir > 0 ? -180 * p : -180 + 180 * p) + "deg)";
     leaf.style.setProperty("--lit", Math.min(1, p * 4).toFixed(3));
   }
@@ -380,22 +434,14 @@
     t.done = true;
     leaf.removeEventListener("transitionend", t.onEnd);
     clearTimeout(t.timer);
-    turning = null;
-    busy = false;
-    if (commit) view = t.to;
-    paint();                                   // always: begin() moved the pages underneath
-    // A page laid back down is still covering the old one. Hold it there until the page underneath
-    // has decoded, or the old page blinks through for a frame.
-    if (t.lay && commit && sideR.decode) sideR.decode().then(stow, stow);
-    else stow();
-  }
-
-  function stow() {
-    if (turning) return;                       // a new turn already has the sheet
     leaf.classList.remove("live", "animate");
     leaf.style.transform = "";
     leaf.style.removeProperty("--lit");
     leaf.style.removeProperty("--dur");
+    turning = null;
+    busy = false;
+    if (commit) view = t.to;
+    paint();                                   // always: begin() moved the pages underneath
   }
 
   // Ease out the rest of the arc, either over or back. ms shortens the trip when the finger has
@@ -422,6 +468,7 @@
   }
 
   function go(dir) {
+    if (!spread) { slide(dir); return; }
     if (busy || turning) return;
     var to = view + dir;
     if (to < 0 || to >= views()) return;
@@ -454,12 +501,19 @@
     // The stage's free height drives the book's width; doing it here rather than in vh units keeps
     // the browser chrome on phones from pushing the footer off the bottom.
     var h = stage.clientHeight - 8;
-    book.style.setProperty("--stage-h", h + "px");
+    stage.style.setProperty("--stage-h", h + "px");
+  }
+
+  // Room for two pages side by side. A phone on its side is wide enough but still a phone.
+  function roomy() {
+    return window.matchMedia("(min-width: 820px) and (orientation: landscape)").matches &&
+          !window.matchMedia("(hover: none) and (max-height: 500px)").matches;
   }
 
   function mode() {
-    var wide = window.matchMedia("(min-width: 820px) and (orientation: landscape)").matches;
-    if (wide === spread) { measure(); return; }
+    var wide = roomy();
+    if (wide === spread) { measure(); if (!spread) park(); return; }
+    cancel();
     var keep = page;
     spread = wide;
     document.body.classList.toggle("single", !spread);
@@ -495,6 +549,7 @@
   var FLICK = 0.35;      // px/ms that carries the page over however far it got
 
   stage.addEventListener("touchstart", function (e) {
+    if (!spread) return;                       // the carousel scrolls itself
     if (e.touches.length !== 1) { drag = null; return; }
     cancel();            // a tap-driven turn still in flight hands control to the finger
     var t = e.touches[0];
@@ -549,12 +604,13 @@
 
   /* ---- start ------------------------------------------------------------------------------------- */
   var fromHash = parseInt((location.hash.match(/p(\d+)/) || [])[1], 10);
-  spread = window.matchMedia("(min-width: 820px) and (orientation: landscape)").matches;
+  spread = roomy();
   document.body.classList.toggle("single", !spread);
   view = viewOf(fromHash >= 1 && fromHash <= TOTAL ? fromHash : 1);
   measure();
   paint();
   if (matchMedia("(hover: hover)").matches) hint.textContent = "Arrow keys, or click the edges";
+  else if (!spread) hint.textContent = "Swipe to turn the page";
   setTimeout(function () { hint.classList.add("gone"); }, 4200);
 })();
 </script>
