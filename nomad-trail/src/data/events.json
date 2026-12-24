@@ -44,7 +44,7 @@
   {
     "id": "wheel",
     "title": "Baggage carousel, one wheel short",
-    "text": "Your suitcase comes around the carousel on three wheels and a stump. The airline offers a form. The form does nothing.",
+    "text": "Your suitcase comes around the carousel on three wheels and a stump. The airline gives you a form. You never hear back.",
     "when": "flight",
     "baseChance": 0.05,
     "effects": {
@@ -56,7 +56,7 @@
   {
     "id": "delayed",
     "title": "Delayed baggage",
-    "text": "Everyone else's bag comes out. Yours is, according to the app, still in the departure city, having a nice time. The laptop is on your shoulder; everything else is somewhere else for a while. No clean clothes, no cooking, no training until it shows up.",
+    "text": "Everyone else's bag comes out. Yours, according to the app, is still in the departure city. You have the laptop on your shoulder and nothing else. No clean clothes, no cooking, no training until it shows up.",
     "when": "flight",
     "baseChance": 0.1,
     "effects": {
@@ -67,7 +67,7 @@
   {
     "id": "kettle",
     "title": "The kettle",
-    "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The hotel has a kettle. It always had a kettle.",
+    "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The hotel had a kettle the whole time.",
     "when": "day",
     "baseChance": 0.02,
     "effects": {
@@ -85,13 +85,13 @@
           "airbnb",
           "coliving"
         ],
-        "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The kitchen has a kettle. It always had a kettle."
+        "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The kitchen had a kettle the whole time."
       },
       {
         "requiresLodging": [
           "campervan"
         ],
-        "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The van has a kettle. It always had a kettle."
+        "text": "The travel kettle boils, then does not stop, then detonates. You get second-degree burns across your wrist. The van had a kettle the whole time."
       }
     ]
   },
@@ -100,8 +100,7 @@
     "title": "Food poisoning",
     "text": "Day {day}, {city}. What rhymes with cryarrhea and is coming out of you right now? You spend two days learning the bathroom tile pattern by heart.",
     "texts": [
-      "Day {day}, {city}. Something you ate had plans of its own. Two days pass within sprinting distance of a bathroom.",
-      "Day {day}, {city}. The cheap place with the long line was cheap, and had a long line, for two unrelated reasons. Two days gone."
+      "Day {day}, {city}. Something you ate was off. Two days pass within sprinting distance of a bathroom."
     ],
     "when": "action",
     "baseChance": 0.135,
@@ -115,7 +114,7 @@
     "mitigatedBy": [
       "meds"
     ],
-    "mitigatedText": "Day {day}, {city}. Something you ate was a mistake. The probiotics fight back and hold the line at one bad night instead of two bad days.",
+    "mitigatedText": "Day {day}, {city}. Something you ate was a mistake. The probiotics keep it to one bad night instead of two bad days.",
     "mitigatedEffects": {
       "health": -8,
       "energy": -14,
@@ -126,21 +125,21 @@
     "variants": [
       {
         "cause": "cooked",
-        "text": "Day {day}, {city}. Your own cooking fights back. You spend two days learning the bathroom tile pattern by heart.",
-        "mitigatedText": "Day {day}, {city}. Your own cooking fights back. The probiotics hold the line at one bad night instead of two bad days."
+        "text": "Day {day}, {city}. Your own cooking makes you sick. You spend two days learning the bathroom tile pattern by heart.",
+        "mitigatedText": "Day {day}, {city}. Your own cooking makes you sick. The probiotics keep it to one bad night instead of two bad days."
       },
       {
         "requiresCountries": [
           "Japan"
         ],
-        "mitigatedText": "Day {day}, {city}. That lukewarm salmon mayo bowl was a mistake. The probiotics fight back and hold the line at one bad night instead of two bad days."
+        "mitigatedText": "Day {day}, {city}. That lukewarm salmon mayo bowl was a mistake. The probiotics keep it to one bad night instead of two bad days."
       }
     ]
   },
   {
     "id": "airbnbcancel",
     "title": "Canceled on arrival",
-    "text": "You arrive in {city}. The host has canceled 'due to unforeseen circumstances', which is to say a better booking. It is 6 pm, everything you own is on your back, and the only hotel with a room is across town. You get there. You do not enjoy getting there.",
+    "text": "You arrive in {city}. The host has canceled 'due to unforeseen circumstances', meaning they got a better booking. It is 6 pm, everything you own is on your back, and the only hotel with a room is across town. Getting there is miserable.",
     "when": "arrive",
     "baseChance": 0.08,
     "effects": {
@@ -153,7 +152,7 @@
     ],
     "variants": [
       {
-        "text": "You arrive in {city}. The host has canceled 'due to unforeseen circumstances', which is to say a better booking. It is 6 pm, everything you own is on your back, and the only other room is forty minutes down the road. You get there. You do not enjoy getting there.",
+        "text": "You arrive in {city}. The host has canceled 'due to unforeseen circumstances', meaning they got a better booking. It is 6 pm, everything you own is on your back, and the only other room is forty minutes down the road. Getting there is miserable.",
         "requiresSmall": true
       }
     ]
@@ -176,7 +175,7 @@
       "mood": 2
     },
     "mitigatedTextBy": {
-      "packingcubes": "You do the packing-cube count before you leave {city}. Everything has a place; everything is in its place."
+      "packingcubes": "You do the packing-cube count before you leave {city}. Every cube is accounted for."
     },
     "variants": [
       {
@@ -198,7 +197,7 @@
     "title": "The swarm",
     "text": "Sunset in {city}. The mosquitoes arrive like a scene from Jumanji. You wake up with a constellation on each ankle and the sleep of a hunted animal.",
     "texts": [
-      "Dusk in {city}. You are the most interesting thing in the room to roughly forty flying needles, and they tell their friends.",
+      "Dusk in {city}. By morning you have about forty bites.",
       "{city} after dark. Something finds the one patch of skin outside the sheet and works it like a shift."
     ],
     "when": "day",
@@ -223,7 +222,7 @@
   {
     "id": "jetlag",
     "title": "Jet lag",
-    "text": "Six or more time zones in one leg. For three days you are awake at 4 am and asleep in meetings. The body keeps its own calendar.",
+    "text": "Six or more time zones in one leg. For three days you are awake at 4 am and falling asleep in meetings.",
     "when": "leg",
     "baseChance": 0.8,
     "effects": {
@@ -233,7 +232,7 @@
     "mitigatedBy": [
       "sleep"
     ],
-    "mitigatedText": "Six or more time zones in one leg. Eye mask on the plane and the sun lamp on at 7. The body grumbles and gets in line.",
+    "mitigatedText": "Six or more time zones in one leg. Eye mask on the plane and the sun lamp on at 7. You still feel it, but you can work.",
     "mitigatedEffects": {
       "energy": -10
     }
@@ -264,7 +263,7 @@
   {
     "id": "overweight",
     "title": "Check-in scale",
-    "text": "The airline scale reads a number and the agent reads it back to you like a diagnosis. Fifty one pounds is not fifty pounds. You repack on the terminal floor, miss the flight and take the same one tomorrow.",
+    "text": "The airline scale reads a number and the agent reads it back to you like a diagnosis. Fifty-one pounds is not fifty pounds. You repack on the terminal floor, miss the flight and take the same one tomorrow.",
     "when": "flight",
     "baseChance": 0.6,
     "effects": {
@@ -301,7 +300,7 @@
     "text": "It rains in {city}. Not dramatically. Continuously. Everything you own is slightly damp.",
     "texts": [
       "It rains in {city}. You wait it out under an awning with four strangers, all of you pretending to check your phones.",
-      "It rains in {city}. Your shoes take it personally and stay damp for three days."
+      "It rains in {city}. Your shoes get soaked and stay damp for three days."
     ],
     "when": "day",
     "baseChance": 0.05,
@@ -327,7 +326,7 @@
       {
         "text": "It rains in {city}. Not dramatically. Continuously. Everything you own is slightly damp.",
         "texts": [
-          "It rains in {city}. Your shoes take it personally and stay damp for three days."
+          "It rains in {city}. Your shoes get soaked and stay damp for three days."
         ],
         "mitigatedText": "It rains in {city}. The shell goes on. You are the only dry thing for miles.",
         "mitigatedTextBy": {
@@ -340,9 +339,9 @@
   {
     "id": "sunburn",
     "title": "Sunburn",
-    "text": "You forgot the sunscreen. Your shoulders will remember it for a week.",
+    "text": "You forgot the sunscreen. Your shoulders peel for a week.",
     "texts": [
-      "An hour longer than you meant, under a sun stronger than you thought. Your neck files its report tomorrow.",
+      "An hour longer than you meant, under a sun stronger than you thought. By evening your neck is bright red.",
       "The cloud looked like cover. It was not cover."
     ],
     "when": "day",
@@ -361,7 +360,7 @@
     "mitigatedText": "SPF 30 in the morning, every morning. The UV index remains an afterthought.",
     "mitigatedEffects": {},
     "mitigatedTextBy": {
-      "sunkit": "The hat goes on and stays on. Your neck never finds out how strong the sun was."
+      "sunkit": "The hat goes on and stays on. You come home without a burn."
     }
   },
   {
@@ -369,8 +368,8 @@
     "title": "The upstairs neighbor",
     "text": "The apartment above yours in {city} is either a nightclub or a family of tap dancers.",
     "texts": [
-      "Something upstairs in {city} is being dragged across a wooden floor at 2 am. Repeatedly. No explanation fits.",
-      "{city}, 3 am. A dog starts. A scooter answers. Somewhere a gate bangs in agreement."
+      "Something upstairs in {city} is being dragged across a wooden floor at 2 am. Repeatedly.",
+      "{city}, 3 am. A dog starts barking, a scooter goes by, someone slams a gate."
     ],
     "when": "day",
     "baseChance": 0.04,
@@ -397,7 +396,7 @@
         "mitigatedText": "{city}. The van next to yours runs its generator all night. Earplugs in. You hear nothing until the alarm."
       },
       {
-        "text": "{city}, 3 am. Something with claws is on the roof, and it has plans.",
+        "text": "{city}, 3 am. Something with claws is walking back and forth on the roof.",
         "texts": [
           "{city}, 3 am. A dog two properties over starts. Every dog for a mile answers."
         ],
@@ -408,7 +407,7 @@
         "requiresCities": [
           "bozeman"
         ],
-        "text": "{city}, 3 am. Something with claws is on the roof, and it has plans.",
+        "text": "{city}, 3 am. Something with claws is walking back and forth on the roof.",
         "texts": [
           "{city}, 3 am. A dog two properties over starts. Every dog for a mile answers."
         ],
@@ -426,7 +425,7 @@
   {
     "id": "wildlife",
     "title": "Wildlife",
-    "text": "{city}. {wildlife} stands in the middle of the trail and does not move. Neither do you. Highlight of the month.",
+    "text": "{city}. {wildlife} is standing in the middle of the trail. You stop and watch until it wanders off.",
     "when": "action",
     "baseChance": 0.1,
     "effects": {
@@ -437,12 +436,11 @@
   {
     "id": "goodday",
     "title": "A good day",
-    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the hours hum on by.",
+    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is good and the wifi holds all day.",
     "texts": [
       "Day {day}, {city}. You find the right bench at the right hour and sit on it like it is a job.",
-      "Day {day}, {city}. Nothing happens. Nothing needs to. The phone stays in a pocket and the evening goes on a while.",
-      "Day {day}, {city}. Somebody holds a door, the bakery still has the good one left, the wifi never drops. A day with no story in it.",
-      "Day {day}, {city}. You get the small things right in the right order and the whole day just works."
+      "Day {day}, {city}. Nothing much happens. The phone stays in your pocket and the evening runs long.",
+      "Day {day}, {city}. Everything runs on time today. You get home with energy to spare."
     ],
     "when": "day",
     "baseChance": 0.04,
@@ -453,11 +451,11 @@
     "variants": [
       {
         "requiresRemote": true,
-        "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the hours hum on by.",
+        "text": "Day {day}, {city}. Nothing goes wrong. The coffee is good and the wifi holds all day.",
         "texts": [
           "Day {day}, {city}. You find the right bench at the right hour and sit on it like it is a job.",
-          "Day {day}, {city}. Nothing happens. Nothing needs to. The phone stays in a pocket and the evening goes on a while.",
-          "Day {day}, {city}. You get the small things right in the right order and the whole day just works."
+          "Day {day}, {city}. Nothing much happens. The phone stays in your pocket and the evening runs long.",
+          "Day {day}, {city}. Everything runs on time today. You get home with energy to spare."
         ]
       }
     ]
@@ -505,7 +503,7 @@
   {
     "id": "hostgift",
     "title": "The host",
-    "text": "You leave your host in {city} a small gift from the last place. The next morning there is bread, local cheese and a handwritten map of the neighborhood. The map is wrong but the cheese is perfect.",
+    "text": "You leave your host in {city} a small gift from the last place. The next morning there is bread, local cheese and a handwritten map of the neighborhood. The map is wrong. The cheese is great.",
     "when": "arrive",
     "baseChance": 0.1,
     "effects": {
@@ -531,7 +529,7 @@
   {
     "id": "flightdelay",
     "title": "Delayed",
-    "text": "The flight to {toAirport} boards, sits, deboards, and then leaves four hours late. You learn the gate area's every outlet. None of them work.",
+    "text": "The flight to {toAirport} boards, sits, deboards, and then leaves four hours late. You try every outlet at the gate. None of them work.",
     "when": "flight",
     "baseChance": 0.1,
     "effects": {
@@ -598,7 +596,7 @@
     "mitigatedBy": [
       "organizer"
     ],
-    "mitigatedText": "Every cable has a pouch and every pouch has a place. You leave {city} with all of them.",
+    "mitigatedText": "All the cables live in one pouch. You leave {city} with all of them.",
     "mitigatedEffects": {}
   },
   {
@@ -642,7 +640,7 @@
   {
     "id": "radonmonitor",
     "title": "The monitor",
-    "text": "The air monitor blinks red in {city}. Radon: the granite under the town has been quietly exhaling for ten thousand years. You open a window. Problem solved.",
+    "text": "The air monitor blinks red in {city}. Radon, seeping up from the granite under the town. You open a window. Problem solved.",
     "when": "day",
     "baseChance": 0.0,
     "effects": {
@@ -672,7 +670,7 @@
   {
     "id": "gooddaymountain",
     "title": "A good day",
-    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the mountains stand tall in the distance.",
+    "text": "Day {day}, {city}. Nothing goes wrong. Clear sky, and the mountains are out.",
     "texts": [
       "Day {day}, {city}. Clear air, a clean line of peaks, legs that want to go up something.",
       "Day {day}, {city}. The valley does the thing where the cloud sits below you. You stand there a while."
@@ -688,9 +686,9 @@
   {
     "id": "gooddaycoast",
     "title": "A good day",
-    "text": "Day {day}, {city}. Nothing goes wrong. The coffee is right, the light is right, the beach beckons.",
+    "text": "Day {day}, {city}. Nothing goes wrong. Warm water and nowhere you need to be.",
     "texts": [
-      "Day {day}, {city}. The sea is flat and the air is salt and you are in it before you have really decided to be.",
+      "Day {day}, {city}. The sea is flat and warm and you are in it before breakfast.",
       "Day {day}, {city}. You eat lunch looking at water. That is the entire day and it is plenty."
     ],
     "when": "day",
@@ -773,7 +771,7 @@
     "title": "The drone and the law",
     "when": "action",
     "baseChance": 0,
-    "text": "{city}. Two police officers watch the drone come down. One of them has been filming you filming. Drones are not legal here, they explain, kindly, while writing. The fine comes out of the travel fund. The footage was good, though.",
+    "text": "{city}. Two police officers watch the drone come down. One of them has been filming you filming. Drones are not legal here, they explain, and write you a ticket. The fine comes out of the travel fund. The footage was still worth it.",
     "effects": {
       "mood": -6,
       "unlockAchievement": "dronefine"
@@ -781,7 +779,7 @@
     "variants": [
       {
         "cause": "crash",
-        "text": "{city}. Two police officers watch the drone come down, hard. One of them has been filming you filming. Drones are not legal here, they explain, kindly, while writing. The fine comes out of the travel fund. So does the drone."
+        "text": "{city}. Two police officers watch the drone come down, hard. One of them has been filming you filming. Drones are not legal here, they explain, and write you a ticket. The fine comes out of the travel fund. So does a new drone."
       }
     ]
   },
@@ -790,14 +788,14 @@
     "title": "The permit you did not have",
     "when": "action",
     "baseChance": 0,
-    "text": "{city}. An official in a high-vis vest appears from nowhere, the way officials do. Flying here needs a permit, and the permit needs a form, and the form needs three weeks. The fine needs only your card.",
+    "text": "{city}. An official in a high-vis vest walks over. Flying here needs a permit, and permits take three weeks. The fine is due now, by card.",
     "effects": {
       "mood": -3
     },
     "variants": [
       {
         "requiresOutdoorsy": true,
-        "text": "{city}. A ranger appears from nowhere, the way rangers do. Flying here needs a permit, and the permit needs a form, and the form needs three weeks. The fine needs only your card."
+        "text": "{city}. A ranger walks over. Flying here needs a permit, and permits take three weeks. The fine is due now, by card."
       }
     ]
   },
@@ -814,7 +812,7 @@
       "kite",
       "scuba"
     ],
-    "text": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips. Within a minute they are twice their size and you cannot say 'aguamala' to the guy at the kite shack, only point at your mouth. It hurts more than anything has any right to.",
+    "text": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips. Within a minute they are twice their size.",
     "effects": {
       "health": -8,
       "energy": -10,
@@ -825,7 +823,7 @@
     "mitigatedBy": [
       "firstaid"
     ],
-    "mitigatedText": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips and they double in size in a minute. The first-aid kit has the antihistamines; by evening you can say 'aguamala' again, slowly.",
+    "mitigatedText": "{city}. Warm water, a long swim out, and something soft brushes your face. The sting lands on your lips and they double in size in a minute. The first-aid kit has antihistamines. By evening you can say 'aguamala' again, slowly.",
     "mitigatedEffects": {
       "health": -3,
       "energy": -6,
@@ -867,7 +865,7 @@
     "title": "The flu",
     "when": "day",
     "baseChance": 0.004,
-    "text": "{city}. It starts as a scratchy throat on a video call and by nightfall you are shivering under every blanket the place owns. Three rough days staring at the ceiling between calls. Everything carries on outside the window without you.",
+    "text": "{city}. It starts as a scratchy throat on a video call and by nightfall you are shivering under every blanket the place owns. Three rough days staring at the ceiling between calls.",
     "effects": {
       "health": -10,
       "energy": -20,
@@ -878,7 +876,7 @@
     "mitigatedBy": [
       "meds"
     ],
-    "mitigatedText": "{city}. A scratchy throat on a video call, shivers by nightfall. The medicine kit does its job; two rough days instead of three, and you keep the soup down.",
+    "mitigatedText": "{city}. A scratchy throat on a video call, shivers by nightfall. The medicine kit helps. Two rough days instead of three, and you keep the soup down.",
     "mitigatedEffects": {
       "health": -6,
       "energy": -12,
@@ -924,7 +922,7 @@
       "seoul",
       "tokyo"
     ],
-    "text": "{city}. You spend the afternoon in {museum} and come out three hours later blinking, with a postcard you will never send. Worth it.",
+    "text": "{city}. You spend the afternoon in {museum} and come out three hours later, blinking, with a postcard you will never send.",
     "effects": {
       "mood": 6,
       "energy": -4
@@ -938,7 +936,7 @@
     "requiresCities": [
       "roatan"
     ],
-    "text": "{city}. A perfect evening strolling the beach. The next morning your ankles and shins are a constellation of red welts. Sand flies. Nobody warned you because everyone assumed you'd know.",
+    "text": "{city}. A perfect evening walking the beach. The next morning your ankles and shins are covered in red welts. Sand flies. Nobody warned you because everyone assumed you'd know.",
     "effects": {
       "health": -3,
       "mood": -6,
@@ -947,7 +945,7 @@
     "mitigatedBy": [
       "repellent"
     ],
-    "mitigatedText": "{city}. A perfect evening strolling the beach. You sprayed the ankles out of habit. In the morning: two bites. The couple at the next table look like they were eaten alive.",
+    "mitigatedText": "{city}. A perfect evening walking the beach. You sprayed your ankles out of habit. In the morning: two bites. The couple at the next table look like they were eaten alive.",
     "mitigatedEffects": {
       "mood": 1
     }
@@ -957,7 +955,7 @@
     "title": "A laundromat",
     "when": "action",
     "baseChance": 0.05,
-    "text": "{city}. Behind the bakery, a laundromat with working machines and a bench in the sun. A handful of coins, ninety minutes, a whole bag of clean everything. The small victories are the ones you remember.",
+    "text": "{city}. Behind the bakery, a laundromat with working machines and a bench in the sun. A handful of coins, ninety minutes, a whole bag of clean everything.",
     "effects": {
       "mood": 3,
       "money": -15,
@@ -969,7 +967,7 @@
         "requiresLodging": [
           "campervan"
         ],
-        "text": "{city}. The campsite has two washing machines, a dryer that takes the second coin, and a bench in the sun. A handful of coins, ninety minutes, a whole bag of clean everything. The small victories are the ones you remember."
+        "text": "{city}. The campsite has two washing machines, a dryer that only works on the second coin, and a bench in the sun. Ninety minutes later, a whole bag of clean everything."
       }
     ]
   },
@@ -1004,7 +1002,7 @@
     "title": "The long walk",
     "when": "action",
     "baseChance": 0.06,
-    "text": "{city}. What started out as a walk around the block turned into a five-hour adventure: a market, a hill, a neighborhood that was not on the map, a bakery that saved the day. Your legs file a complaint. Everything else is delighted.",
+    "text": "{city}. A walk around the block turns into five hours: a market, a hill, a neighborhood that was not on the map, a bakery right when you needed one. Your legs are done for the day.",
     "effects": {
       "mood": 6,
       "health": 3,
@@ -1021,7 +1019,7 @@
       "tokyo",
       "minakami"
     ],
-    "text": "{city}. A stand by the station sells matcha soft serve so green it looks fake. It is not fake. You have two. This does not get logged in your health journal.",
+    "text": "{city}. A stand by the station sells matcha soft serve so green it looks fake. You have two.",
     "effects": {
       "health": -2,
       "mood": 5,
@@ -1037,7 +1035,7 @@
       "reykjavik",
       "jokulsarlon"
     ],
-    "text": "{city}. Crampons on, into the glacier. The ice is a new shade of blue and the cave breathes cold on the back of your neck. You emerge a new person.",
+    "text": "{city}. Crampons on, into the glacier. The ice is bright blue and the cold comes straight off the walls.",
     "effects": {
       "mood": 9,
       "energy": -12,
@@ -1064,7 +1062,7 @@
       "patagonia",
       "reykjavik"
     ],
-    "text": "{city}. On the way back, {animal} decides you are worth a closer look. Ten minutes later you have a friend for the afternoon. The best company on the trail does not talk.",
+    "text": "{city}. On the way back, {animal} decides you are worth a closer look and tags along for the rest of the afternoon.",
     "effects": {
       "energy": 4,
       "mood": 7,
@@ -1076,7 +1074,7 @@
     "title": "Ocean swim",
     "when": "action",
     "baseChance": 0.06,
-    "text": "{city}. A long swim down the shoreline, the town sliding past on the right, nothing in your head for once. You come out salt-crusted and inspired.",
+    "text": "{city}. A long swim down the shoreline, the town sliding past on the right, nothing in your head for once. You come out salt-crusted and hungry.",
     "effects": {
       "mood": 6,
       "energy": -8
@@ -1088,7 +1086,7 @@
     "title": "The shark",
     "when": "action",
     "baseChance": 0,
-    "text": "{city}. A long swim down the shoreline, the town sliding past on the right. People on the beach start shouting and waving, and it takes a while to understand they are waving at you. Behind you, a fin, keeping pace. You swim to shore faster than you thought was possible. It follows to the shallows and turns away.",
+    "text": "{city}. A long swim down the shoreline, the town sliding past on the right. People on the beach start shouting and waving, and it takes a while to understand they are waving at you. Behind you, a fin, keeping pace. You swim for shore as hard as you can. It follows you to the shallows and turns away.",
     "effects": {
       "mood": -8,
       "energy": -12,
@@ -1122,9 +1120,9 @@
   {
     "id": "market",
     "title": "Market morning",
-    "text": "{city}. You go in for fruit and come out an hour later with fruit, a bag you did not need and a conversation you only half followed. Worth every minute.",
+    "text": "{city}. A woman at the fruit stall cuts you a slice of something you can't name, watches you eat it, and fills a bag before you can say no. You pay for all of it.",
     "texts": [
-      "{city}. The market is three streets of shouting and one perfect peach. You pay too much and feel wealthy about it."
+      "{city}. The market is three streets of shouting and one perfect peach. You pay too much and do not mind."
     ],
     "when": "action",
     "baseChance": 0.09,
@@ -1136,9 +1134,9 @@
     "variants": [
       {
         "requiresEnglish": true,
-        "text": "{city}. You go in for fruit and come out an hour later with fruit, a bag you did not need and a conversation about peaches that went on longer than the peaches deserved. Worth every minute.",
+        "text": "{city}. A woman at the fruit stall cuts you a slice of something you can't name, watches you eat it, and fills a bag before you can say no. You pay for all of it.",
         "texts": [
-          "{city}. The market is three streets of shouting and one perfect peach. You pay too much and feel wealthy about it."
+          "{city}. The market is three streets of shouting and one perfect peach. You pay too much and do not mind."
         ]
       }
     ],
@@ -1169,7 +1167,7 @@
     "title": "A long conversation",
     "text": "{city}. Someone asks what you do and then actually listens to the answer. Two hours later you are still there and the coffee has gone cold twice.",
     "texts": [
-      "{city}. A stranger adopts you for an afternoon, explains the whole neighborhood, and refuses to let you pay for anything."
+      "{city}. A local shows you around the neighborhood for an afternoon and won't let you pay for anything."
     ],
     "when": "action",
     "baseChance": 0.07,
@@ -1200,7 +1198,7 @@
   {
     "id": "wrongbus",
     "title": "The wrong bus",
-    "text": "{city}. You get on with confidence and off with none, forty minutes away, in a neighborhood that is not in any guide. It turns out to be the good part of the day.",
+    "text": "{city}. Wrong bus. You get off forty minutes later in a neighborhood that is not in any guide, and it ends up being the best part of the day.",
     "when": "action",
     "baseChance": 0.07,
     "effects": {
@@ -1230,7 +1228,7 @@
   {
     "id": "admin",
     "title": "Admin day",
-    "text": "{city}. A bank, a form, a line, a second line for the stamp that proves you were in the first line. The day is simply gone.",
+    "text": "{city}. A bank, a form, a line, a second line for the stamp that proves you were in the first line. That is the whole day.",
     "when": "action",
     "baseChance": 0.07,
     "effects": {
@@ -1242,7 +1240,7 @@
   {
     "id": "overcharged",
     "title": "The tourist price",
-    "text": "{city}. You work out two streets later that the fare was roughly four times the fare. Tuition.",
+    "text": "{city}. Two streets later you work out you paid about four times the normal fare.",
     "texts": [
       "{city}. The menu you were handed and the menu on the wall are not the same menu. You notice at the register."
     ],
@@ -1257,11 +1255,11 @@
       {
         "requiresEnglish": true,
         "requiresSmall": true,
-        "text": "{city}. The taxi quotes a number. There is no meter and no second taxi in sight. You work out later it was roughly four times the fare. Tuition."
+        "text": "{city}. The taxi quotes a number. There is no meter and no second taxi in sight. You work out later it was about four times the normal fare."
       },
       {
         "requiresEnglish": true,
-        "text": "{city}. You work out two streets later that the fare was roughly four times the fare. Surge pricing, the app explains. Tuition."
+        "text": "{city}. Two streets later you notice the ride cost about four times the usual. Surge pricing, the app explains."
       }
     ],
     "excludeCities": [
@@ -1288,7 +1286,7 @@
       "energy": -2
     },
     "mitigatedTextBy": {
-      "hikingboots": "{city}. New ground, and the boots that have already done the miles take it without comment. The feet get home in one piece."
+      "hikingboots": "{city}. New ground, but the boots are already broken in. No blisters."
     }
   }
 ]

@@ -1021,7 +1021,7 @@
         "timezones": 16
       }
     ],
-    "blurb": "Whale sharks and the good kind of quiet.",
+    "blurb": "Whale sharks in the bay and a quiet malecon.",
     "stampIcon": "whale",
     "costPerDay": 75,
     "droneRule": "ok",
@@ -1724,7 +1724,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "Hills, tiles, a tram that arrives when it feels like it.",
+    "blurb": "Steep hills, tiled buildings and the 28 tram.",
     "stampIcon": "tram",
     "costPerDay": 125,
     "droneRule": "ok",
@@ -2054,7 +2054,7 @@
         "timezones": 1
       }
     ],
-    "blurb": "A city that charges rent on the air, then apologizes for the weather.",
+    "blurb": "Expensive and rainy, but the big museums are free.",
     "stampIcon": "bigben",
     "costPerDay": 195,
     "droneRule": "banned",
@@ -2134,7 +2134,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "Where fries are a food group and the waffles are load-bearing.",
+    "blurb": "Fries with mayo and waffles from a street window.",
     "stampIcon": "waffle",
     "costPerDay": 140,
     "droneRule": "permit",
@@ -2325,7 +2325,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "The bouillabaisse is worth the detour. Nothing else here is in a hurry.",
+    "blurb": "Bouillabaisse at the Old Port, and calanques down the coast.",
     "stampIcon": "port",
     "costPerDay": 125,
     "droneRule": "permit",
@@ -2409,7 +2409,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "Riviera views at village pace. The wild flamingos make the mosquitos almost worth it.",
+    "blurb": "Riviera views without the crowds. Wild flamingos in the salt flats, and plenty of mosquitoes.",
     "stampIcon": "palm",
     "costPerDay": 140,
     "droneRule": "permit",
@@ -2513,7 +2513,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "Nice on one side, Monaco on the other, the sea every morning.",
+    "blurb": "Old town walls, a port full of yachts and a swim every morning.",
     "stampIcon": "yacht",
     "costPerDay": 160,
     "droneRule": "permit",
@@ -2707,7 +2707,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "Sea cliffs, pinnacles and twelve dry hours a summer. Worth every soaking.",
+    "blurb": "Sea cliffs, the Old Man of Storr and a lot of rain.",
     "stampIcon": "stag",
     "costPerDay": 140,
     "radon": 2,
@@ -3127,7 +3127,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "Lakes you can drink from and a tour bus every nine minutes.",
+    "blurb": "A lake clean enough to drink, and tour buses all day.",
     "stampIcon": "lake",
     "altitude": 511,
     "costPerDay": 140,
@@ -3525,7 +3525,7 @@
         "timezones": 1.5
       }
     ],
-    "blurb": "Twenty million people and not one of them in a hurry to let you past. The sea is right there but it's not for swimming.",
+    "blurb": "Twenty million people and the traffic to match. The sea is right there, but it's not for swimming.",
     "stampIcon": "dome",
     "costPerDay": 65,
     "museum": "the Chhatrapati Shivaji museum",
@@ -4392,7 +4392,7 @@
         "timezones": 3
       }
     ],
-    "blurb": "A pier, a bike path along the sand and the Pacific at the end of every street.",
+    "blurb": "The pier, and a bike path along the beach.",
     "stampIcon": "wave",
     "costPerDay": 195,
     "droneRule": "permit",
@@ -4510,7 +4510,7 @@
         "timezones": 1
       }
     ],
-    "blurb": "A mile up, with the Front Range lined up along the west edge of town.",
+    "blurb": "A mile up. The mountains start just west of town.",
     "stampIcon": "mountain",
     "costPerDay": 160,
     "altitude": 1609,
@@ -4939,7 +4939,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "A palm-lined promenade, the old port, islands a short boat ride out.",
+    "blurb": "Palm trees along the Croisette. The islands are a short boat ride out.",
     "stampIcon": "palm",
     "costPerDay": 185,
     "droneRule": "permit",
@@ -5388,7 +5388,7 @@
         "timezones": 0
       }
     ],
-    "blurb": "A car-free village under the Matterhorn. You arrive by train or not at all.",
+    "blurb": "A car-free village under the Matterhorn. You take the train up.",
     "stampIcon": "peak",
     "costPerDay": 230,
     "altitude": 1620,
