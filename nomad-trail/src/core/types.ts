@@ -39,6 +39,7 @@ export interface City {
   remote?: boolean;                                   // no town to speak of: no bus, no bank, no barber, no gym, no laundromat
   village?: boolean;                                  // a village or a road trip, not a city: no bus across town, no bank queue, no three streets of market
   airport?: string;                                   // no airport of its own: a flight 'to' here lands at this one (Zermatt: Geneva)
+  flyIn?: string;                                     // Route-card line for a flight in, when 'via {airport}' undersells the last stretch
   arid?: boolean;                                     // desert: no mosquito swarms
   skiYearRound?: boolean;                             // a glacier to ski in July; everywhere else skis December to April
   eventWeights: Record<string, number>;               // eventId -> multiplier

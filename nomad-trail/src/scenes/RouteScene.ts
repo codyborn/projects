@@ -140,7 +140,8 @@ export class RouteScene extends Phaser.Scene {
     const PW = Math.max(58, Math.ceil(measureText(plateS, 8).w) + 10), SW = RX + RW - PW - 6 - TX;   // the detail line runs to the plate
     const nameL = txt(this, TX, 7, `${c?.name ?? leg.to}${c?.hero ? ' ★' : ''}`, 12, PAL.white); fitLabel(nameL, TW, 20);
     const via = (leg as any).via as string | undefined;
-    const bits = [c?.country ?? '', via ? tplS(STR.via, { port: Data.city(via)?.name ?? via }) : '', `energy -${leg.energy}`];   /* ASCII minus: the font has no U+2212 and dropped the sign */
+    const fly = leg.transport === 'flight' && !via && c?.airport ? ((c as any).flyIn ?? tplS(STR.via, { port: c.airport })) : '';   /* no airport of its own: say where the plane lands */
+    const bits = [c?.country ?? '', via ? tplS(STR.via, { port: Data.city(via)?.name ?? via }) : fly, `energy -${leg.energy}`];   /* ASCII minus: the font has no U+2212 and dropped the sign */
     if (leg.timezones) bits.push(`${Math.abs(leg.timezones)}h lag`);
     if (leg.months) bits.push('in season');
     if (longHaul) bits.push('long haul');
