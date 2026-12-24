@@ -3273,7 +3273,7 @@
         "to": "zermatt",
         "transport": "flight",
         "days": 1,
-        "energy": 18,
+        "energy": 22,
         "timezones": 0
       },
       {
@@ -5384,7 +5384,7 @@
         "to": "casablanca",
         "transport": "flight",
         "days": 1,
-        "energy": 18,
+        "energy": 22,
         "timezones": 0
       }
     ],
@@ -5401,7 +5401,8 @@
     "wildlife": "An ibex",
     "skiYearRound": true,
     "village": true,
-    "airport": "Geneva"
+    "airport": "Geneva",
+    "flyIn": "fly to Geneva, train up"
   },
   {
     "id": "jokulsarlon",
