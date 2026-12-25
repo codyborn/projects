@@ -27,6 +27,7 @@ import { munich } from './munich';
 import { mystery } from './mystery';
 import { nepal } from './nepal';
 import { ny } from './ny';
+import { oahu } from './oahu';
 import { orange_county } from './orange_county';
 import { patagonia } from './patagonia';
 import { roatan } from './roatan';
@@ -55,6 +56,7 @@ export const recipes: Record<string, Recipe> = {
   patagonia,
   buenos_aires,
   joshua_tree,
+  oahu,
   orange_county,
   la_ventana,
   denver,

@@ -510,10 +510,18 @@ const cities = [
   },
   {
     name: 'Orange County',
-    dates: 'Dec 5th - Dec 25th',
-    duration: '21 days',
+    dates: 'Dec 5th - Dec 29th',
+    duration: '25 days',
     islandImg: './images/orange_county.png',
     size: 140,
+    year: 2026
+  },
+  {
+    name: 'Oahu',
+    dates: 'Dec 29th - Feb 28th',
+    duration: '62 days',
+    islandImg: './images/oahu.png',
+    size: 200,
     year: 2026
   },
 ];
