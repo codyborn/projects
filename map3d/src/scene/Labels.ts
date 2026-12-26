@@ -14,27 +14,27 @@ import { OVERLAY_LAYER } from './PostFX';
 type Kind = 'title' | 'year' | 'city';
 
 /** The site's display face (see style.css), bundled with the build. */
-const FONT = "'Fredoka', 'Segoe UI', Arial, sans-serif";
-const WEIGHT = 600;
+const FONT = "'Outfit', 'Segoe UI', Arial, sans-serif";
 /** Pixels per em the text is painted at, before the screen's own density. */
 const PAINT_PX = 64;
 
-/** Colors are [day, night]. */
 interface Spec {
   /** Height of an em, in world units. */
   size: number;
+  weight: 500 | 600;
   /** Letter spacing, in ems. */
   spacing: number;
+  upper?: boolean;
+  /** [day, night] */
   fill: [string, string];
-  outline: [string, string];
-  /** Outline thickness, in ems. */
-  stroke: number;
+  /** Blur of the shadow that lifts the letters off the water and passing clouds, in ems. */
+  glow: number;
 }
 
 const SPECS: Record<Kind, Spec> = {
-  title: { size: 0.86, spacing: 0.01, fill: ['#ffffff', '#f4f2ff'], outline: ['#14507a', '#2b2f73'], stroke: 0.09 },
-  year: { size: 0.66, spacing: 0.04, fill: ['#ffe08a', '#ffd98a'], outline: ['#14507a', '#2b2f73'], stroke: 0.1 },
-  city: { size: 0.3, spacing: 0.01, fill: ['#ffffff', '#f0eeff'], outline: ['#123f60', '#23275f'], stroke: 0.12 },
+  title: { size: 0.84, weight: 600, spacing: -0.01, fill: ['#ffffff', '#ffffff'], glow: 0.22 },
+  year: { size: 0.5, weight: 500, spacing: 0.22, fill: ['#ffffff', '#cfd6ff'], glow: 0.26 },
+  city: { size: 0.235, weight: 600, spacing: 0.13, upper: true, fill: ['#ffffff', '#ffffff'], glow: 0.36 },
 };
 
 /**
@@ -81,7 +81,7 @@ export class Labels {
     this.night = night;
     this.group.name = 'labels';
     // Canvas text doesn't wait for web fonts: paint now, and again once it's here.
-    void document.fonts.load(`${WEIGHT} 16px Fredoka`).then(() => {
+    void Promise.all([500, 600].map((w) => document.fonts.load(`${w} 16px Outfit`))).then(() => {
       for (const t of this.texts) this.paint(t);
     });
   }
@@ -187,16 +187,16 @@ export class Labels {
 
   private paint(label: TextLabel) {
     const spec = SPECS[label.kind];
-    const night = this.night ? 1 : 0;
+    const text = spec.upper ? label.text.toUpperCase() : label.text;
     const em = PAINT_PX * label.dpr;
     const ctx = label.canvas.getContext('2d')!;
     const setFont = () => {
-      ctx.font = `${WEIGHT} ${em}px ${FONT}`;
+      ctx.font = `${spec.weight} ${em}px ${FONT}`;
       ctx.letterSpacing = `${spec.spacing * em}px`;
     };
     setFont();
-    const pad = em * 0.3;
-    const width = Math.ceil(ctx.measureText(label.text).width + pad * 2);
+    const pad = em * 0.5;
+    const width = Math.ceil(ctx.measureText(text).width + pad * 2);
     const height = Math.ceil(em * 1.2 + pad * 2);
     // A texture keeps the size it was first uploaded at, so a new size needs a new upload.
     if (label.canvas.width !== width || label.canvas.height !== height) label.texture.dispose();
@@ -205,17 +205,19 @@ export class Labels {
     setFont();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    // The outline carries a soft shadow; the letters go on top, clean.
-    ctx.shadowColor = this.night ? 'rgba(6, 8, 40, 0.6)' : 'rgba(6, 45, 75, 0.45)';
-    ctx.shadowBlur = em * 0.12;
-    ctx.shadowOffsetY = em * 0.06;
-    ctx.strokeStyle = spec.outline[night];
-    ctx.lineWidth = em * spec.stroke * 2;
-    ctx.strokeText(label.text, width / 2, height / 2);
+    // The browser adds the spacing after the last letter too; half of it re-centers the word.
+    const x = width / 2 + (spec.spacing * em) / 2;
+    const y = height / 2;
+    ctx.fillStyle = spec.fill[this.night ? 1 : 0];
+    // A tight shadow holds the letters' edges, a wide one darkens what's behind them.
+    ctx.shadowColor = this.night ? 'rgba(4, 6, 30, 0.9)' : 'rgba(5, 40, 70, 0.85)';
+    ctx.shadowOffsetY = em * 0.03;
+    for (const blur of [spec.glow, spec.glow, spec.glow, spec.glow * 0.4, spec.glow * 0.4]) {
+      ctx.shadowBlur = em * blur;
+      ctx.fillText(text, x, y);
+    }
     ctx.shadowColor = 'transparent';
-    ctx.fillStyle = spec.fill[night];
-    ctx.fillText(label.text, width / 2, height / 2);
+    ctx.fillText(text, x, y);
     label.texture.needsUpdate = true;
     const unit = (spec.size * this.scale) / em;
     label.sprite.scale.set(width * unit, height * unit, 1);

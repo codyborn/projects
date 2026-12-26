@@ -1,5 +1,6 @@
-import '@fontsource/fredoka/latin-500.css';
-import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/outfit/latin-400.css';
+import '@fontsource/outfit/latin-500.css';
+import '@fontsource/outfit/latin-600.css';
 import '@fontsource/lora/latin-500-italic.css';
 import './style.css';
 import { MathUtils, Vector3, type Object3D, type Sprite } from 'three';

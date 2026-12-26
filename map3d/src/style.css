@@ -9,7 +9,7 @@ html.night-preload, body.night-mode {
 }
 
 body {
-  font-family: 'Fredoka', 'Segoe UI', Arial, sans-serif;
+  font-family: 'Outfit', 'Segoe UI', Arial, sans-serif;
   overflow-x: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -169,10 +169,10 @@ html.snap {
 }
 
 .island-tooltip {
-  background: rgba(44, 62, 80, 0.97);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.94);
+  color: #12324a;
   padding: 10px 16px;
-  border-radius: 5px;
+  border-radius: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
   opacity: 0;
   transform: translateY(0);
@@ -194,7 +194,7 @@ html.snap {
 
 .island-tooltip a {
   cursor: pointer;
-  color: #ffd700;
+  color: #0a6f9c;
   text-decoration: underline;
   text-align: center;
   display: block;
@@ -211,7 +211,7 @@ html.snap {
 .city-stop + .city-stop {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  border-top: 1px solid rgba(18, 50, 74, 0.16);
 }
 
 .city-stop-name {
@@ -629,7 +629,11 @@ html.snap {
   text-shadow: 0 0 15px rgba(179, 179, 255, 0.5), 0 0 30px rgba(100, 150, 255, 0.3);
 }
 
+.night-mode .island-tooltip a { color: #9fc4ff; }
+.night-mode .city-stop + .city-stop { border-top-color: rgba(255, 255, 255, 0.18); }
+
 .night-mode .island-tooltip {
+  color: #eef0ff;
   background: rgba(15, 15, 35, 0.95);
   border: 1px solid rgba(179, 179, 255, 0.3);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 20px rgba(100, 150, 255, 0.2);
