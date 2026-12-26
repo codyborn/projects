@@ -19,6 +19,8 @@ export interface FloatOptions {
   lift: number;
   /** Extra drag on the vertical velocity of submerged points. */
   heave: number;
+  /** Rides this much higher than the points alone would, for light things that sit on top of the water. */
+  rise?: number;
 }
 
 /** Rapier world plus fixed-step timing, contact routing and wave buoyancy. */
@@ -88,7 +90,7 @@ export class Physics {
     let submerged = 0;
     for (const local of opts.points) {
       this.p.copy(local).applyQuaternion(this.q).add(t as Vector3);
-      const depth = waterHeight(this.p.x, this.p.z, this.time) - this.p.y;
+      const depth = waterHeight(this.p.x, this.p.z, this.time) + (opts.rise ?? 0) - this.p.y;
       if (depth <= 0) continue;
       const k = Math.min(depth / opts.depth, 1);
       submerged += k;

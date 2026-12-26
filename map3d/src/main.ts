@@ -1,3 +1,6 @@
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/lora/latin-500-italic.css';
 import './style.css';
 import { MathUtils, Vector3, type Object3D, type Sprite } from 'three';
 import WebGL from 'three/examples/jsm/capabilities/WebGL.js';
@@ -25,6 +28,9 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
+/** "Dec 5th - Dec 29th" with a proper range dash. */
+const dateRange = (s: string) => escapeHtml(s.replace(' - ', ' \u2013 '));
+
 function islandTooltip(island: Island): HTMLElement {
   const c = island.slot.city;
   const el = document.createElement('div');
@@ -34,7 +40,7 @@ function islandTooltip(island: Island): HTMLElement {
       (s) => `
       <div class="city-stop">
         <div class="city-stop-name">${escapeHtml(s.name)}${s.subtitle ? ` <span class="city-stop-sub">${escapeHtml(s.subtitle)}</span>` : ''}</div>
-        <div class="city-dates">${escapeHtml(s.dates)}<span class="right">${escapeHtml(s.duration)}</span></div>
+        <div class="city-dates">${dateRange(s.dates)}<span class="right">${escapeHtml(s.duration)}</span></div>
       </div>`,
     )
     .join('');
@@ -45,7 +51,7 @@ function islandTooltip(island: Island): HTMLElement {
   el.innerHTML = `
     <div class="island-tooltip">
       ${c.subtitle ? `<div class="city-subtitle">${escapeHtml(c.subtitle)}</div>` : ''}
-      <div class="city-dates">${escapeHtml(c.dates)}${c.subtitle ? `<span class="right">${escapeHtml(c.duration)}</span>` : ''}</div>
+      <div class="city-dates">${dateRange(c.dates)}${c.subtitle ? `<span class="right">${escapeHtml(c.duration)}</span>` : ''}</div>
       ${!c.subtitle ? `<div class="city-duration">${escapeHtml(c.duration)}</div>` : ''}
       ${c.blog ? `<a>${escapeHtml(c.blogTitle ?? '')}</a>` : ''}
     </div>`;
@@ -182,7 +188,7 @@ async function main() {
     for (const isl of islands.list) {
       const caption = labels.addCity(isl.slot.city.name, isl.labelAnchor);
       cityNames.set(isl, caption);
-      const tooltip = labels.addTooltip(islandTooltip(isl), caption.position, 22);
+      const tooltip = labels.addTooltip(islandTooltip(isl), caption.position, layout.columns === 1 && !layout.zoomed ? 30 : 22);
       islandLabels.set(isl, tooltip);
       tooltip.querySelector('a')?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -275,7 +281,7 @@ async function main() {
         break;
       case 'bottle': {
         const q = game?.bottles.quoteFor(role.target) ?? null;
-        if (q !== null) showQuote(`"${quotes[q]}"`, GAME.quoteDisplaySeconds);
+        if (q !== null) showQuote(quotes[q], GAME.quoteDisplaySeconds);
         break;
       }
       case 'island': {

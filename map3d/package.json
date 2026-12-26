@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/fredoka": "^6.0.0",
+    "@fontsource/lora": "^6.0.0",
     "qrcode": "^1.5.4",
     "three": "^0.187.0"
   },

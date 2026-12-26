@@ -33,7 +33,8 @@ export const GAME = {
   bossDamagedAt: 20,
   bossSinksAt: 40,
   bottleSpawnChance: 0.0003,
-  bottleLifetime: 15,
+  /** Bottles afloat at once; each stays until it's scrolled out of view. */
+  maxBottles: 3,
   quoteDisplaySeconds: 10,
   cloudSpawnChance: 0.0004,
 };

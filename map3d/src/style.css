@@ -9,7 +9,7 @@ html.night-preload, body.night-mode {
 }
 
 body {
-  font-family: 'Segoe UI', Arial, sans-serif;
+  font-family: 'Fredoka', 'Segoe UI', Arial, sans-serif;
   overflow-x: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -327,9 +327,9 @@ html.snap {
   bottom: 2px;
   width: 100%;
   text-align: center;
-  opacity: 0.2;
+  opacity: 0.6;
   font-size: 0.8rem;
-  color: #222;
+  color: #0b3a5a;
   pointer-events: none;
   z-index: 3;
 }
@@ -339,47 +339,59 @@ html.snap {
   pointer-events: auto;
 }
 
-/* Quote card */
+/* Quote card: the note from inside the bottle */
 #quote-display {
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
-  background: rgba(0, 0, 0, 0.9);
-  color: #fff;
-  padding: 20px;
-  border-radius: 10px;
-  max-width: 400px;
-  width: calc(100vw - 80px);
+  transform: translate(-50%, -50%) rotate(-1deg);
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 48px));
+  padding: 58px 36px 34px;
+  background:
+    linear-gradient(90deg, rgba(150, 104, 46, 0.22), transparent 9%, transparent 91%, rgba(150, 104, 46, 0.22)),
+    linear-gradient(#fbf1d8, #f3e2b8);
+  color: #43301c;
+  border-radius: 6px;
   text-align: center;
-  font-family: Georgia, serif;
+  font-family: 'Lora', Georgia, serif;
   font-style: italic;
-  font-size: 16px;
-  line-height: 1.5;
+  font-weight: 500;
+  font-size: 1.3rem;
+  line-height: 1.55;
+  text-wrap: balance;
   z-index: 1000;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 4px rgba(20, 40, 60, 0.25), 0 14px 40px rgba(10, 30, 50, 0.4);
   cursor: pointer;
   white-space: pre-line;
-  animation: wipeIn 0.8s ease-out forwards;
+  animation: wipeIn 0.6s ease-out forwards;
+}
+
+#quote-display::before {
+  content: '\201C';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  font-size: 4.2rem;
+  line-height: 1;
+  color: #c98f3c;
 }
 
 #quote-display span {
   display: block;
   opacity: 0;
-  animation: mirageIn 2s ease-out forwards;
+  animation: inkIn 0.7s 0.25s ease-out forwards;
 }
 
 @keyframes wipeIn {
-  0% { clip-path: inset(0 0 100% 0); }
-  100% { clip-path: inset(0 0 0% 0); }
+  0% { clip-path: inset(0 -60px 100% -60px); }
+  100% { clip-path: inset(-20px -60px -60px -60px); }
 }
 
-@keyframes mirageIn {
-  0% { opacity: 0; filter: blur(15px) hue-rotate(180deg); }
-  25% { opacity: 0.3; filter: blur(8px) hue-rotate(90deg); }
-  50% { opacity: 0.6; filter: blur(4px) hue-rotate(45deg); }
-  75% { opacity: 0.8; filter: blur(1px) hue-rotate(10deg); }
-  100% { opacity: 1; filter: blur(0) hue-rotate(0deg); }
+@keyframes inkIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* Boss reward */

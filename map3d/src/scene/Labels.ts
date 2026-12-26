@@ -2,6 +2,7 @@ import {
   CanvasTexture,
   Group,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -12,46 +13,29 @@ import { OVERLAY_LAYER } from './PostFX';
 
 type Kind = 'title' | 'year' | 'city';
 
+/** The site's display face (see style.css), bundled with the build. */
+const FONT = "'Fredoka', 'Segoe UI', Arial, sans-serif";
+const WEIGHT = 600;
+/** Pixels per em the text is painted at, before the screen's own density. */
+const PAINT_PX = 64;
+
+/** Colors are [day, night]. */
 interface Spec {
-  fontWeight: number;
-  /** CSS rem, matching the old HTML labels. */
-  rem: number;
+  /** Height of an em, in world units. */
+  size: number;
+  /** Letter spacing, in ems. */
+  spacing: number;
   fill: [string, string];
-  shadow: [string, string];
-  shadowBlur: [number, number];
-  /** Top of the sprite sits on the anchor; otherwise the sprite is centered. */
-  hang: boolean;
+  outline: [string, string];
+  /** Outline thickness, in ems. */
+  stroke: number;
 }
 
 const SPECS: Record<Kind, Spec> = {
-  title: {
-    fontWeight: 700,
-    rem: 2.5,
-    fill: ['#222222', '#e6e6ff'],
-    shadow: ['rgba(0,0,0,0)', 'rgba(255,255,255,0.35)'],
-    shadowBlur: [0, 18],
-    hang: false,
-  },
-  year: {
-    fontWeight: 700,
-    rem: 2.2,
-    fill: ['#2a4d69', '#b3b3ff'],
-    shadow: ['rgba(255,255,255,0.55)', 'rgba(179,179,255,0.5)'],
-    shadowBlur: [6, 16],
-    hang: false,
-  },
-  city: {
-    fontWeight: 700,
-    rem: 1.15,
-    fill: ['#1a3348', '#c8c8ff'],
-    shadow: ['rgba(255,255,255,0.85)', 'rgba(179,179,255,0.65)'],
-    shadowBlur: [5, 12],
-    hang: false,
-  },
+  title: { size: 0.86, spacing: 0.01, fill: ['#ffffff', '#f4f2ff'], outline: ['#14507a', '#2b2f73'], stroke: 0.09 },
+  year: { size: 0.66, spacing: 0.04, fill: ['#ffe08a', '#ffd98a'], outline: ['#14507a', '#2b2f73'], stroke: 0.1 },
+  city: { size: 0.3, spacing: 0.01, fill: ['#ffffff', '#f0eeff'], outline: ['#123f60', '#23275f'], stroke: 0.12 },
 };
-
-/** World height of the painted canvas, padding included. */
-const WORLD_H: Record<Kind, number> = { title: 1.2, year: 1.0, city: 0.7 };
 
 /**
  * City names sit this far in front of the shore, on the water, so their own
@@ -96,6 +80,10 @@ export class Labels {
   ) {
     this.night = night;
     this.group.name = 'labels';
+    // Canvas text doesn't wait for web fonts: paint now, and again once it's here.
+    void document.fonts.load(`${WEIGHT} 16px Fredoka`).then(() => {
+      for (const t of this.texts) this.paint(t);
+    });
   }
 
   addTitle(text: string, z: number) {
@@ -162,7 +150,8 @@ export class Labels {
     const canvas = document.createElement('canvas');
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    texture.minFilter = LinearFilter;
+    // Far rows draw the text much smaller than it's painted; without mipmaps it shimmers.
+    texture.minFilter = LinearMipmapLinearFilter;
     texture.magFilter = LinearFilter;
     const material = new SpriteMaterial({
       map: texture,
@@ -176,7 +165,7 @@ export class Labels {
     });
     const sprite = new Sprite(material);
     sprite.position.copy(pos);
-    sprite.center.set(0.5, SPECS[kind].hang ? 1 : 0.5);
+    sprite.center.set(0.5, 0.5);
     // After clouds so their depth (written with alphaTest) can cover letters.
     sprite.renderOrder = 11;
     // Drawn after the art-style pass so blur never touches the text.
@@ -188,7 +177,7 @@ export class Labels {
       sprite,
       texture,
       canvas,
-      dpr: Math.min(2, window.devicePixelRatio || 1) * 2,
+      dpr: Math.min(2, window.devicePixelRatio || 1),
       anchor: pos.clone(),
     };
     this.paint(label);
@@ -199,29 +188,36 @@ export class Labels {
   private paint(label: TextLabel) {
     const spec = SPECS[label.kind];
     const night = this.night ? 1 : 0;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const fontPx = spec.rem * rem;
-    const dpr = label.dpr;
+    const em = PAINT_PX * label.dpr;
     const ctx = label.canvas.getContext('2d')!;
-    const font = `${spec.fontWeight} ${fontPx}px 'Segoe UI', Arial, sans-serif`;
-    ctx.font = font;
-    const pad = spec.shadowBlur[night] + 8;
+    const setFont = () => {
+      ctx.font = `${WEIGHT} ${em}px ${FONT}`;
+      ctx.letterSpacing = `${spec.spacing * em}px`;
+    };
+    setFont();
+    const pad = em * 0.3;
     const width = Math.ceil(ctx.measureText(label.text).width + pad * 2);
-    const height = Math.ceil(fontPx * 1.35 + pad * 2);
-    label.canvas.width = Math.max(1, Math.ceil(width * dpr));
-    label.canvas.height = Math.max(1, Math.ceil(height * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.font = font;
+    const height = Math.ceil(em * 1.2 + pad * 2);
+    // A texture keeps the size it was first uploaded at, so a new size needs a new upload.
+    if (label.canvas.width !== width || label.canvas.height !== height) label.texture.dispose();
+    label.canvas.width = width;
+    label.canvas.height = height;
+    setFont();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    // The outline carries a soft shadow; the letters go on top, clean.
+    ctx.shadowColor = this.night ? 'rgba(6, 8, 40, 0.6)' : 'rgba(6, 45, 75, 0.45)';
+    ctx.shadowBlur = em * 0.12;
+    ctx.shadowOffsetY = em * 0.06;
+    ctx.strokeStyle = spec.outline[night];
+    ctx.lineWidth = em * spec.stroke * 2;
+    ctx.strokeText(label.text, width / 2, height / 2);
+    ctx.shadowColor = 'transparent';
     ctx.fillStyle = spec.fill[night];
-    ctx.shadowColor = spec.shadow[night];
-    ctx.shadowBlur = spec.shadowBlur[night];
-    ctx.shadowOffsetY = label.kind === 'city' ? 1 : 2;
     ctx.fillText(label.text, width / 2, height / 2);
     label.texture.needsUpdate = true;
-    const worldH = WORLD_H[label.kind] * this.scale;
-    label.sprite.scale.set(worldH * (label.canvas.width / label.canvas.height), worldH, 1);
+    const unit = (spec.size * this.scale) / em;
+    label.sprite.scale.set(width * unit, height * unit, 1);
   }
 }
