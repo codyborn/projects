@@ -530,7 +530,11 @@ const quotes = [
   "The things you own end up owning you.",
   "Travel is not a reward for working, it's education for living.",
   "If a problem can be solved by money or time, it's not a problem.",
-  "It's a dangerous business, Frodo, going out your door. You step onto the road, and if you don't keep your feet, there's no knowing where you might be swept off to."
+  "It's a dangerous business, Frodo, going out your door. You step onto the road, and if you don't keep your feet, there's no knowing where you might be swept off to.",
+  "Go back? No good at all! Go sideways? Impossible! Go forward? Only thing to do! On we go!", // Tolkien, The Hobbit
+  "A ship in harbor is safe, but that is not what ships are built for.", // John A. Shedd
+  "Every day is a journey, and the journey itself is home.", // Matsuo Bashō, tr. Sam Hamill
+  "You certainly usually find something, if you look, but it is not always quite the something you were after." // Tolkien, The Hobbit
 ]
 
 // Utility functions
