@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flight School</title>
+<meta name="claude:search" content="A 3D paragliding simulator game played in the browser with a keyboard or gamepad, or by leaning in front of a camera. The player raises the wing, launches from a hill, steers with brakes and weight shift, soars ridges and thermals, and lands on a target. Alpine valley scenery with yellow hiking-sign menus. Seven training levels with optional lessons shown on the 3D pilot and landscape, such as the preflight check, each ending in a quiz, then four advanced levels with faster wings at sea cliffs, a high desert and a snow mountain. Realistic wind, stalls and collapses.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A free paragliding simulator that teaches you to fly. Raise the wing, launch, soar ridges and thermals, and land, in your browser.">
+<meta name="theme-color" content="#ffd200">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Flight School">
+<meta property="og:description" content="A free paragliding simulator that teaches you to fly. Raise the wing, launch, soar ridges and thermals, and land, in your browser.">
+<meta property="og:url" content="https://cit.earth/flightschool/">
+<meta property="og:image" content="https://cit.earth/flightschool/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪂</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="course/course.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of the flight"></canvas>
+<div id="vig"></div>
+<div id="tags" hidden></div>
+<div id="load"><h1>Flight School</h1><p id="loadText">Shaping the valley</p></div>
+
+<main id="menu" hidden>
+  <div class="post">
+    <h1>Flight School</h1>
+    <div id="tabs" role="group" aria-label="Level sets"><button data-adv="0">Training</button><button data-adv="1">Advanced</button></div>
+    <nav id="signs" aria-label="Lessons"></nav>
+  </div>
+  <section id="brief" aria-live="polite"></section>
+</main>
+
+<main id="study" hidden>
+  <div class="post">
+    <h1 id="studyTitle"></h1>
+    <nav id="studySigns" aria-label="Theory lessons"></nav>
+  </div>
+  <section id="page"></section>
+</main>
+
+<div id="hud" hidden>
+  <div id="tasks"></div>
+  <div id="vario" class="lcd" aria-hidden="true">
+    <div class="big"><b id="vClimb">0.0</b><span><i id="uClimb"></i> climb</span></div>
+    <div><b id="vAgl">0</b><span><i id="uAgl"></i> above ground</span></div>
+    <div><b id="vAlt">0</b><span><i id="uAlt"></i> above sea</span></div>
+    <div><b id="vGs">0</b><span><i id="uGs"></i> over ground</span></div>
+    <div id="nav" hidden><b id="navD">0</b><span><i id="uNav"></i> to <span id="navTo"></span></span><svg id="navA" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0l5 15-5-3.6L3 15z" fill="currentColor"/></svg></div>
+    <div id="airRow"><b id="vAs">0</b><span><i id="uAs"></i> through air</span></div>
+    <i id="bar"></i>
+  </div>
+  <div id="hands" aria-hidden="true">
+    <div class="tape" id="tl"><i></i><span>Left brake</span></div>
+    <div id="mid"><div id="ws"><i></i></div><span id="midText">Weight</span><div id="sb"><i></i></div><span>Speed bar</span></div>
+    <div class="tape" id="tr"><i></i><span>Right brake</span></div>
+  </div>
+  <p id="radio" role="status"></p>
+  <p id="hint"></p>
+</div>
+
+<dialog id="pause">
+  <h2>Paused</h2>
+  <div class="keys" id="keys"></div>
+  <div class="row"><button id="resume" class="go">Keep flying</button><button id="again">Restart</button><button id="toMenu">All lessons</button><button id="muteBtn">Sound off</button><button id="pLean" hidden>Camera steering</button></div>
+</dialog>
+<dialog id="lean">
+  <h2 id="leanTitle">Steer by leaning</h2>
+  <p>Real pilots steer by shifting their weight in the harness. With your camera on, you do the same: lean left or right and the pilot leans with you. Your hands stay free for the brakes, on the arrow keys.</p>
+  <div id="leanView" hidden></div>
+  <p id="leanSay" role="status"></p>
+  <div id="leanSet" hidden><div id="leanBar"><i id="leanDot"></i></div>
+    <label for="leanReach">How far you lean for full weight shift</label><div id="leanEnds"><span>A little</span><input type="range" id="leanReach" min="0.4" max="1.6" step="0.1" value="0.9"><span>A lot</span></div></div>
+  <div class="row"><button id="leanOn" class="go">Turn on the camera</button><button id="leanDone">Done</button><button id="leanMid" hidden>Reset my centre</button><button id="leanOff" hidden>Turn off the camera</button></div>
+  <p class="warn">The game finds your face on this computer. No picture is saved or sent.<span id="leanLater" hidden> You can change this later with the Steer by leaning button in the menu.</span></p>
+</dialog>
+<dialog id="result">
+  <p id="rKind"></p><h2 id="rTitle"></h2>
+  <p id="rHurt" hidden></p>
+  <p id="rOpen" hidden><b>Basic training passed.</b> The advanced levels are open: new wings, sea cliffs, high desert and a snow mountain.</p>
+  <div id="rTasks"></div><svg id="rChart" role="img" aria-label="Height through the flight"></svg>
+  <dl id="rNotes"></dl>
+  <div class="row" id="rCourse"></div>
+  <div class="row"><button id="rAgain" class="go">Fly again</button><button id="rNext">Next lesson</button><button id="rMenu">All lessons</button></div>
+</dialog>
+<script type="module" src="js/units.js"></script>
+<script defer src="course/text.js"></script>
+<script defer src="course/widgets.js"></script>
+<script defer src="course/figures.js"></script>
+<script defer src="course/kite.js"></script>
+<script defer src="course/hop.js"></script>
+<script defer src="course/glide.js"></script>
+<script defer src="course/ridge.js"></script>
+<script defer src="course/thermal.js"></script>
+<script defer src="course/decide.js"></script>
+<script defer src="course/free.js"></script>
+<script defer src="course/coast.js"></script>
+<script defer src="course/sport.js"></script>
+<script defer src="course/desert.js"></script>
+<script defer src="course/alpine.js"></script>
+<script>
+if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) document.getElementById('loadText').textContent = 'This browser is too old for the game. Update it, or open the game in a current Chrome, Firefox or Safari (16.4 or later).';
+</script>
+<script type="module" src="js/main.js" onerror="document.getElementById('loadText').textContent='Part of the game did not download. Check your connection, then reload.'"></script>
+</body>
+</html>
