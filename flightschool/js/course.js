@@ -3,7 +3,7 @@ import { SCENES, PLACES } from './scenes.js';
 import { U } from './units.js';
 
 const $ = id => document.getElementById(id), esc = s => U.text(String(s)).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const KEY = 'pg.course', DAY = 864e5, EMPTY = { done: {}, quiz: {}, qt: {}, rev: {}, set: {}, fin: {} };
+const KEY = 'pg.course', DAY = 864e5, EMPTY = { done: {}, quiz: {}, qt: {}, rev: {}, set: {}, fin: {}, at: {}, pass: {} };
 let P = { ...structuredClone(EMPTY) }; try { P = Object.assign(P, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* storage is optional */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* storage is optional */ } };
 
@@ -16,13 +16,25 @@ const S = { course: null, view: null, page: 0, step: 0, bad: false, list: false,
 export const lessonTitle = id => byId[id]?.l.title;
 export const courseOf = id => byId[id]?.c.id;
 export const hasCourse = id => !!COURSES[id];
-export function progress(id) { const c = COURSES[id]; return { done: c.lessons.filter(l => P.done[l.id]).length, of: c.lessons.length, minutes: c.lessons.reduce((s, l) => s + l.minutes, 0) }; }
+// Where the reader stopped. P.at[lesson id] is [page, step, time] of a lesson that was begun and not finished; P.at['final:' + course id] is a final check with some answers.
+const finOK = c => c.final.every((q, i) => P.fin[c.id + ':' + i]?.[0] === q.answer), passed = c => !!P.pass[c.id] || finOK(c);
+const stops = c => [...c.lessons.filter(l => P.at[l.id] && !P.done[l.id]).map(l => ({ c, view: l.id, title: l.title, page: Math.min(P.at[l.id][0], pagesOf(l).length - 1) + 1, of: pagesOf(l).length, time: P.at[l.id][2] })), ...(P.at['final:' + c.id] && !passed(c) ? [{ c, view: 'final', title: 'Final check', time: P.at['final:' + c.id][2] }] : [])].sort((a, b) => b.time - a.time);
+// The state of a level's theory. lessons: 0 not begun, 1 begun, 2 done. stop: the place to go on from. next: what opens otherwise.
+export function progress(id) { const c = COURSES[id], l = c.lessons.find(l => !P.done[l.id]); return { lessons: c.lessons.map(l => P.done[l.id] ? 2 : P.at[l.id] ? 1 : 0), done: c.lessons.filter(l => P.done[l.id]).length, of: c.lessons.length, passed: passed(c), stop: stops(c)[0], next: l ? l.id : passed(c) ? c.lessons[0].id : 'final' }; }
+// The most recent unfinished lesson of any level.
+export const lastStop = () => Object.values(COURSES).flatMap(stops).sort((a, b) => b.time - a.time)[0];
+// Keeps the place. The very start of a lesson is not worth keeping, and neither is a place in a finished one.
+function keep() {
+  const c = S.course, fin = S.view === 'final', key = fin ? 'final:' + c.id : S.view, n = fin ? c.final.filter((q, i) => P.fin[c.id + ':' + i]).length : 0;
+  if (fin ? n && n < c.final.length : !P.done[S.view] && (S.page || S.step)) P.at[key] = [S.page, S.step, Date.now()]; else delete P.at[key];
+  save();
+}
 export const isOpen = () => !$('study').hidden;
 
 // fly() starts the level, or is null while the level is locked. back: where the back sign leads.
 export function openCourse(id, { lesson, back, backName, fly, stage, need }) {
   S.stage = stage; S.need = need;   S.course = COURSES[id]; S.back = back; S.backName = backName; S.fly = fly; $('study').hidden = false;
-  go(lesson || (S.course.lessons.find(l => !P.done[l.id]) || S.course.lessons[0]).id, 0);
+  const p = progress(id); go(lesson || p.stop?.view || p.next);
 }
 const leave = () => { S.stage?.close(); $('study').hidden = true; $('study').className = ''; $('page').innerHTML = ''; };
 export function closeCourse() { leave(); S.back?.(); }
@@ -38,12 +50,15 @@ function question(q, kind, id, tag) {
     (over ? `<p class="why${ok ? '' : ' miss'}" role="status"><b>${say}</b> ${esc(q.why)}</p>` : t.length ? `<p class="why hint" role="status"><b>Not quite. Hint:</b> ${esc(q.hint)}</p>` : '') + '</div>';
 }
 function answer(kind, id, o) {
-  if (kind === 'quiz') P.quiz[id] = tries('quiz', id).concat(o);
+  if (kind === 'quiz') {
+    P.quiz[id] = tries('quiz', id).concat(o); const l = byId[S.view].l; // the last answer on a lesson's last page finishes it
+    if (S.page === pagesOf(l).length - 1 && l.quiz.every((q, i) => { const t = tries('quiz', l.id + ':' + i); return t.length > 1 || t[0] === q.answer; })) finishLesson(l);
+  }
   else if (kind === 'rev') { const it = P.set[S.view].items.find(i => i.id === id); it.a = [o]; P.rev[id] = { at: Date.now(), ok: o === byId[id].l.quiz[it.qi].answer }; }
-  else { P.fin[id] = [o]; const c = S.course; if (c.final.every((q, i) => P.fin[c.id + ':' + i]?.[0] === q.answer)) c.lessons.forEach(finishLesson); }
-  save();
+  else { P.fin[id] = [o]; const c = S.course; if (finOK(c)) c.lessons.forEach(finishLesson); }
+  keep();
 }
-const finishLesson = l => { if (!P.done[l.id]) { P.done[l.id] = true; P.qt[l.id] = Date.now(); } };
+const finishLesson = l => { delete P.at[l.id]; if (!P.done[l.id]) { P.done[l.id] = true; P.qt[l.id] = Date.now(); } };
 // Up to two questions from lessons finished earlier: due after half a day, then daily, then every four days once recalled. Fixed for the day.
 function review(cur) {
   const day = new Date().toDateString(), now = Date.now(); if (P.set[cur]?.day === day) return P.set[cur].items;
@@ -55,14 +70,16 @@ function review(cur) {
 
 // ---------- Views ----------
 function signs() {
-  const c = S.course, finOK = c.final.every((q, i) => P.fin[c.id + ':' + i]?.[0] === q.answer);
+  const c = S.course, ok = passed(c), mid = Object.fromEntries(stops(c).map(x => [x.view, x]));
   $('studyTitle').textContent = c.title;
   $('studySigns').innerHTML = `<button class="sign back" data-go="back"><b>${esc(S.backName)}</b></button>` +
-    c.lessons.map(l => `<button class="sign${P.done[l.id] ? ' done' : ''}" data-go="${l.id}" aria-current="${S.view === l.id}"><b>${esc(l.title)}</b><em>${P.done[l.id] ? 'Done' : l.minutes + ' min'}</em></button>`).join('') +
-    `<button class="sign${finOK ? ' done' : ''}" data-go="final" aria-current="${S.view === 'final'}"><b>Final check</b><em>${finOK ? 'Passed' : c.final.length + ' questions'}</em></button>` + U.html();
+    c.lessons.map(l => `<button class="sign${P.done[l.id] ? ' done' : ''}" data-go="${l.id}" aria-current="${S.view === l.id}"><b>${esc(l.title)}</b><em>${P.done[l.id] ? 'Done' : mid[l.id] ? `Page ${mid[l.id].page} of ${mid[l.id].of}` : l.minutes + ' min'}</em></button>`).join('') +
+    `<button class="sign${ok ? ' done' : ''}" data-go="final" aria-current="${S.view === 'final'}"><b>Final check</b><em>${ok ? 'Passed' : c.final.length + ' questions'}</em></button>` + U.html();
 }
-function go(view, page = 0, last = false) {
-  S.view = view; S.page = page; S.bad = false; S.list = false; const sc = scene(); S.step = last && sc && !sc.spot ? sc.steps.length - 1 : 0; S.spot = null;
+// Without a page, a lesson opens where it was left.
+function go(view, page, last = false) {
+  const at = page === undefined && view !== 'final' && !P.done[view] && P.at[view] || [page || 0, 0];
+  S.view = view; S.page = view === 'final' ? 0 : Math.min(at[0], pagesOf(byId[view].l).length - 1); S.bad = false; S.list = false; const sc = scene(), end = sc && !sc.spot ? sc.steps.length - 1 : 0; S.step = last ? end : Math.min(at[1], end); S.spot = null; keep();
   const show = () => { signs(); draw(); $('page').scrollTop = 0; $('study').scrollTop = 0; $('pageTitle').focus({ preventScroll: true }); }; sc ? S.need(PLACES[sc.place].site, show) : show();
 }
 // A lesson's pages, in order: what it teaches, what to remember, the questions, and for some a last check in 3D.
@@ -130,10 +147,10 @@ $('study').addEventListener('click', e => {
   if (d.act === 'next') return sc && S.step < sc.steps.length - 1 ? toStep(S.step + 1) : go(S.view, S.page + 1);
   if (d.act === 'prev') return S.step > 0 ? toStep(S.step - 1) : go(S.view, S.page - 1, true);
   if (d.act === 'done') { const c = S.course, l = byId[S.view].l; finishLesson(l); save(); go(c.lessons[c.lessons.indexOf(l) + 1]?.id || 'final'); }
-  if (d.act === 'retake') { S.course.final.forEach((q, i) => delete P.fin[S.course.id + ':' + i]); save(); go('final'); }
-  if (d.act === 'fly') { leave(); S.fly(); }
+  if (d.act === 'retake') { if (finOK(S.course)) P.pass[S.course.id] = true; S.course.final.forEach((q, i) => delete P.fin[S.course.id + ':' + i]); save(); go('final'); }
+  if (d.act === 'fly') { if (S.view !== 'final') { finishLesson(byId[S.view].l); save(); } leave(); S.fly(); }
 });
-function toStep(k) { S.step = k; S.bad = false; draw(); const on = $('page').querySelector('.steps .on'); on?.scrollIntoView({ block: 'nearest' }); $('page').querySelector('.pagenav .go').focus({ preventScroll: true }); }
+function toStep(k) { S.step = k; S.bad = false; keep(); draw(); const on = $('page').querySelector('.steps .on'); on?.scrollIntoView({ block: 'nearest' }); $('page').querySelector('.pagenav .go').focus({ preventScroll: true }); }
 $('tags').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) toStep(+b.dataset.step); });
 addEventListener('keydown', e => { if (e.code === 'Escape' && isOpen()) { e.preventDefault(); closeCourse(); } });
 
