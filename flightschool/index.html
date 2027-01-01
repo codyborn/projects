@@ -59,6 +59,7 @@
     <div id="mid"><div id="ws"><i></i></div><span id="midText">Weight</span><div id="sb"><i></i></div><span>Speed bar</span></div>
     <div class="tape" id="tr"><i></i><span>Right brake</span></div>
   </div>
+  <div id="cam" hidden aria-hidden="true"><video id="camV" muted playsinline></video><div><i id="camDot"></i></div></div>
   <p id="radio" role="status"></p>
   <p id="hint"></p>
 </div>
@@ -74,7 +75,8 @@
   <div id="leanView" hidden></div>
   <p id="leanSay" role="status"></p>
   <div id="leanSet" hidden><div id="leanBar"><i id="leanDot"></i></div>
-    <label for="leanReach">How far you lean for full weight shift</label><div id="leanEnds"><span>A little</span><input type="range" id="leanReach" min="0.4" max="1.6" step="0.1" value="0.9"><span>A lot</span></div></div>
+    <label for="leanReach">How far you lean for full weight shift</label><div id="leanEnds"><span>A little</span><input type="range" id="leanReach" min="0.4" max="1.6" step="0.1" value="0.9"><span>A lot</span></div>
+    <label id="leanShowRow"><input type="checkbox" id="leanShow"> Show my camera picture in the corner while I fly (M)</label></div>
   <div class="row"><button id="leanOn" class="go">Turn on the camera</button><button id="leanDone">Done</button><button id="leanMid" hidden>Reset my centre</button><button id="leanOff" hidden>Turn off the camera</button></div>
   <p class="warn">The game finds your face on this computer. No picture is saved or sent.<span id="leanLater" hidden> You can change this later with the Steer by leaning button in the menu.</span></p>
 </dialog>
