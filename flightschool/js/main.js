@@ -20,7 +20,7 @@ import { Stage } from './stage.js';
 import { openContext, showTrouble, hideTrouble, steps, browserName } from './gpu.js';
 
 const $ = id => document.getElementById(id), esc = s => U.text(String(s)).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const KEYS = [['W', 'Run, or push the speed bar in the air'], ['A D', 'Lean left or right, or step sideways'], ['← →', 'Left brake, right brake'], ['↓', 'Both brakes'], ['Shift', 'Hold your hands where they are'], ['E', 'Big ears, to come down faster'], ['R', 'Hold to throw the reserve'], ['C', 'Hold to look up at the wing'], ['V', 'Change view'], ['Drag', 'Look around'], ['L', 'Show the wind, where allowed'], ['K', 'Walk away before launch'], ['F', 'Hold to speed up time, above 60 m'], ['N', 'Reset your centre, when you steer by leaning'], ['Esc', 'Pause']];
+const KEYS = [['W', 'Run, or push the speed bar in the air'], ['A D', 'Lean left or right, or step sideways'], ['← →', 'Left brake, right brake'], ['↓', 'Both brakes'], ['Shift', 'Hold your hands where they are'], ['E', 'Big ears, to come down faster'], ['R', 'Hold to throw the reserve'], ['C', 'Hold to look up at the wing'], ['V', 'Change view'], ['Drag', 'Look around'], ['L', 'Show the wind, where allowed'], ['K', 'Walk away before launch'], ['F', 'Hold to speed up time, above 60 m'], ['N', 'Reset your centre, when you steer by leaning'], ['M', 'Show or hide your camera picture, when you steer by leaning'], ['Esc', 'Pause']];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pg.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('pg.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
 const keysHTML = () => KEYS.map(([k, t]) => `<div><kbd>${k}</kbd><span>${U.text(t)}</span></div>`).join('');
 
@@ -109,9 +109,13 @@ function select(i) {
 // ---------- Steering by leaning, with the camera ----------
 const LEAN_SAY = { off: '', asking: 'Waiting for the camera. Your browser may ask you to allow it.', centre: 'Sit the way you want to fly and look at the screen.', on: 'Ready. Lean left and right to try it.', lost: 'The camera cannot see your face. Move into view, or add some light in front of you.' };
 function leanNote() { if ($('leanNote')) $('leanNote').textContent = G.lean.on ? 'On. A and D still work.' : 'Uses your camera instead of A and D.'; }
+// The live camera picture in the corner of the flight, for showing someone how leaning works. Off until asked for.
+function camView() { const v = $('camV'), s = G.lean.on && G.showCam ? G.lean.stream : null; $('cam').hidden = !s; $('leanShow').checked = !!G.showCam; if (v.srcObject !== s) { v.srcObject = s; if (s) v.play().catch(() => { /* it starts by itself when it can */ }); } }
+function showCam(on) { G.showCam = on; store.set('showCam', on); camView(); }
 function buildLean() {
   const L = G.lean; L.reach = store.get('reach', 0.9); $('leanReach').value = L.reach; $('leanView').append(L.video);
-  L.onchange = () => { $('leanSay').textContent = L.error || LEAN_SAY[L.state]; $('leanSay').className = L.error || L.state === 'lost' ? 'bad' : ''; $('leanView').hidden = $('leanSet').hidden = !L.on; $('leanOn').hidden = L.on; $('leanOn').disabled = L.state === 'asking'; $('leanOff').hidden = $('leanMid').hidden = !L.on; $('leanDone').className = L.on ? 'go' : ''; $('leanDone').textContent = G.leanFor == null ? 'Done' : L.on ? 'Start flying' : 'Not now, use the keys'; if (L.state === 'on') store.set('leanUse', true); $('pLean').hidden = !L.on; leanNote(); if (G.mode === 'fly') { if (L.state === 'lost') hint('The camera cannot see you. Your weight is back in the middle. A and D still work.', 5); else if (L.error) hint(L.error, 7); } };
+  G.showCam = store.get('showCam', false); $('leanShow').onchange = e => showCam(e.target.checked);
+  L.onchange = () => { camView(); $('leanSay').textContent = L.error || LEAN_SAY[L.state]; $('leanSay').className = L.error || L.state === 'lost' ? 'bad' : ''; $('leanView').hidden = $('leanSet').hidden = !L.on; $('leanOn').hidden = L.on; $('leanOn').disabled = L.state === 'asking'; $('leanOff').hidden = $('leanMid').hidden = !L.on; $('leanDone').className = L.on ? 'go' : ''; $('leanDone').textContent = G.leanFor == null ? 'Done' : L.on ? 'Start flying' : 'Not now, use the keys'; if (L.state === 'on') store.set('leanUse', true); $('pLean').hidden = !L.on; leanNote(); if (G.mode === 'fly') { if (L.state === 'lost') hint('The camera cannot see you. Your weight is back in the middle. A and D still work.', 5); else if (L.error) hint(L.error, 7); } };
   L.onchange();
   L.onbug = () => { if (G.mode === 'fly' && G.f.state === 'air') { hint('A bug flew into your mouth!', 4); $('hint').classList.add('bug'); } else L.shut = true; };
   // Allowing the camera can reload the page. The note left here says where the player was.
@@ -185,6 +189,7 @@ function press(code) {
   if (G.mode !== 'fly') return; const f = G.f;
   if (code === 'KeyV') { G.view = (G.view + 1) % 2; store.set('view', G.view); G.cam.dyaw = G.cam.dpitch = 0; }
   if (code === 'KeyL') { if (G.linesMode === 'ask') { if (G.asks > 0 && G.askT <= 0) { G.asks--; G.askT = 5; hint(`Wind shown. ${G.asks} look${G.asks === 1 ? '' : 's'} left.`); } else if (G.asks <= 0) hint('No looks left. Read the other gliders, birds and socks.'); } else if (G.linesMode === 'off') hint('No wind lines here. Read the gliders, birds, socks, smoke and clouds.'); }
+  if (code === 'KeyM') { if (G.lean.on) { showCam(!G.showCam); hint(G.showCam ? 'Camera picture on. M hides it.' : 'Camera picture off.', 2); } else hint('Your camera is off. Turn it on with Steer by leaning, in the menu.', 5); }
   if (code === 'KeyN' && G.lean.on) { G.lean.centre(); hint('Sit the way you want to fly. Setting your centre.', 3); }
   if (code === 'KeyK' && f.state === 'laid' && !f.touch) { if (G.lesson.id === 'kite') return; f.end('walked'); }
 }
@@ -267,6 +272,7 @@ function hud(dt) {
     if (f.airborne && f.log.air > 20 && G.air.w.wstar > 1.2 && !G.air.w.blue && f.y > G.air.w.base - 30) hint('You are being drawn into cloud. Leave the lift now: speed bar, big ears, fly out from under it.', 2);
   }
   if (G.hintT > 0) { G.hintT -= dt; if (G.hintT <= 0) hint('', 0); }
+  if (!$('cam').hidden) { $('cam').dataset.cam = G.lean.state; $('camDot').style.transform = `translateX(${G.lean.value * 74}px)`; }
   { const t = G.lean.on ? { centre: 'Centring', on: 'Camera on', lost: 'No face' }[G.lean.state] : 'Weight'; if ($('midText').textContent !== t) { $('midText').textContent = t; $('mid').dataset.cam = G.lean.on ? G.lean.state : ''; } }
   const b = f.in; $('tl').firstElementChild.style.transform = `translateY(${b.bl * 82}px)`; $('tr').firstElementChild.style.transform = `translateY(${b.br * 82}px)`; $('ws').firstElementChild.style.transform = `translateX(${b.ws * 38}px)`; $('sb').firstElementChild.style.transform = `scaleX(${b.bar})`;
 }
