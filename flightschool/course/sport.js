@@ -48,8 +48,8 @@ window.COURSE.push({
         { q: 'Why does bar make a front fold more likely?', options: ['It slackens the brake lines', 'It adds weight to the wing', 'The wing meets the air at a smaller angle'], answer: 2,
           hint: 'What do shorter front lines do to the nose?', why: 'With the nose lower, a small gust from above is enough to push the front edge under.' },
       ],
-      recap: ['Bar buys speed and costs glide.', 'It pays into wind and through sink.', 'Half is often enough.'],
-      recapLine: 'Push for a reason, and let go for a doubt.' },
+      recap: ['The speed bar makes you faster, but in still air you glide less far.', 'It is worth using into wind and through sinking air.', 'Half bar is often enough.'],
+      recapLine: 'Push the bar only for a reason, and let it go if in doubt.' },
 
     { id: 's3', title: 'Active flying on the bar', minutes: 5,
       learn: 'How to feel and hold the wing at speed, and what to release first.',
@@ -63,13 +63,13 @@ window.COURSE.push({
         { q: 'How do you use the rear risers in light turbulence?', options: ['One long, deep pull', 'Pumps as deep as a landing flare', 'Short, small pulls'], answer: 2,
           hint: 'How much of the wing do those risers control?', why: 'They move a large part of the wing, so little is enough and too much stalls it.' },
       ],
-      recap: ['Soft bar means release.', 'Rear risers: small and short.', 'Rough air is brake air.'],
+      recap: ['If the bar goes soft under your feet, let it go.', 'Pull the rear risers only a little, and briefly.', 'In rough air, come off the bar and use the brakes.'],
       recapLine: 'Bar off first, then hands.' },
 
     { id: 's4', title: 'When it folds further', minutes: 6,
       learn: 'The order of actions after a big fold, and why it is trained over water.',
       pages: [
-        { title: 'Course first, wing second', scene: 's4' },
+        { title: 'Direction first, wing second', scene: 's4' },
         { title: 'Learn it over water', body: `
 <p><b>SIV course</b>: you fold and stall your own wing on purpose, high over a lake, with an instructor on the radio and a rescue boat below.</p>
 <div class="callout why"><span class="ct">Why this matters</span>You learn what your wing does and how much height it needs. Reading and this game cannot give you that.</div>
@@ -81,13 +81,13 @@ window.COURSE.push({
         { q: 'A tip is trapped in the lines and the turn is getting faster at 250 m. You cannot slow it. What now?', options: ['Pull the tip line again', 'Pump the caught side', 'Throw the reserve'], answer: 2,
           hint: 'What happens to your height and to the force on you in each further turn?', why: 'Rotation you cannot stop only gets faster. The reserve still has height to open.' },
       ],
-      recap: ['Hold your course before you fix the wing.', 'Little brake on the open side.', 'A turn you cannot stop means reserve.'],
-      recapLine: 'Direction, then shape, then reserve without delay.' },
+      recap: ['Keep your direction before you fix the wing.', 'Use only a little brake on the open side.', 'If you cannot stop the turn, throw the reserve.'],
+      recapLine: 'Steer first, then open the fold. If neither works, throw the reserve at once.' },
   ],
   final: [
     { q: 'Which pilot is class C meant for?', options: ['One who flies actively and regularly', 'One who has just passed the first rating', 'One who flies only in calm evening air'], answer: 0, why: 'Class C has less built-in safety and expects practised reactions.', covers: ['s1'] },
-    { q: 'When can the speed bar give a better glide over the ground?', options: ['In a strong tailwind', 'In still air', 'Into a headwind'], answer: 2, why: 'Into wind, extra airspeed adds a large share to your ground speed.', covers: ['s2'] },
-    { q: 'What does soft pressure on the bar tell you?', options: ['The wing is about to climb', 'The front of the wing is losing load', 'The bar line has come loose'], answer: 1, why: 'It is the early sign of a front fold, so release the bar.', covers: ['s3'] },
+    { q: 'When can the speed bar give a better glide over the ground?', options: ['In a strong tailwind', 'In still air', 'Into a headwind'], answer: 2, why: 'Into wind your ground speed is low, so a little more airspeed makes a big difference.', covers: ['s2'] },
+    { q: 'What does soft pressure on the bar tell you?', options: ['The wing is about to climb', 'The front of the wing is close to folding', 'The bar line has come loose'], answer: 1, why: 'It is the early sign of a front fold, so release the bar.', covers: ['s3'] },
     { q: 'Half the wing folds near a hill. What comes first?', options: ['Steer away from the hill', 'Pump the fold open', 'Pull big ears'], answer: 0, why: 'Hitting the hill is the greater danger. A half-folded wing still flies.', covers: ['s4'] },
     { q: 'What is a cravat?', options: ['A knot in the brake line', 'A fold along the whole front edge', 'A wingtip trapped between the lines'], answer: 2, why: 'It acts as a brake on one side and starts a turn.', covers: ['s4'] },
     { q: 'You cross a sinking gap on full bar and see birds circling just ahead. What do you do?', options: ['Keep full bar until you feel the lift', 'Ease off the bar before you reach them', 'Pull both brakes while holding full bar'], answer: 1, why: 'The edge of a thermal is where a fold is likely. Arrive at trim, with your hands ready.', covers: ['s2', 's3'] },

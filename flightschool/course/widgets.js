@@ -309,8 +309,8 @@
   };
 
   W.w_limits = function (root) {
-    const w = slider('li-w', 'Steady wind', 0, 35, 1, 12, kmh), g = slider('li-g', 'Strongest gust', 0, 50, 1, 18, kmh), a = slider('li-a', 'Angle off the slope', 0, 90, 5, 10, (x) => fmt(x, 0) + '°'), out = stats();
-    root.append(ctl(w, g, a), out, note('Limits: 19 km/h steady, 24 km/h in gusts, 25° off the slope. Every one must hold. Being inside them does not cover storms, thermals, traffic or your own state.'));
+    const w = slider('li-w', 'Steady wind', 0, 35, 1, 12, kmh), g = slider('li-g', 'Strongest gust', 0, 50, 1, 18, kmh), a = slider('li-a', 'Angle from straight up the slope', 0, 90, 5, 10, (x) => fmt(x, 0) + '°'), out = stats();
+    root.append(ctl(w, g, a), out, note('Limits: 19 km/h steady, 24 km/h in gusts, 25° from straight up the slope. The day must be inside every one. Being inside them does not cover storms, thermals, traffic or your own state.'));
     live(root, [w, g, a], () => {
       const x = +w.inp.value, y = Math.max(x, +g.inp.value), z = +a.inp.value, bad = x > STEADY() || y > GUST() || z > 25, c = (b) => (b ? 'warn' : 'ok'), l = (b) => T(b ? 'Over the limit' : 'Inside');
       put(out, [stat('Steady wind', l(x > STEADY()), c(x > STEADY())), stat('Gusts', l(y > GUST()), c(y > GUST())), stat('Direction', l(z > 25), c(z > 25)), stat('Decision', T(bad ? 'Stay on the ground' : 'Keep assessing'), 'hi')]);
@@ -396,7 +396,7 @@
   };
 
   W.w_barcue = (root) => chooser(root, 'bc-s', 'You feel', [
-    { l: 'The bar goes soft', facts: [['Meaning', 'The front edge is losing load'], ['First move', 'Release the bar at once', 'hi'], ['Then', 'Brake only if the wing dives']] },
+    { l: 'The bar goes soft', facts: [['Meaning', 'The front edge is close to folding'], ['First move', 'Release the bar at once', 'hi'], ['Then', 'Brake only if the wing dives']] },
     { l: 'Light bumps', facts: [['Meaning', 'Small changes in angle'], ['First move', 'Ease to half bar, small pulls on the rear risers', 'hi'], ['Then', 'Push again when it is smooth']] },
     { l: 'The front edge folds', facts: [['Meaning', 'The angle became too small'], ['First move', 'Release the bar, hands up', 'hi'], ['Then', 'Hold your direction and catch the surge']] },
     { l: 'The vario starts to rise', facts: [['Meaning', 'You are entering lift'], ['First move', 'Come off the bar', 'hi'], ['Then', 'Slow down and feel for the core']] },

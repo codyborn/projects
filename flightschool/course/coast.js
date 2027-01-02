@@ -6,11 +6,11 @@ window.COURSE.push({
   blurb: 'Smooth air, a narrow band of lift, and water where a landing field would normally be.',
   lessons: [
     { id: 'c1', title: 'Air at the cliff edge', minutes: 5,
-      learn: 'How a cliff bends the sea wind, and why the edge is the fast place.',
+      learn: 'How a cliff bends the sea wind, and why the wind is strongest at the edge.',
       pages: [
         { title: 'Air at the edge', scene: 'c1' },
         { title: 'Try it: can you get back out?', widget: 'w_edge', body: `<p>Set the sea wind and how much faster it blows over the edge.</p>`,
-          predict: { q: 'The sea wind is 24 km/h and the edge makes it half as fast again. What is your ground speed there at trim, facing the sea?', options: ['About 14 km/h', 'About 2 km/h', 'About 20 km/h'], answer: 1, why: 'The wind at the edge is 36 km/h and the school wing flies at [[38|24]].' } },
+          predict: { q: 'The sea wind is 24 km/h and over the edge it blows 1.5 times as fast. What is your ground speed there at trim, facing the sea?', options: ['About 14 km/h', 'About 2 km/h', 'About 20 km/h'], answer: 1, why: 'The wind at the edge is 36 km/h and the school wing flies at [[38|24]].' } },
         { title: 'Limits for the next rating', body: `
 <p>The US intermediate rating, P3, suggests these limits:</p>
 <ul>
@@ -26,7 +26,7 @@ window.COURSE.push({
         { q: 'The beach reads 20 km/h. What do you expect at the top of the cliff?', options: ['More than 20 km/h', 'The same 20 km/h', 'Less, because it is sheltered'], answer: 0,
           hint: 'Which place has the squeezed air?', why: 'Wind grows with height and speeds up over the edge. Measure it where you launch.' },
       ],
-      recap: ['The band is narrow and close to the face.', 'The edge is the windiest place.', 'Measure at launch height.'],
+      recap: ['The band of lift is narrow and close to the cliff.', 'The edge is the windiest place.', 'Measure at launch height.'],
       recapLine: 'Stay in front of the edge, with speed to spare.' },
 
     { id: 'c2', title: 'Crossing a gap', minutes: 5,
@@ -38,12 +38,12 @@ window.COURSE.push({
       ],
       quiz: [
         { q: 'You reach the far cliff just below its top. What is likely?', options: ['You climb as well as before', 'You are in the weak lower part of the lift and may have to land', 'The wind pushes you up over the edge'], answer: 1,
-          hint: 'Where on a cliff is the rising air fully formed?', why: 'Arriving low can put you under the useful band. Arriving with height in hand gives you time to find it.' },
+          hint: 'Where on a cliff is the rising air fully formed?', why: 'Arriving low can put you under the useful band. Arriving with height to spare gives you time to find it.' },
         { q: 'Halfway across you are below your turn-back height. Both sides are equally far. What decides your next move?', options: ['The side with a dry landing in easy reach', 'The side with the higher cliff', 'The side you were heading for'], answer: 0,
-          hint: 'What is the one thing you cannot do without at the end of the glide?', why: 'The crossing is over as a plan. A dry landing comes before the task.' },
+          hint: 'What is the one thing you cannot do without at the end of the glide?', why: 'Forget the crossing now. A dry landing matters more than the goal.' },
       ],
       recap: ['Lift stops where the cliff stops.', 'Crosswind makes the crossing longer.', 'Know the tide and your turn-back height.'],
-      recapLine: 'Cross from high to high, with a dry way out.' },
+      recapLine: 'Leave high, arrive high, and keep a dry landing in reach.' },
 
     { id: 'c3', title: 'Landing on top', minutes: 5,
       learn: 'Where to touch down on a cliff top, and when to leave it and use the beach.',
@@ -57,8 +57,8 @@ window.COURSE.push({
         { q: 'You touch down on top in a fresh wind. What comes first?', options: ['Bring the wing down with the rear risers', 'Unclip your harness', 'Walk away from the edge'], answer: 0,
           hint: 'What can still pull you off your feet?', why: 'A wing that is still flying can drag you, or lift you again near the edge.' },
       ],
-      recap: ['Land behind the fast air, but not deep in the sink.', 'Approach along the cliff.', 'If it feels wrong, fly out in front.'],
-      recapLine: 'A top landing is optional until your feet are down.' },
+      recap: ['Land behind the fast air at the edge, but in front of the sinking air further back.', 'Approach along the cliff.', 'If it feels wrong, fly out in front.'],
+      recapLine: 'You can give up on a top landing at any time until your feet are down.' },
 
     { id: 'c4', title: 'Water is not a landing field', minutes: 5,
       learn: 'Why water is so dangerous for a paraglider pilot, and what to do if nothing else is left.',

@@ -10,7 +10,7 @@ window.COURSE.push({
       pages: [
         { title: 'The same weight on less wing', scene: 'a1' },
         { title: 'Try it: shrink the wing', widget: 'w_load', body: `<p>Change the area and the weight, and watch speed and impact energy.</p>`,
-          predict: { q: 'You keep your weight and halve the wing area. What happens to trim speed?', options: ['It doubles', 'It stays about the same', 'It rises by about 40 percent'], answer: 2, why: 'Speed grows with the square root of the loading. The square root of two is about 1.4.' } },
+          predict: { q: 'You keep your weight and halve the wing area. What happens to trim speed?', options: ['It doubles', 'It stays about the same', 'It rises by about 40 percent'], answer: 2, why: 'Halving the area doubles the wing loading, the weight on each square [[metre|foot]]. Speed grows with its square root. The square root of two is about 1.4.' } },
         { title: 'Not a beginner shortcut', body: `
 <ul>
 <li>Be an experienced, regular pilot on a normal wing first.</li>
@@ -25,8 +25,8 @@ window.COURSE.push({
         { q: 'Why is a small mistake near the ground more serious on a mini wing?', options: ['It has fewer lines', 'It cannot be flared', 'Everything happens faster and with more energy'], answer: 2,
           hint: 'What happens to energy when speed rises by a third?', why: 'Energy grows with the square of speed. At a third more speed it is almost 1.8 times as much.' },
       ],
-      recap: ['Loading sets speed.', 'Speed squared sets the impact.', 'Small wings need their own training.'],
-      recapLine: 'Half the cloth asks for twice the pilot.' },
+      recap: ['Wing loading is total weight divided by wing area. More loading means more speed.', 'Twice the speed means four times the energy in a crash.', 'Small wings need their own training.'],
+      recapLine: 'A smaller wing needs a more skilled pilot.' },
 
     { id: 'a2', title: 'Launching from snow', minutes: 6,
       learn: 'How to prepare a snow launch, and what cold does to kit and hands.',
@@ -40,7 +40,7 @@ window.COURSE.push({
         { q: 'Some snow has got into the cells at the back of the wing. What do you do?', options: ['Launch, because it will blow out', 'Shake it all out before launch', 'Launch with extra brake'], answer: 1,
           hint: 'What does weight at the back edge do to the shape of the wing?', why: 'Snow inside bends the wing and holds it back, which brings a stall closer. Extra brake makes that worse.' },
       ],
-      recap: ['The mountain comes before the flight.', 'No snow in the cells, no edges on the lines.', 'Run until the wing carries you.'],
+      recap: ['Check the avalanche danger before you think about flying.', 'Keep snow out of the wing, and keep ski edges off the lines.', 'Run until the wing carries you.'],
       recapLine: 'Clean wing, wind in your face, and a run that does not stop early.' },
 
     { id: 'a3', title: 'The valley has its own wind', minutes: 5,
@@ -48,7 +48,7 @@ window.COURSE.push({
       pages: [
         { title: 'Two winds in one flight', scene: 'a3' },
         { title: 'Try it: the narrow part', widget: 'w_valley', body: `<p>Set the valley wind and the narrowing, and compare three wings.</p>`,
-          predict: { q: 'The valley wind is 30 km/h and a narrow part makes it half as fast again. Can a school wing at trim still move forward there?', options: ['Yes, easily', 'No, it goes backwards', 'Yes, but slowly'], answer: 1, why: 'The wind there is 45 km/h and the wing flies at [[38|24]].' } },
+          predict: { q: 'The valley wind is 30 km/h and in a narrow part it blows 1.5 times as fast. Can a school wing at trim still move forward there?', options: ['Yes, easily', 'No, it goes backwards', 'Yes, but slowly'], answer: 1, why: 'The wind there is 45 km/h and the wing flies at [[38|24]].' } },
       ],
       quiz: [
         { q: 'Launch is almost calm at 3 in the afternoon in July. What do you expect at the valley floor?', options: ['Almost calm as well', 'Wind flowing down the valley', 'A strong wind up the valley'], answer: 2,
@@ -56,7 +56,7 @@ window.COURSE.push({
         { q: 'Where do you set up your approach in a strong valley wind?', options: ['Over the downwind end of the field', 'Over the upwind end of the field', 'Behind the trees, out of the wind'], answer: 1,
           hint: 'Which mistake can you still correct: being too far upwind, or too far downwind?', why: 'You can always drift back. From the downwind end you may not get forward again.' },
       ],
-      recap: ['Calm on top proves nothing.', 'Afternoon and narrow places are strongest.', 'Stay upwind until you are sure.'],
+      recap: ['A calm launch says nothing about the wind in the valley.', 'The valley wind is strongest in the afternoon and where the valley narrows.', 'Stay upwind until you are sure.'],
       recapLine: 'Read the wind at the bottom before you are in it.' },
 
     { id: 'a4', title: 'Landing at speed', minutes: 5,
@@ -72,7 +72,7 @@ window.COURSE.push({
         { q: 'Why does braking for the whole final spoil the landing?', options: ['The flare has little speed left to use', 'The wing turns away from the wind', 'The brakes get tired'], answer: 0,
           hint: 'What does a flare turn into lift?', why: 'A flare trades speed for a moment of extra lift. If you arrive slow, there is nothing to trade.' },
       ],
-      recap: ['Plan sooner, turn higher.', 'Hands up until the flare.', 'Wings level beats perfectly into wind.'],
+      recap: ['Plan the landing sooner, and finish your last turn higher.', 'Hands up until the flare.', 'Landing with the wing level matters more than facing exactly into the wind.'],
       recapLine: 'Arrive straight and fast, then flare late and fully.' },
   ],
   final: [
@@ -81,6 +81,6 @@ window.COURSE.push({
     { q: 'When is the valley wind usually strongest?', options: ['Shortly after sunrise', 'Around midnight', 'In mid-afternoon'], answer: 2, why: 'It follows the heating of the whole mountain area.', covers: ['a3'] },
     { q: 'You notice a strong valley wind while you are still high. Where do you wait?', options: ['Upwind of the field', 'Over the middle of the narrowest part', 'Downwind of the field'], answer: 0, why: 'From upwind you can always drift back to the field.', covers: ['a3'] },
     { q: 'How does the flare of a mini wing differ?', options: ['It starts higher and lasts longer', 'It is not needed', 'It is shorter, so it starts late'], answer: 2, why: 'There is less wing to hold you, so the extra lift is brief.', covers: ['a4'] },
-    { q: 'It is a sunny afternoon and launch is calm. You have a mini wing and a small field in a narrow part of the valley. What is the best choice?', options: ['Go, because a fast wing beats the wind', 'Wait for evening or plan for a wide field', 'Go, and decide on final'], answer: 1, why: 'The narrow part speeds up a wind that peaks now, and a small field suits a fast wing badly.', covers: ['a1', 'a3', 'a4'] },
+    { q: 'It is a sunny afternoon and launch is calm. You have a mini wing and a small field in a narrow part of the valley. What is the best choice?', options: ['Go, because a fast wing beats the wind', 'Wait for evening or plan for a wide field', 'Go, and decide on final'], answer: 1, why: 'The narrow part speeds up a wind that peaks now, and a fast wing needs more room than a small field gives.', covers: ['a1', 'a3', 'a4'] },
   ],
 });

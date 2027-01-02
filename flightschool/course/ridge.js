@@ -9,11 +9,11 @@ window.COURSE.push({
       learn: 'How wind and slope combine to make rising air, and where the band lies.',
       pages: [
         { title: 'Where the air goes up', scene: 'r1' },
-        { title: 'Try it: can you stay up?', widget: 'w_ridge', body: `<p>Set the wind and the steepness, then see whether the air outruns your sink rate.</p>`,
+        { title: 'Try it: can you stay up?', widget: 'w_ridge', body: `<p>Set the wind and the steepness, then see whether the air rises faster than you sink.</p>`,
           predict: { q: 'Wind blows at 15 km/h. Which slope gives more lift?', options: ['A gentle 10° slope', 'Both the same', 'A steep 35° slope'], answer: 2, why: 'A steeper slope turns more of the wind upwards.' } },
       ],
       quiz: [
-        { q: 'The wind drops while you are soaring. Where does the lift go?', options: ['Out, away from the hill', 'It shrinks in towards the face', 'It moves behind the crest'], answer: 1,
+        { q: 'The wind drops while you are soaring. Where does the lift go?', options: ['Out, away from the hill', 'It shrinks in towards the hill', 'It moves behind the crest'], answer: 1,
           hint: 'What happens to the size of the band in light wind?', why: 'The band gets thinner and lower, so staying in it means flying closer to the hill. That is a sign to go and land.' },
         { q: 'A lone cone-shaped hill gives less lift than a long ridge in the same wind. Why?', options: ['Wind flows around the cone instead of over it', 'The cone is too steep for air to climb', 'The cone has no lee side to pull air over'], answer: 0,
           hint: 'What is the easiest path for the air?', why: 'Air takes the easy way around a narrow obstacle, so less of it is forced up.' },
@@ -29,28 +29,28 @@ window.COURSE.push({
           predict: { q: 'A row of trees 15 m high stands upwind of a landing field. How far can the rough air reach?', options: ['About 15 m', 'About 40 m', 'About [[100 m|350 ft]]'], answer: 2, why: 'One beginner guide gives about 7 times the height of the obstacle, which is [[105 m|350 ft]] here.' } },
       ],
       quiz: [
-        { q: 'Launch is calm, but the sock on the crest shows strong wind from behind the hill. What are you standing in?', options: ['A lull between thermals', 'Smooth ridge lift', 'The sheltered lee side'], answer: 2,
+        { q: 'It is calm at launch, but the sock on the crest shows strong wind from behind the hill. What are you standing in?', options: ['A lull between thermals', 'Smooth ridge lift', 'The sheltered lee side'], answer: 2,
           hint: 'Which side of the hill does the main wind reach first?', why: 'The hill blocks the wind. The calm is shelter, with rotor above it.' },
         { q: 'You are level with the crest and your ground speed into wind nears zero. What is the risk of waiting?', options: ['Being pushed back over the crest into rotor', 'Running out of lift and sinking to launch', 'Gaining too much airspeed for the wing'], answer: 0,
-          hint: 'What does the venturi do to the wind right there?', why: 'If the wind rises a little more you go backwards, over the top and into broken air.' },
+          hint: 'What happens to wind that is squeezed over the top of a hill?', why: 'If the wind rises a little more you go backwards, over the top and into broken air.' },
       ],
-      recap: ['Rotor lies behind every obstacle in wind.', 'It can stretch to about seven times the height.', 'Wind is fastest at the crest.'],
+      recap: ['Rotor lies behind every obstacle in wind.', 'It can reach about seven times as far back as the obstacle is high.', 'Wind is fastest at the crest.'],
       recapLine: 'Never let the wind carry you behind the hill.' },
 
-    { id: 'r3', title: 'Flying beats along the ridge', minutes: 5,
+    { id: 'r3', title: 'Flying back and forth along the ridge', minutes: 5,
       learn: 'How to track along a hill with the wind across you, and which way to turn.',
       pages: [
         { title: 'Along the hill and back', scene: 'r3' },
         { title: 'Try it: find the crab angle', widget: 'w_crab', body: `<p>Raise the wind and see how far out you must point to hold your line.</p>` },
       ],
       quiz: [
-        { q: 'You keep drifting closer to the ridge on each beat. What do you change?', options: ['Point the nose further into the wind', 'Pull more brake', 'Turn towards the hill to see it better'], answer: 0,
+        { q: 'You drift closer to the ridge on each pass. What do you change?', options: ['Point the nose further into the wind', 'Pull more brake', 'Turn towards the hill to see it better'], answer: 0,
           hint: 'What cancels the part of the wind that blows onto the slope?', why: 'A larger crab angle gives more of your airspeed to resisting the drift.' },
         { q: 'Why is every turn made away from the hill?', options: ['The lift is always stronger further out', 'A turn towards it adds the wind to your speed at the slope', 'Other pilots expect it, with no other reason'], answer: 1,
           hint: 'What is your ground speed when you face the hill with wind behind you?', why: 'Facing the hill, airspeed and wind add up, and drift takes away your room.' },
       ],
-      recap: ['Crab along the face.', 'Turn out, every time.', 'Expect speed when the wind is behind you.'],
-      recapLine: 'Nose out, path along, turns away.' },
+      recap: ['Point partly into the wind, and travel sideways along the hill.', 'Turn away from the hill, every time.', 'You cover ground much faster when the wind is behind you.'],
+      recapLine: 'Point away from the hill, travel along it, and turn away from it.' },
 
     { id: 'r4', title: 'Right of way', minutes: 5,
       learn: 'Who gives way when two gliders meet, and what to do when nobody does.',
@@ -63,8 +63,8 @@ window.COURSE.push({
         { q: 'You have right of way, but the other pilot has not reacted and is close. What now?', options: ['Hold course, since the rule is on your side', 'Shout and keep going', 'Avoid them early and clearly'], answer: 2,
           hint: 'What is the rule for?', why: 'Rules exist to prevent collisions. When one fails, avoiding the other glider is your job too.' },
       ],
-      recap: ['Ridge on your left: you move out.', 'Converging: give way to the right.', 'Avoid the collision even when you are right.'],
-      recapLine: 'See them first, move early, and never fly on being right.' },
+      recap: ['Head-on with the ridge on your left: you move out.', 'Paths that cross: the glider on your right goes first.', 'Avoid a collision even when you have right of way.'],
+      recapLine: 'See them first, move early, and never rely on right of way alone.' },
 
     { id: 'r5', title: 'When the wind picks up', minutes: 5,
       learn: 'How to notice it early and leave the lift before it traps you.',
@@ -77,7 +77,7 @@ window.COURSE.push({
         { q: 'In which order do you use big ears and the speed bar?', options: ['Bar first, then ears', 'Ears first, then bar', 'The order does not matter'], answer: 1,
           hint: 'Which one makes the wing easier to collapse on its own?', why: 'Pulling the tips in while already accelerated can cause a collapse. Ears first is the order in the wing manual.' },
       ],
-      recap: ['Watch the trend in ground speed.', 'Leave forward, then lose height.', 'Ears before bar, and off the bar near the ground.'],
+      recap: ['Watch whether your ground speed into the wind keeps falling.', 'Fly out in front of the hill first, then lose height.', 'Big ears before speed bar, and no bar near the ground.'],
       recapLine: 'Leave while leaving is still easy.' },
   ],
   final: [
@@ -86,6 +86,6 @@ window.COURSE.push({
     { q: 'What is crabbing?', options: ['Sliding sideways out of control in a gust', 'Folding the wingtips to lose height quickly', 'Pointing partly into the wind to hold a track'], answer: 2, why: 'The nose points out and the path follows the ridge.', covers: ['r3'] },
     { q: 'Two gliders converge at the same height. Who gives way?', options: ['The one that is slightly lower down', 'The one that sees the other on its right', 'The one that is flying more slowly'], answer: 1, why: 'The glider on the right has priority.', covers: ['r4'] },
     { q: 'What is the first step when the wind becomes too strong?', options: ['Fly out, away from the crest', 'Spiral down beside the hill', 'Land on top'], answer: 0, why: 'You must leave the fast air and the rotor risk before losing height.', covers: ['r5'] },
-    { q: 'A glider approaches head-on while you have the ridge on your right, and you are close to the crest in rising wind. What is the best plan?', options: ['Turn over the crest to make room for them', 'Hold course, then head out and land after passing', 'Slow right down with deep brake and wait'], answer: 1, why: 'You hold course under the ridge rule. The rising wind then says leave, and rotor rules out the crest.', covers: ['r2', 'r4', 'r5'] },
+    { q: 'A glider approaches head-on while you have the ridge on your right, and you are close to the crest in rising wind. What is the best plan?', options: ['Turn over the crest to make room for them', 'Hold course, then head out and land after passing', 'Slow right down with deep brake and wait'], answer: 1, why: 'You hold course under the ridge rule. Then the rising wind means it is time to land. Never turn over the crest, because the rotor is behind it.', covers: ['r2', 'r4', 'r5'] },
   ],
 });

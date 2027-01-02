@@ -55,7 +55,7 @@ export const LESSONS = [
     goal: 'Stay above launch height for 5 minutes in total, then land in the main field.',
     air: 'Steady west wind, about 19 km/h at launch, the P2 limit. Press L to see the wind for 5 seconds, three times.',
     how: ['Lift lies in a band in front of the hill. Watch where the other gliders go up.', 'Fly along the ridge with your nose angled into the wind. Turn away from the hill every time.', 'Never drift behind the crest. The air there sinks and tumbles.'],
-    tasks: f => [[`Above launch ${fmt(Math.min(300, f.log.aboveLaunch))} of 5:00`, f.log.aboveLaunch >= 300], ['Stay out of the lee side', f.state === 'ended' && f.log.air > 20 && f.log.lee < 4], ['Land on your feet in the field', feet(f) && off(f) < 160]] },
+    tasks: f => [[`Above launch ${fmt(Math.min(300, f.log.aboveLaunch))} of 5:00`, f.log.aboveLaunch >= 300], ['Stay out of the air behind the hill', f.state === 'ended' && f.log.air > 20 && f.log.lee < 4], ['Land on your feet in the field', feet(f) && off(f) < 160]] },
 
   { id: 'thermal', name: 'Climb in thermals', where: 'Main ridge, 387 m', time: '15 min', site: t => t.launch, lz: FIELD, lines: 'off', gliders: 6, birds: 9,
     w: r => ({ wind: 6 + 2 * r, from: 262 + 16 * r, gust: 0.2, turb: 0.18, wstar: 2.7, wide: 1.35, base: 1350, cover: 0.35, sunEl: 46, sunAz: 215 }),
@@ -67,7 +67,7 @@ export const LESSONS = [
   { id: 'decide', name: 'Fly or walk away', where: 'Main ridge, 387 m', time: '2 to 10 min', site: t => t.launch, lz: FIELD, lines: 'off', gliders: 0, birds: 3, decide: true,
     w: (r, seed) => { const d = DAYS[(seed * 5 + 3) % DAYS.length]; return { ...d.w, day: d }; },
     goal: 'Judge the day. Launch and land safely if it is good, or press K to walk away if it is not. Three right calls in a row.',
-    air: 'Unknown. That is the lesson.',
+    air: 'Unknown. Working it out is the lesson.',
     how: ['Watch for at least a minute. Look at the sock beside you, the one on the crest behind you, the smoke and the sky.', 'New pilots stay under 19 km/h, with gusts under 24 km/h, and wind within 25° of straight up the slope.', 'If you launch on a bad day, the air will behave like a bad day.'],
     tasks: f => { const d = f.air.w.day; const right = f.state === 'ended' && (d.ok ? feet(f) : f.outcome.kind === 'walked'); return [['Make the right call', right], [`Right calls in a row: ${f.streak || 0} of 3`, (f.streak || 0) >= 3]]; } },
 
@@ -113,7 +113,7 @@ export const BASIC = LESSONS.filter(l => !l.adv && !l.free).map(l => l.id);
 
 export const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-const HEAD = { landed: ['Landed', ''], kited: ['Wing down, under control', ''], tripped: ['You outran your legs', 'The wing was not lifting enough and you fell. Wind from behind, or brakes left up at the end of the run, are the usual causes.'],
+const HEAD = { landed: ['Landed', ''], kited: ['Wing down, under control', ''], tripped: ['You fell on the launch run', 'The wing was not lifting enough and you fell. Wind from behind, or brakes left up at the end of the run, are the usual causes.'],
   dragged: ['Dragged by the wing', 'The wind pulled the open wing and you with it. In wind this strong, pull one brake or a rear riser at once to kill the wing. Better still, do not launch.'],
   tree: ['Into the trees', 'You hit trees. Pick an escape route early: turning away from the hill always comes before getting back into lift.'],
   water: ['Into the river', 'A water landing is one of the most dangerous, because the wing and lines trap you.'], crash: ['Hard crash', ''], fall: ['Too fast across the ground', 'You touched down faster than a person can run. Land into the wind and flare.'],
